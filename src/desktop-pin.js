@@ -3,6 +3,8 @@
 // - Win+D(바탕화면 보기)를 누르면 Windows가 바탕화면을 모든 창 위로 올려서 위젯도 가려집니다.
 //   그때는 바탕화면이 앞에 나온 것을 알아채고 위젯을 잠깐 '항상 위'로 올려 계속 보이게 하고,
 //   다른 프로그램 창으로 돌아가면 다시 맨 아래로 내립니다.
+// - 작업 표시줄 단추(또는 트레이)로 위젯을 부르면 쓰는 동안만 다른 창 앞에 보이고,
+//   다른 창을 누르면 다시 맨 아래로 내려갑니다.
 let api = null;
 if (process.platform === 'win32') {
   try {
@@ -18,7 +20,7 @@ if (process.platform === 'win32') {
   }
 }
 
-const HWND_BOTTOM = 1, HWND_TOPMOST = -1, HWND_NOTOPMOST = -2;
+const HWND_TOP = 0, HWND_BOTTOM = 1, HWND_TOPMOST = -1, HWND_NOTOPMOST = -2;
 const FLAGS = 0x0001 | 0x0002 | 0x0010; // NOSIZE | NOMOVE | NOACTIVATE
 // 바탕화면 자체 (Win+D 뒤에 앞으로 나오는 창)
 const DESKTOP = new Set(['WorkerW', 'Progman']);
@@ -62,9 +64,16 @@ function start(win, isEnabled) {
   };
   const timer = setInterval(tick, 300);
   // 맨 아래 상태일 때는 예전처럼 주기적으로 다시 내려 줌
-  const keep = setInterval(() => { if (!win.isDestroyed() && isEnabled() && mode === 'bottom') apply(); }, 2000);
-  const onEvt = () => { if (isEnabled() && mode === 'bottom') apply(); };
-  win.on('focus', onEvt); win.on('blur', onEvt); win.on('show', onEvt);
+  // (위젯을 쓰는 중, 즉 포커스가 있을 때는 내리지 않음)
+  const keep = setInterval(() => { if (!win.isDestroyed() && isEnabled() && mode === 'bottom' && !win.isFocused()) apply(); }, 2000);
+  // 위젯을 누르거나 작업 표시줄 단추로 부르면: 쓰는 동안 다른 창 앞으로
+  win.on('focus', () => {
+    if (!isEnabled() || mode === 'top') return;
+    api.SetWindowPos(hwndOf(), HWND_TOP, 0, 0, 0, 0, FLAGS);
+  });
+  // 다른 창으로 옮기면: 다시 맨 아래로 (바탕화면이 앞이면 tick이 '항상 위'로 바꿈)
+  win.on('blur', () => { if (isEnabled() && mode === 'bottom') apply(); });
+  win.on('show', () => { if (isEnabled() && mode === 'bottom' && !win.isFocused()) apply(); });
   // 혹시 최소화되면 바로 되돌림
   win.on('minimize', () => { win.restore(); win.showInactive(); });
   win.on('closed', () => { clearInterval(timer); clearInterval(keep); });
