@@ -1,0 +1,37 @@
+/* 시간표 칸에서 진도 바로 적기 (tt-progress.js) */
+#tt td { position: relative; }
+.ttp-btn {
+  position: absolute; top: 1px; right: 1px; width: 18px; height: 18px; padding: 0; line-height: 16px;
+  border: 1px solid var(--line); border-radius: 4px; background: rgba(255,255,255,.9); color: #555;
+  font-size: 11px; display: none; z-index: 2;
+}
+#tt td:hover .ttp-btn { display: block; }
+/* 진도를 적은 칸: 아래 작은 글씨에 ✓ (단추는 마우스를 올렸을 때만) */
+#tt td.ttp-done::after { content: '✓ 적음'; display: block; font-size: 9px; color: var(--main); font-weight: 700; margin-top: -6px; padding-bottom: 2px; }
+#tt td.ttp-done[data-next]::after { content: '✓ ' attr(data-next); }
+.ttp-btn:hover { background: var(--main) !important; color: var(--main-text) !important; }
+
+#ttpPop {
+  position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .3);
+  display: flex; align-items: center; justify-content: center; padding: 10px;
+}
+.ttp-box {
+  background: var(--bg, #fff); color: var(--text); border-radius: var(--radius); box-shadow: 0 6px 24px rgba(0,0,0,.3);
+  width: 100%; max-height: 100%; overflow: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
+}
+.ttp-head { display: flex; align-items: baseline; gap: 4px; }
+.ttp-head b { font-size: 14px; }
+.ttp-x { margin-left: auto; border: 0; background: none; color: var(--muted); font-size: 14px; }
+.ttp-muted { color: var(--muted); font-size: 12px; font-weight: 400; }
+.ttp-sec { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 8px; display: flex; flex-direction: column; gap: 6px; }
+.ttp-cls { font-weight: 700; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.ttp-cls .link { margin-left: auto; font-weight: 400; }
+.ttp-next, .ttp-did { display: flex; align-items: center; gap: 6px; }
+.ttp-next span, .ttp-did span { flex: 1; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.ttp-next small { color: var(--muted); }
+.ttp-did span { color: var(--main); font-weight: 600; }
+.ttp-ok { background: var(--main) !important; color: var(--main-text) !important; border-color: var(--main) !important; }
+.ttp-write { display: flex; gap: 4px; }
+.ttp-in { flex: 1; padding: 5px 8px !important; }
+.ttp-recent { list-style: none; margin: 0; padding: 0; font-size: 11px; color: var(--muted); }
+.ttp-recent li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

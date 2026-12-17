@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f5d50">
+<title>교사 위젯</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="top">
+  <div class="when"><div id="date"></div><div id="now"></div></div>
+  <button id="btnRefresh" class="icon" title="새로고침" hidden>⟳</button>
+  <button id="btnMenu" class="icon" title="설정" hidden>⋮</button>
+</header>
+<div id="stale" hidden></div>
+<main id="view"></main>
+<nav id="tabs" hidden>
+  <button data-tab="today" class="on"><span>☀</span>오늘</button>
+  <button data-tab="week"><span>▦</span>시간표</button>
+  <button data-tab="todos"><span>✓</span>할 일</button>
+  <button data-tab="progress"><span>➜</span>진도</button>
+  <button data-tab="memos"><span>✎</span>메모</button>
+  <button data-tab="school"><span>🍚</span>급식·일정</button>
+</nav>
+<script src="config.js"></script>
+<script src="msal-browser.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
