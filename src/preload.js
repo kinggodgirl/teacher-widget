@@ -38,6 +38,14 @@ contextBridge.exposeInMainWorld('api', {
     open: () => ipcRenderer.invoke('phone:open'),
     onStatus: (fn) => ipcRenderer.on('phone:status', (_e, v) => fn(v)),
   },
+  pcSync: { // 두 PC 자료 합치기 (pc-sync-ui.js)
+    status: () => ipcRenderer.invoke('pcsync:status'),
+    now: () => ipcRenderer.invoke('pcsync:now'),
+    replace: () => ipcRenderer.invoke('pcsync:replace'),
+    pickFolder: () => ipcRenderer.invoke('pcsync:pickFolder'),
+    open: () => ipcRenderer.invoke('pcsync:open'),
+    onStatus: (fn) => ipcRenderer.on('pcsync:status', (_e, v) => fn(v)),
+  },
   neis: { // 급식·학사일정 (school.js)
     searchSchool: (name, key) => ipcRenderer.invoke('neis:searchSchool', name, key),
     schedule: (school, from, to, key) => ipcRenderer.invoke('neis:schedule', school, from, to, key),

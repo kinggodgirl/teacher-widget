@@ -5,3 +5,4 @@
 .ph-status { font-size: 11px; opacity: .8; }
 .ph-status.err { color: #c0392b; opacity: 1; }
 .ph-note { font-size: 11px; line-height: 1.5; opacity: .8; margin: 4px 0 6px; word-break: keep-all; }
+.pc-peers { font-size: 11px; opacity: .8; margin: 2px 0 4px; word-break: keep-all; }
