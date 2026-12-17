@@ -24,7 +24,7 @@
 npm install
 npm start        # 실행
 npm run dist     # Windows용 빌드 (dist 폴더, 설치형+포터블). 설치형(NSIS)은 Windows나 GitHub Actions에서 빌드 (리눅스 wine은 이 환경에서 실패)
-# 새 버전 내기: package.json 버전 올리고 `git tag v1.x.y && git push --tags` → .github/workflows/release.yml이 Releases에 올림
+# 새 버전 내기: package.json 버전을 올려 main에 push → .github/workflows/release.yml이 Windows에서 빌드해 Releases에 올림
 ```
 
 ## 스킨 입히기
