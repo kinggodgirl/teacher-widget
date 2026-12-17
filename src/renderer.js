@@ -155,7 +155,9 @@ $('#ttExport').addEventListener('click', () => window.api.exportTimetable(state.
 function renderList() {
   const ul = $('#list');
   ul.innerHTML = '';
-  state.checklist.forEach((item) => {
+  // 별표(즐겨찾기) 할 일이 맨 위에 (todo-fav.js)
+  const items = [...state.checklist].sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0));
+  items.forEach((item) => {
     const li = document.createElement('li');
     li.classList.toggle('done', item.done);
     const cb = document.createElement('input');
@@ -177,6 +179,7 @@ function renderList() {
     li.append(cb, span, del);
     window.CoolMsg?.decorate(li, item); // 마감 표시 (coolmsg/panel.js)
     window.TodoLinks?.decorate(li, item); // 관련 파일·링크 (todo-links.js)
+    window.TodoFav?.decorate(li, item); // 즐겨찾기 별표 (todo-fav.js)
     ul.appendChild(li);
   });
 }
@@ -190,12 +193,14 @@ $('#addForm').addEventListener('submit', (e) => {
   save('checklist'); renderList();
 });
 $('#clearDone').addEventListener('click', () => {
+  // 별표 할 일은 지우지 않고 체크만 풀어 다시 씁니다 (자주 하는 일)
+  state.checklist.forEach((x) => { if (x.fav && x.done) x.done = false; });
   state.checklist = state.checklist.filter((x) => !x.done);
   save('checklist'); renderList();
 });
 
 // ---------- 메모 ----------
-$('#memoText').addEventListener('input', debounce(() => { state.memo = $('#memoText').value; save('memo'); }, 400));
+// 여러 장 스티커 메모는 memos.js 에서 그립니다.
 
 // ---------- 설정 ----------
 function renderSettings() {
@@ -322,7 +327,6 @@ $('#btnHide').addEventListener('click', () => window.api.hide());
 (async () => {
   const saved = await window.api.load();
   state = { ...state, ...saved, settings: { ...state.settings, ...(saved.settings || {}) } };
-  $('#memoText').value = state.memo || '';
   state.skin = { ...Skins.DEFAULT_SKIN, ...(saved.skin || {}) };
   Skins.apply(state.skin);
   renderTimetable(); renderList(); applyLock();

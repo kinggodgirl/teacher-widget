@@ -89,7 +89,9 @@
     persist(); render();
   }
   function undo(c, lesson) {
-    Object.assign(lesson, { done: false, date: null, slot: null });
+    // 시간표 칸에서 직접 적은 차시(w)는 되돌리면 목록에서 빠집니다.
+    if (lesson.w) c.lessons = c.lessons.filter((x) => x !== lesson);
+    else Object.assign(lesson, { done: false, date: null, slot: null });
     persist(); render();
   }
 
@@ -279,7 +281,35 @@
       td.dataset.next = i < 0 ? '끝' : `${i + 1}차시`;
       td.title = hits.map(({ cls }) => { const k = nextIdx(cls); return `${cls.name} 다음: ${k < 0 ? '모두 끝' : cls.lessons[k].t}`; }).join('\n');
     });
+    window.TTProgress?.decorate(); // 칸의 ✎/✓ 단추 (tt-progress.js)
   }
+
+  // ---------- 다른 파일(tt-progress.js: 시간표 칸에서 바로 적기)에 빌려주는 기능 ----------
+  // 오늘이 아닌 칸에 적어도 그 칸의 날짜로 기록되도록 slot/date 를 받습니다.
+  function completeAt(c, slot, date) {
+    const i = nextIdx(c);
+    if (i < 0) return null;
+    Object.assign(c.lessons[i], { done: true, date: date || ymd(), slot: slot || null });
+    persist(); render();
+    return c.lessons[i];
+  }
+  // 차시 목록에 없는 내용을 적으면, 다음 차시 앞에 '한 차시'로 끼워 넣고 완료 처리합니다.
+  function writeAt(c, text, slot, date) {
+    text = String(text || '').trim();
+    if (!text) return null;
+    const l = { t: text, done: true, date: date || ymd(), slot: slot || null, w: true };
+    const i = nextIdx(c);
+    if (i < 0) c.lessons.push(l); else c.lessons.splice(i, 0, l);
+    persist(); render();
+    return l;
+  }
+  function undoLesson(c, l) { undo(c, l); }
+  function removeLesson(c, l) { c.lessons = c.lessons.filter((x) => x !== l); persist(); render(); }
+  window.Progress = {
+    classes: () => P.classes, matchCell, splitSeg, nextIdx, addClass, completeAt, writeAt, undoLesson, removeLesson,
+    openClass: (c) => { open = c.id; editing = null; render(); },
+    refresh: render,
+  };
 
   // ---------- 시작 ----------
   (async () => {

@@ -89,20 +89,53 @@
   };
   const TODO_WORDS = /(까지|마감|제출|회신|협조|부탁|요청|확인\s*바랍|입력|신청|작성)/;
 
+  // ---------- 쪽지 즐겨찾기 (★) ----------
+  // 쪽지 목록은 최근 40개만 읽으므로, 별표한 쪽지는 내용을 통째로 data.json 의 coolmsgFav 에 남겨 둡니다.
+  let favOnly = false;
+  const favList = () => state.coolmsgFav || [];
+  const isFav = (m) => favList().some((x) => x.key === m.key);
+  function toggleFav(m) {
+    if (isFav(m)) state.coolmsgFav = favList().filter((x) => x.key !== m.key);
+    else {
+      const { key, sender, senderId, title, text, full, date, files } = m;
+      state.coolmsgFav = [{ key, sender, senderId, title, text, full, date, files: files || [], favAt: new Date().toISOString() }, ...favList()].slice(0, 200);
+    }
+    save('coolmsgFav');
+    renderMessages(lastList);
+  }
+  function setFavOnly(v) {
+    favOnly = v;
+    const b = $('#coolFavOnly');
+    b.classList.toggle('on', v);
+    b.textContent = v ? '★ 즐겨찾기' : '☆';
+    b.title = v ? '모든 쪽지 보기' : '별표한 쪽지만 보기';
+    renderMessages(lastList);
+  }
+
   function renderMessages(r) {
     const box = $('#coolList');
     box.innerHTML = '';
+    if (favOnly) r = { ok: true, seenKey: Infinity, messages: [...favList()].sort((a, b) => b.key - a.key) };
     if (!r) return;
     if (!r.ok) { box.append(el('p', 'cool-empty', r.error)); return; }
     const q = $('#coolSearch').value.trim();
     const added = new Set(state.coolmsgAdded || []);
     const msgs = r.messages.filter((m) => !q || `${m.sender} ${m.title} ${m.text}`.includes(q));
-    if (!msgs.length) { box.append(el('p', 'cool-empty', q ? '찾는 쪽지가 없어요.' : '받은 쪽지가 없어요.')); return; }
+    if (!msgs.length) {
+      box.append(el('p', 'cool-empty', q ? '찾는 쪽지가 없어요.' : favOnly ? '별표한 쪽지가 없어요. 쪽지의 ☆ 를 누르면 여기에 모여요.' : '받은 쪽지가 없어요.'));
+      return;
+    }
     for (const m of msgs) {
+      m.files = m.files || [];
       const card = el('div', 'cool-msg');
       if (m.key > (r.seenKey || 0)) card.classList.add('new');
       const head = el('div', 'cm-head');
-      head.append(el('b', '', m.sender), el('span', '', ` · ${fmtWhen(m.date)}${m.files.length ? ' · 📎' : ''}`));
+      const fav = isFav(m);
+      const star = el('button', `cm-fav${fav ? ' on' : ''}`, fav ? '★' : '☆');
+      star.title = fav ? '즐겨찾기 풀기' : '즐겨찾기 (지워지지 않게 보관)';
+      star.addEventListener('click', () => toggleFav(m));
+      if (fav) card.classList.add('faved');
+      head.append(star, el('b', '', m.sender), el('span', '', ` · ${fmtWhen(m.date)}${m.files.length ? ' · 📎' : ''}`));
       const body = `${m.title}\n${m.text}`;
       const info = DueDate.parseDueInfo(body, m.date);
       const due = info && info.strong ? info.date : null;
@@ -145,9 +178,13 @@
     add.addEventListener('click', () => { closeDetail(); api.coolQuick({ key: m.key, title: m.title, text: m.text, sender: m.sender, date: m.date, dueModel: state.dueModel }); });
     const copy = el('button', 'small', '글 복사');
     copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(m.full || m.text || ''); copy.textContent = '복사했어요'; } catch {} });
+    const star = el('button', 'small cd-fav');
+    const showStar = () => { star.textContent = isFav(m) ? '★' : '☆'; star.title = isFav(m) ? '즐겨찾기 풀기' : '즐겨찾기'; star.classList.toggle('on', isFav(m)); };
+    showStar();
+    star.addEventListener('click', () => { toggleFav(m); showStar(); });
     const close = el('button', 'small', '닫기 (Esc)');
     close.addEventListener('click', closeDetail);
-    row.append(add, copy, close);
+    row.append(star, add, copy, close);
     box.append(row);
     wrap.append(box);
     wrap.addEventListener('click', (e) => { if (e.target === wrap) closeDetail(); });
@@ -256,6 +293,7 @@
     panel.innerHTML = `
       <div class="cool-top">
         <input id="coolSearch" class="field" placeholder="쪽지 검색 (보낸 사람, 내용)">
+        <button id="coolFavOnly" class="small" title="별표한 쪽지만 보기">☆</button>
         <button id="coolRefresh" class="small" title="새로고침">↻</button>
         <button id="coolClose" class="small">닫기</button>
       </div>
@@ -265,6 +303,7 @@
     $('#coolClose').addEventListener('click', closePanel);
     $('#coolRefresh').addEventListener('click', openPanel);
     $('#coolSearch').addEventListener('input', () => renderMessages(lastList));
+    $('#coolFavOnly').addEventListener('click', () => setFavOnly(!favOnly));
     api.onCoolNew(({ count }) => { if (state.settings.coolmsgWatch !== false) setBadge(count); });
     buildSettings();
     $('#btnSettings').addEventListener('click', fillSettings);
