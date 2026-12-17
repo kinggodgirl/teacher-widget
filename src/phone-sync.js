@@ -1,0 +1,188 @@
+// 폰으로 보내기 (메인 프로세스)
+// - 설정에서 고른 폴더(보통 OneDrive 안)에 teacher-widget-phone.json 을 써 둡니다.
+//   OneDrive가 이 파일을 클라우드로 올리면, 폰의 웹 화면(phone/ 폴더, GitHub Pages)이 읽어서 보여 줍니다.
+// - 쿨메신저 쪽지(coolmsg*), 할 일의 원문(src)·파일 경로(links), 스킨 그림 같은 것은 넣지 않습니다.
+// - 데이터가 바뀌면 몇 초 뒤에, 그리고 30분마다(급식·일정 새로 받기) 다시 씁니다.
+// 설정: data.settings.phoneSync = { on, dir, parts: { timetable, todos, progress, memos, meals, schedule } }
+const path = require('path');
+const fs = require('fs');
+const neis = require('./neis');
+
+const FILE_NAME = 'teacher-widget-phone.json';
+const DEFAULT_SUBDIR = '교사위젯';
+const PARTS = ['timetable', 'todos', 'progress', 'memos', 'meals', 'schedule'];
+
+const pad = (n) => String(n).padStart(2, '0');
+const ymd = (d) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+
+// 이 컴퓨터의 OneDrive 폴더들 (학교/회사 계정이 먼저)
+function oneDriveRoots(env = process.env) {
+  const out = [];
+  for (const k of ['OneDriveCommercial', 'OneDriveConsumer', 'OneDrive']) {
+    const v = env[k];
+    if (v && !out.some((o) => o.dir === v) && fs.existsSync(v)) out.push({ kind: k === 'OneDriveConsumer' ? 'personal' : k === 'OneDriveCommercial' ? 'school' : 'onedrive', dir: v });
+  }
+  return out;
+}
+
+// 폴더가 OneDrive 안이면, OneDrive 맨 위에서부터의 경로 ("교사위젯/teacher-widget-phone.json")
+function cloudPath(dir, roots = oneDriveRoots()) {
+  for (const r of roots) {
+    const rel = path.relative(r.dir, dir);
+    if (!rel.startsWith('..') && !path.isAbsolute(rel)) {
+      return { root: r, path: [...rel.split(/[\\/]+/).filter(Boolean), FILE_NAME].join('/') };
+    }
+  }
+  return null;
+}
+
+const partOn = (ps, k) => !ps || !ps.parts || ps.parts[k] !== false;
+const str = (v, max = 2000) => (typeof v === 'string' ? v.slice(0, max) : '');
+
+// data.json → 폰에 보낼 내용 (필요한 것만 골라 담기)
+function buildSnapshot(data, extra = {}) {
+  const s = data.settings || {};
+  const ps = s.phoneSync || {};
+  const snap = {
+    type: 'teacher-widget-phone',
+    version: 1,
+    generatedAt: new Date().toISOString(),
+    appVersion: extra.appVersion || '',
+    teacher: str(s.teacherName, 40),
+    school: str((s.neisSchool && s.neisSchool.name) || s.schoolName, 60),
+  };
+  if (partOn(ps, 'timetable')) {
+    const cells = {};
+    for (const [k, v] of Object.entries(data.timetable || {})) if (/^\d-\d{1,2}$/.test(k)) cells[k] = str(v, 80);
+    snap.timetable = {
+      cells,
+      times: Array.isArray(s.times) ? s.times.map((t) => [str(t[0], 5), str(t[1], 5)]) : [],
+      showSat: !!s.showSat,
+      changed: Array.isArray(data.ttChanged) ? data.ttChanged.filter((k) => typeof k === 'string') : [],
+    };
+  }
+  if (partOn(ps, 'todos')) {
+    snap.todos = (data.checklist || []).filter((x) => x && typeof x.text === 'string').map((x) => ({
+      text: str(x.text, 500),
+      done: !!x.done,
+      ...(x.fav ? { fav: true } : {}),
+      ...(typeof x.due === 'string' ? { due: x.due.slice(0, 10) } : {}),
+    }));
+    snap.events = (data.calEvents || []).filter((e) => e && typeof e.date === 'string')
+      .map((e) => ({ date: e.date.slice(0, 10), text: str(e.text, 300) }));
+  }
+  if (partOn(ps, 'progress')) {
+    snap.progress = ((data.progress && data.progress.classes) || []).filter((c) => c && Array.isArray(c.lessons)).map((c) => {
+      const lessons = c.lessons.map((l) => ({ t: str(l.t, 200), done: !!l.done, ...(l.date ? { date: str(l.date, 10) } : {}) }));
+      const next = lessons.findIndex((l) => !l.done);
+      return { name: str(c.name, 40), subject: str(c.subject, 40), lessons, next };
+    });
+  }
+  if (partOn(ps, 'memos')) {
+    snap.memos = (data.memos || []).filter((m) => m && typeof m.text === 'string' && m.text.trim())
+      .map((m) => ({ text: str(m.text, 5000), color: str(m.color, 12) || 'yellow', ...(m.pin ? { pin: true } : {}), at: str(m.at, 30) }));
+  }
+  if (partOn(ps, 'meals') && extra.meals) snap.meals = extra.meals;
+  if (partOn(ps, 'schedule') && extra.schedule) snap.schedule = extra.schedule;
+  return snap;
+}
+
+function writeAtomic(dir, obj) {
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, FILE_NAME);
+  const tmp = file + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(obj), 'utf8');
+  fs.renameSync(tmp, file);
+  return file;
+}
+
+function init({ ipcMain, app, dialog, getData, getWin }) {
+  let timer = null, every = null, last = { at: null, error: '', file: '' };
+  let neisCache = { at: 0, key: '', meals: null, schedule: null };
+
+  const ps = () => (getData().settings || {}).phoneSync || {};
+  const enabled = () => ps().on && ps().dir;
+
+  async function fetchNeis() {
+    const s = getData().settings || {};
+    const school = s.neisSchool;
+    if (!school || !school.code) return { meals: null, schedule: null };
+    const key = typeof s.neisKey === 'string' && /^[A-Za-z0-9]{1,64}$/.test(s.neisKey.trim()) ? s.neisKey.trim() : '';
+    const ck = `${school.code}:${ymd(new Date())}`;
+    if (neisCache.key === ck && Date.now() - neisCache.at < 60 * 60 * 1000) return neisCache;
+    const today = new Date();
+    const from = addDays(today, -((today.getDay() + 6) % 7)); // 이번 주 월요일
+    const next = { at: Date.now(), key: ck, meals: neisCache.meals, schedule: neisCache.schedule };
+    try {
+      next.meals = (await neis.meals(school, ymd(from), ymd(addDays(from, 13)), key))
+        .map((m) => ({ date: m.date, kind: m.kind, dishes: m.dishes.map((d) => d.name), cal: m.cal }));
+    } catch {}
+    try {
+      const mStart = new Date(today.getFullYear(), today.getMonth(), 1);
+      const mEnd = new Date(today.getFullYear(), today.getMonth() + 2, 0);
+      next.schedule = (await neis.schedule(school, ymd(mStart), ymd(mEnd), key))
+        .filter((e) => e.name && e.name !== '토요휴업일')
+        .map((e) => ({ date: e.date, name: e.name, holiday: e.kind === '휴업일' }));
+    } catch {}
+    neisCache = next;
+    return next;
+  }
+
+  async function exportNow() {
+    if (!enabled()) return { ok: false, error: '꺼져 있어요.' };
+    try {
+      const n = await fetchNeis();
+      const snap = buildSnapshot(getData(), { appVersion: app.getVersion(), meals: n.meals, schedule: n.schedule });
+      const file = writeAtomic(ps().dir, snap);
+      last = { at: Date.now(), error: '', file };
+    } catch (e) {
+      last = { at: Date.now(), error: e.message, file: '' };
+    }
+    getWin()?.webContents.send('phone:status', status());
+    return { ok: !last.error, ...status() };
+  }
+
+  function status() {
+    const p = ps();
+    const cp = p.dir ? cloudPath(p.dir) : null;
+    return {
+      on: !!p.on, dir: p.dir || '', lastAt: last.at, error: last.error,
+      cloudPath: cp ? cp.path : '', cloudKind: cp ? cp.root.kind : '',
+      inOneDrive: !!cp, roots: oneDriveRoots().map((r) => r.kind),
+    };
+  }
+
+  // 데이터가 바뀌면 5초 뒤 한 번 쓰기
+  function changed() {
+    if (!enabled()) return;
+    clearTimeout(timer);
+    timer = setTimeout(exportNow, 5000);
+  }
+  function start() {
+    clearInterval(every);
+    every = setInterval(() => { if (enabled()) exportNow(); }, 30 * 60 * 1000);
+    if (enabled()) setTimeout(exportNow, 8000);
+  }
+
+  ipcMain.handle('phone:status', () => status());
+  ipcMain.handle('phone:exportNow', () => exportNow());
+  ipcMain.handle('phone:suggest', () => {
+    const r = oneDriveRoots()[0];
+    return r ? path.join(r.dir, DEFAULT_SUBDIR) : '';
+  });
+  ipcMain.handle('phone:pickFolder', async () => {
+    const r0 = oneDriveRoots()[0];
+    const r = await dialog.showOpenDialog(getWin(), {
+      title: '폰으로 보낼 파일을 둘 폴더 (OneDrive 안)',
+      defaultPath: r0 ? r0.dir : app.getPath('documents'),
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    return r.canceled || !r.filePaths[0] ? '' : r.filePaths[0];
+  });
+  ipcMain.handle('phone:open', () => { const p = ps(); if (p.dir) require('electron').shell.openPath(p.dir); });
+
+  return { changed, start, exportNow };
+}
+
+module.exports = { init, buildSnapshot, cloudPath, oneDriveRoots, FILE_NAME, PARTS };

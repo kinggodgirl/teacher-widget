@@ -1,0 +1,408 @@
+// 교사 위젯 폰 화면 (읽기 전용)
+// PC 위젯이 OneDrive에 써 둔 teacher-widget-phone.json 을 Microsoft Graph로 읽어 보여 줍니다.
+// 이 페이지는 GitHub Pages에 올라가 있지만, 선생님 자료는 GitHub로 가지 않고 폰 ↔ OneDrive 사이에서만 오갑니다.
+(() => {
+  const CFG = window.TW_CONFIG || {};
+  const LS = {
+    get: (k) => { try { return localStorage.getItem('tw.' + k); } catch { return null; } },
+    set: (k, v) => { try { v == null ? localStorage.removeItem('tw.' + k) : localStorage.setItem('tw.' + k, v); } catch {} },
+  };
+  const SCOPES = ['Files.Read'];
+  const GRAPH = 'https://graph.microsoft.com/v1.0';
+  const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
+  const MEMO_BG = { yellow: '#fff7b1', pink: '#ffd9e6', green: '#d8f5c9', blue: '#d4ecff', purple: '#e9dcff', gray: '#ececec' };
+
+  const $ = (s) => document.querySelector(s);
+  const pad = (n) => String(n).padStart(2, '0');
+  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const ymd8 = (d) => ymd(d).replace(/-/g, '');
+  const toMin = (hhmm) => { const [h, m] = String(hhmm).split(':').map(Number); return h * 60 + m; };
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+
+  function h(tag, props, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v == null || v === false) continue;
+      if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else if (k === 'class') el.className = v;
+      else if (k === 'style') el.style.cssText = v;
+      else el.setAttribute(k, v);
+    }
+    for (const c of kids.flat()) if (c != null && c !== false) el.append(c);
+    return el;
+  }
+
+  // ---------- 설정값 ----------
+  const params = new URLSearchParams(location.search);
+  if (params.get('client')) { LS.set('clientId', params.get('client').trim()); history.replaceState(null, '', location.pathname); }
+  const clientId = () => (CFG.clientId || LS.get('clientId') || '').trim();
+  const filePath = () => LS.get('filePath') || CFG.filePath || '교사위젯/teacher-widget-phone.json';
+  const redirectUri = location.origin + location.pathname.replace(/index\.html$/, '');
+
+  // ---------- 로그인 (MSAL) ----------
+  let msal = null, account = null;
+  async function initAuth() {
+    msal = new window.msal.PublicClientApplication({
+      auth: {
+        clientId: clientId(),
+        authority: `https://login.microsoftonline.com/${CFG.tenant || 'common'}`,
+        redirectUri,
+        navigateToLoginRequestUrl: false,
+      },
+      cache: { cacheLocation: 'localStorage' },
+    });
+    await msal.initialize();
+    const res = await msal.handleRedirectPromise();
+    if (res && res.account) msal.setActiveAccount(res.account);
+    account = msal.getActiveAccount() || msal.getAllAccounts()[0] || null;
+    if (account) msal.setActiveAccount(account);
+  }
+  async function token() {
+    try {
+      return (await msal.acquireTokenSilent({ scopes: SCOPES, account })).accessToken;
+    } catch (e) {
+      if (e instanceof window.msal.InteractionRequiredAuthError || /interaction_required|login_required|consent_required/.test(e.errorCode || '')) {
+        await msal.acquireTokenRedirect({ scopes: SCOPES, account });
+        return new Promise(() => {}); // 로그인 화면으로 넘어감
+      }
+      throw e;
+    }
+  }
+  const login = () => msal.loginRedirect({ scopes: SCOPES, prompt: 'select_account' });
+  const logout = () => { LS.set('snap', null); LS.set('itemId', null); msal.logoutRedirect({ account, postLogoutRedirectUri: redirectUri }); };
+
+  // ---------- OneDrive에서 파일 읽기 ----------
+  async function graph(url, tk) {
+    const r = await fetch(url.startsWith('http') ? url : GRAPH + url, { headers: { Authorization: `Bearer ${tk}` } });
+    if (!r.ok) {
+      let msg = ''; try { msg = (await r.json()).error.message; } catch {}
+      const err = new Error(msg || `HTTP ${r.status}`); err.status = r.status; throw err;
+    }
+    return r.json();
+  }
+  async function findItem(tk) {
+    // 1) 기억해 둔 파일  2) 정해 둔 경로  3) OneDrive 전체에서 이름으로 찾기
+    const id = LS.get('itemId');
+    if (id) { try { return await graph(`/me/drive/items/${encodeURIComponent(id)}`, tk); } catch (e) { if (e.status !== 404) throw e; } }
+    const p = filePath().split('/').map(encodeURIComponent).join('/');
+    try { return await graph(`/me/drive/root:/${p}`, tk); } catch (e) { if (e.status !== 404) throw e; }
+    const found = await graph(`/me/drive/root/search(q='teacher-widget-phone.json')?$select=id,name,lastModifiedDateTime,file`, tk);
+    const files = (found.value || []).filter((f) => f.name === 'teacher-widget-phone.json' && f.file)
+      .sort((a, b) => String(b.lastModifiedDateTime).localeCompare(String(a.lastModifiedDateTime)));
+    if (!files[0]) { const err = new Error('nofile'); err.code = 'nofile'; throw err; }
+    return graph(`/me/drive/items/${encodeURIComponent(files[0].id)}`, tk);
+  }
+  async function loadSnapshot() {
+    const tk = await token();
+    const item = await findItem(tk);
+    LS.set('itemId', item.id);
+    const url = item['@microsoft.graph.downloadUrl'];
+    const r = url ? await fetch(url) : await fetch(`${GRAPH}/me/drive/items/${encodeURIComponent(item.id)}/content`, { headers: { Authorization: `Bearer ${tk}` } });
+    if (!r.ok) throw new Error(`파일을 받지 못했어요 (HTTP ${r.status})`);
+    const snap = JSON.parse(await r.text());
+    if (!snap || snap.type !== 'teacher-widget-phone') throw new Error('교사 위젯 파일이 아니에요.');
+    LS.set('snap', JSON.stringify(snap));
+    return snap;
+  }
+
+  // ---------- 화면 ----------
+  let snap = null, tab = LS.get('tab') || 'today';
+  const view = $('#view');
+
+  function setTop() {
+    const now = new Date();
+    $('#date').textContent = `${now.getMonth() + 1}월 ${now.getDate()}일 (${DAYS[now.getDay()]})`;
+    $('#now').textContent = snap ? currentLabel(now) : '';
+  }
+  function currentPeriod(now) {
+    const times = (snap.timetable && snap.timetable.times) || [];
+    const day = now.getDay();
+    const lastDay = snap.timetable && snap.timetable.showSat ? 6 : 5;
+    if (day < 1 || day > lastDay || !times.length) return { idx: -1, label: '오늘은 수업이 없어요', off: true };
+    const m = now.getHours() * 60 + now.getMinutes();
+    for (let i = 0; i < times.length; i++) {
+      const [s, e] = times[i].map(toMin);
+      if (m >= s && m < e) return { idx: i, label: `${i + 1}교시 수업 중 · ${times[i][1]} 종료` };
+      if (m < s) {
+        if (i === 0) return { idx: -1, next: 0, label: `수업 전 · 1교시 ${times[0][0]} 시작` };
+        const gap = s - toMin(times[i - 1][1]);
+        return { idx: -1, next: i, label: `${gap >= 30 ? '점심시간' : '쉬는 시간'} · ${i + 1}교시 ${times[i][0]} 시작` };
+      }
+    }
+    return { idx: -1, label: '오늘 수업 끝 🎉' };
+  }
+  const currentLabel = (now) => (snap.timetable ? currentPeriod(now).label : '');
+
+  function showStale() {
+    const el = $('#stale');
+    if (!snap) { el.hidden = true; return; }
+    const at = new Date(snap.generatedAt);
+    const mins = Math.round((Date.now() - at) / 60000);
+    const ago = mins < 1 ? '방금' : mins < 60 ? `${mins}분 전` : mins < 1440 ? `${Math.round(mins / 60)}시간 전` : `${at.getMonth() + 1}/${at.getDate()}`;
+    el.textContent = `PC에서 ${ago} 저장한 내용` + (mins > 180 ? ' · PC 위젯이 꺼져 있으면 새 내용이 안 와요' : '');
+    el.classList.toggle('old', mins > 180);
+    el.hidden = false;
+  }
+
+  // 진도: 시간표 칸("1-3 국어")과 진도 반("1-3") 맞추기 (PC 진도 탭과 같은 규칙을 간단히)
+  function classKey(text) {
+    const s = String(text || '');
+    let m = s.match(/(\d+)\s*(?:-|학년|\.|_)\s*(\d+)/);
+    if (m) return `${Number(m[1])}-${Number(m[2])}`;
+    m = s.match(/(\d+)\s*반/);
+    return m ? String(Number(m[1])) : '';
+  }
+  const norm = (s) => String(s || '').replace(/\s+/g, '').toLowerCase();
+  function progressFor(cellText) {
+    const list = snap.progress || [];
+    const out = [];
+    for (const seg of String(cellText || '').split(/\s*[/,]\s*/).filter(Boolean)) {
+      const key = classKey(seg);
+      let c = list.filter((x) => {
+        const k = classKey(x.name);
+        if (key && k) return k === key || ((!k.includes('-') || !key.includes('-')) && k.split('-').pop() === key.split('-').pop());
+        return norm(x.name) && norm(seg).includes(norm(x.name));
+      });
+      if (c.length > 1) { const s = c.filter((x) => x.subject && norm(seg).includes(norm(x.subject))); if (s.length) c = s; }
+      if (c[0]) out.push(c[0]);
+    }
+    return out;
+  }
+  const nextLesson = (c) => (c.next >= 0 && c.lessons[c.next] ? `${c.next + 1}차시 ${c.lessons[c.next].t}` : '모두 끝');
+
+  const todayStr = () => ymd(new Date());
+  const dueLabel = (due) => {
+    const d = Math.round((new Date(due + 'T00:00') - new Date(todayStr() + 'T00:00')) / 86400000);
+    return d === 0 ? 'D-day' : d > 0 ? `D-${d}` : `D+${-d}`;
+  };
+  const card = (title, ...kids) => h('section', { class: 'card' }, title ? h('h2', null, title) : null, ...kids);
+  const empty = (t) => h('p', { class: 'empty' }, t);
+
+  function mealsOn(date8) { return (snap.meals || []).filter((m) => m.date === date8); }
+  function mealCard(date, title) {
+    const ms = mealsOn(ymd8(date));
+    if (!snap.meals) return null;
+    return card(title, ms.length ? ms.map((m) => h('div', { class: 'meal' },
+      ms.length > 1 ? h('b', null, m.kind) : null,
+      h('p', null, m.dishes.join(', ')),
+      m.cal ? h('small', null, m.cal) : null)) : empty('급식 정보가 없어요'));
+  }
+  const eventsOn = (date) => {
+    const d8 = ymd8(date), d10 = ymd(date);
+    return [
+      ...(snap.schedule || []).filter((e) => e.date === d8).map((e) => ({ text: e.name, school: true, holiday: e.holiday })),
+      ...(snap.events || []).filter((e) => e.date === d10).map((e) => ({ text: e.text })),
+    ];
+  };
+
+  function renderToday() {
+    const now = new Date();
+    const day = now.getDay();
+    const tt = snap.timetable;
+    const out = [];
+    if (tt) {
+      const cur = currentPeriod(now);
+      const rows = [];
+      if (!cur.off) {
+        tt.times.forEach((t, p) => {
+          const text = tt.cells[`${day}-${p}`];
+          if (!text) return;
+          const prog = progressFor(text);
+          rows.push(h('li', { class: p === cur.idx ? 'now' : p === cur.next ? 'next' : toMin(t[1]) <= now.getHours() * 60 + now.getMinutes() ? 'past' : '' },
+            h('span', { class: 'p' }, `${p + 1}`, h('small', null, t[0])),
+            h('div', { class: 'what' },
+              h('b', { class: tt.changed.includes(`${day}-${p}`) ? 'chg' : '' }, text),
+              prog.map((c) => h('small', { class: 'prog' }, `${c.name}: ${nextLesson(c)}`)))));
+        });
+      }
+      out.push(card('오늘 수업', rows.length ? h('ul', { class: 'today-tt' }, rows) : empty(cur.off ? '오늘은 수업이 없어요' : '오늘 수업이 없어요')));
+    }
+    const ev = eventsOn(now);
+    if (snap.schedule || snap.events) out.push(card('오늘 일정', ev.length ? h('ul', { class: 'plain' }, ev.map((e) => h('li', { class: e.holiday ? 'holiday' : '' }, e.school ? '🏫 ' : '📌 ', e.text))) : empty('일정이 없어요')));
+    if (snap.todos) {
+      const t = todayStr();
+      const due = snap.todos.filter((x) => !x.done && (x.fav || (x.due && x.due <= addDaysStr(t, 3))))
+        .sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
+      out.push(card('챙길 일', due.length ? todoList(due) : empty('급한 할 일이 없어요'), h('button', { class: 'more', onclick: () => go('todos') }, `할 일 전체 ${snap.todos.filter((x) => !x.done).length}개 보기`)));
+    }
+    let mealDay = new Date(now);
+    if (now.getHours() >= 14) mealDay = addDays(mealDay, 1);
+    out.push(mealCard(mealDay, mealDay.getDate() === now.getDate() ? '오늘 급식' : `${DAYS[mealDay.getDay()]}요일 급식`));
+    return out;
+  }
+  const addDaysStr = (s, n) => ymd(addDays(new Date(s + 'T00:00'), n));
+
+  function todoList(items) {
+    return h('ul', { class: 'todos' }, items.map((x) => h('li', { class: x.done ? 'done' : '' },
+      h('span', { class: 'chk' }, x.done ? '☑' : '☐'),
+      h('span', { class: 'txt' }, x.fav ? '★ ' : '', x.text),
+      x.due ? h('span', { class: 'due' + (x.due < todayStr() ? ' over' : x.due === todayStr() ? ' today' : '') }, `${Number(x.due.slice(5, 7))}/${Number(x.due.slice(8, 10))} ${dueLabel(x.due)}`) : null)));
+  }
+
+  function renderWeek() {
+    const tt = snap.timetable;
+    if (!tt) return [empty('시간표를 보내지 않게 되어 있어요 (PC 설정)')];
+    const lastDay = tt.showSat ? 6 : 5;
+    const today = new Date().getDay();
+    const cur = currentPeriod(new Date());
+    const head = h('tr', null, h('th', null), ...Array.from({ length: lastDay }, (_, i) => h('th', { class: i + 1 === today ? 'today' : '' }, DAYS[i + 1])));
+    const rows = tt.times.map((t, p) => h('tr', { class: p === cur.idx ? 'now' : '' },
+      h('th', { class: 'p' }, `${p + 1}`, h('small', null, t[0])),
+      ...Array.from({ length: lastDay }, (_, i) => {
+        const k = `${i + 1}-${p}`;
+        return h('td', { class: [i + 1 === today ? 'today' : '', tt.changed.includes(k) ? 'chg' : ''].join(' ') }, tt.cells[k] || '');
+      })));
+    return [card(null, h('table', { class: 'week' }, head, rows)), tt.changed.length ? h('p', { class: 'hint' }, '빨간 테두리: 컴시간에서 바뀐 칸') : null];
+  }
+
+  function renderTodos() {
+    if (!snap.todos) return [empty('할 일을 보내지 않게 되어 있어요 (PC 설정)')];
+    const open = snap.todos.filter((x) => !x.done).sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (a.due || '9').localeCompare(b.due || '9'));
+    const done = snap.todos.filter((x) => x.done);
+    const ev = (snap.events || []).filter((e) => e.date >= todayStr()).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 15);
+    return [
+      card(`할 일 ${open.length}개`, open.length ? todoList(open) : empty('할 일이 없어요 🎉')),
+      done.length ? card(`끝낸 일 ${done.length}개`, todoList(done)) : null,
+      ev.length ? card('다가오는 내 일정', h('ul', { class: 'plain' }, ev.map((e) => h('li', null, h('b', null, `${Number(e.date.slice(5, 7))}/${Number(e.date.slice(8))} `), e.text)))) : null,
+    ];
+  }
+
+  function renderProgress() {
+    const list = snap.progress;
+    if (!list) return [empty('진도를 보내지 않게 되어 있어요 (PC 설정)')];
+    if (!list.length) return [empty('PC 진도 탭에 반이 없어요')];
+    return list.map((c) => {
+      const done = c.lessons.filter((l) => l.done).length;
+      const pct = c.lessons.length ? Math.round((done / c.lessons.length) * 100) : 0;
+      return card(`${c.name}${c.subject ? ' · ' + c.subject : ''}`,
+        h('div', { class: 'bar' }, h('i', { style: `width:${pct}%` })),
+        h('p', { class: 'prog-line' }, h('b', null, '다음: '), nextLesson(c), h('small', null, ` (${done}/${c.lessons.length})`)),
+        h('details', null, h('summary', null, '차시 목록'), h('ol', { class: 'lessons' }, c.lessons.map((l, i) => h('li', { class: l.done ? 'done' : i === c.next ? 'next' : '' }, l.t, l.date ? h('small', null, ` ${l.date.slice(5).replace('-', '/')}`) : null)))));
+    });
+  }
+
+  function renderMemos() {
+    if (!snap.memos) return [empty('메모를 보내지 않게 되어 있어요 (PC 설정)')];
+    if (!snap.memos.length) return [empty('메모가 없어요')];
+    const list = [...snap.memos].sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0));
+    return [h('div', { class: 'memos' }, list.map((m) => h('div', { class: 'memo', style: `background:${MEMO_BG[m.color] || MEMO_BG.yellow}` }, m.pin ? h('span', { class: 'pin' }, '📌') : null, m.text)))];
+  }
+
+  function renderSchool() {
+    const out = [];
+    if (snap.meals) {
+      const days = [...new Set(snap.meals.map((m) => m.date))].filter((d) => d >= ymd8(new Date())).sort().slice(0, 7);
+      out.push(card('급식', days.length ? days.map((d8) => {
+        const d = new Date(+d8.slice(0, 4), +d8.slice(4, 6) - 1, +d8.slice(6));
+        return h('div', { class: 'meal-day' }, h('h3', null, `${d.getMonth() + 1}/${d.getDate()} (${DAYS[d.getDay()]})`),
+          mealsOn(d8).map((m) => h('p', null, mealsOn(d8).length > 1 ? h('b', null, m.kind + ' ') : null, m.dishes.join(', '))));
+      }) : empty('앞으로의 급식 정보가 없어요')));
+    }
+    if (snap.schedule) {
+      const t8 = ymd8(new Date());
+      const ev = snap.schedule.filter((e) => e.date >= t8);
+      out.push(card('학사일정', ev.length ? h('ul', { class: 'plain' }, ev.map((e) => h('li', { class: e.holiday ? 'holiday' : '' }, h('b', null, `${Number(e.date.slice(4, 6))}/${Number(e.date.slice(6))} `), e.name))) : empty('남은 일정이 없어요')));
+    }
+    if (!out.length) out.push(empty('PC 위젯에서 학교(급식·학사일정)를 정하면 여기에 나와요'));
+    return out;
+  }
+
+  const RENDER = { today: renderToday, week: renderWeek, todos: renderTodos, progress: renderProgress, memos: renderMemos, school: renderSchool };
+  function render() {
+    setTop(); showStale();
+    if (!snap) return;
+    view.replaceChildren(...RENDER[tab]().filter(Boolean));
+    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+  }
+  function go(t) { tab = t; LS.set('tab', t); render(); window.scrollTo(0, 0); }
+  document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
+
+  function screen(...kids) {
+    $('#tabs').hidden = true; $('#stale').hidden = true;
+    view.replaceChildren(h('div', { class: 'screen' }, ...kids));
+  }
+
+  // ---------- 처음 설정 / 로그인 / 오류 화면 ----------
+  function setupScreen() {
+    const input = h('input', { type: 'text', placeholder: '예: 1a2b3c4d-....', autocomplete: 'off', spellcheck: 'false' });
+    screen(
+      h('h1', null, '교사 위젯 폰 화면'),
+      h('p', null, 'Microsoft 앱 등록의 "애플리케이션(클라이언트) ID"를 넣어 주세요. 처음 한 번만 하면 돼요.'),
+      input,
+      h('button', { class: 'primary', onclick: () => { const v = input.value.trim(); if (/^[0-9a-f-]{36}$/i.test(v)) { LS.set('clientId', v); location.reload(); } else alert('ID 모양이 아니에요. 8-4-4-4-12 글자 모양이에요.'); } }, '저장'),
+      h('p', { class: 'small' }, '앱 등록 방법은 PC 위젯 저장소의 phone/README.md 에 있어요. 등록할 때 "리디렉션 URI(SPA)"에는 이 주소를 넣어요: ', h('code', null, redirectUri)));
+  }
+  function loginScreen(msg) {
+    screen(
+      h('img', { src: 'icon-192.png', class: 'logo', alt: '' }),
+      h('h1', null, '교사 위젯'),
+      h('p', null, 'PC 위젯이 OneDrive에 저장한 시간표·할 일·진도·메모·급식을 봐요.'),
+      msg ? h('p', { class: 'err' }, msg) : null,
+      h('button', { class: 'primary', onclick: login }, 'Microsoft 계정으로 로그인'),
+      h('p', { class: 'small' }, 'PC 위젯이 저장하는 OneDrive와 같은 계정(학교 계정 또는 개인 계정)으로 로그인하세요. 이 화면은 파일을 읽기만 해요.'));
+  }
+  function explain(e) {
+    const s = `${e.errorCode || ''} ${e.message || ''}`;
+    if (/AADSTS65001|AADSTS90094|admin|관리자|consent/i.test(s)) {
+      return '학교 계정은 관리자 승인이 필요하다고 나왔어요. 학교 정보부(관리자)에 승인을 부탁하거나, 개인 Microsoft 계정의 OneDrive를 쓰는 방법으로 바꿔 주세요(phone/README.md 참고).';
+    }
+    if (/AADSTS50011|redirect/i.test(s)) return `앱 등록의 리디렉션 URI가 이 주소와 달라요: ${redirectUri}`;
+    if (/AADSTS700016|unauthorized_client|application.*not found/i.test(s)) return '클라이언트 ID를 찾지 못했어요. ⋮ → "클라이언트 ID 다시 넣기"로 고쳐 주세요.';
+    return `로그인 문제: ${e.message || e}`;
+  }
+
+  async function refresh(silent) {
+    $('#btnRefresh').classList.add('spin');
+    try {
+      snap = await loadSnapshot();
+      $('#tabs').hidden = false;
+      render();
+    } catch (e) {
+      if (e.code === 'nofile') {
+        if (!snap) screen(h('h1', null, '파일이 아직 없어요'),
+          h('p', null, `${account ? account.username : ''} OneDrive에서 teacher-widget-phone.json 을 찾지 못했어요.`),
+          h('p', null, 'PC 위젯 ⚙ 설정 → "폰으로 보기 (OneDrive)"를 켜고 "지금 보내기"를 누른 뒤, OneDrive 동기화가 끝나면 새로고침하세요.'),
+          h('button', { class: 'primary', onclick: () => refresh() }, '새로고침'),
+          h('button', { onclick: logout }, '다른 계정으로 로그인'));
+      } else if (!silent || !snap) {
+        const msg = e.status === 401 || e.status === 403 ? explain(e) : e.name === 'TypeError' ? '인터넷 연결을 확인해 주세요.' : explain(e);
+        if (snap) { $('#stale').textContent = `새로 받지 못했어요: ${msg}`; $('#stale').hidden = false; $('#stale').classList.add('old'); }
+        else screen(h('p', { class: 'err' }, msg), h('button', { class: 'primary', onclick: () => refresh() }, '다시 해 보기'), h('button', { onclick: logout }, '로그아웃'));
+      }
+    } finally {
+      $('#btnRefresh').classList.remove('spin');
+    }
+  }
+
+  function menu() {
+    const items = [
+      ['새로고침', () => refresh()],
+      ['파일 다시 찾기', () => { LS.set('itemId', null); refresh(); }],
+      ['클라이언트 ID 다시 넣기', () => { LS.set('clientId', null); location.reload(); }],
+      [`로그아웃 (${account ? account.username : ''})`, logout],
+    ];
+    const close = () => sheet.remove();
+    const sheet = h('div', { class: 'sheet', onclick: (e) => { if (e.target === sheet) close(); } },
+      h('div', { class: 'sheet-box' }, items.map(([t, fn]) => h('button', { onclick: () => { close(); fn(); } }, t)), h('button', { class: 'cancel', onclick: close }, '닫기')));
+    document.body.append(sheet);
+  }
+  $('#btnRefresh').addEventListener('click', () => refresh());
+  $('#btnMenu').addEventListener('click', menu);
+
+  // ---------- 시작 ----------
+  (async () => {
+    setTop();
+    setInterval(() => { setTop(); if (snap && tab === 'today') render(); }, 30000);
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    try { snap = JSON.parse(LS.get('snap') || 'null'); } catch { snap = null; }
+    if (!clientId()) { setupScreen(); return; }
+    if (!window.msal) { screen(h('p', { class: 'err' }, '로그인 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.')); return; }
+    try { await initAuth(); } catch (e) { loginScreen(explain(e)); return; }
+    if (!account) { loginScreen(); return; }
+    $('#btnRefresh').hidden = false; $('#btnMenu').hidden = false;
+    if (snap) { $('#tabs').hidden = false; render(); }
+    else screen(h('p', null, '불러오는 중…'));
+    refresh(!!snap);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(true); });
+  })();
+})();

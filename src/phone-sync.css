@@ -1,0 +1,7 @@
+/* 폰으로 보기 설정 (phone-sync-ui.js) */
+.ph-settings.off .ph-body { display: none; }
+.ph-dir code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; background: rgba(0,0,0,.05); padding: 2px 6px; border-radius: 4px; }
+.ph-parts { flex-wrap: wrap; gap: 4px 10px; font-size: 12px; }
+.ph-status { font-size: 11px; opacity: .8; }
+.ph-status.err { color: #c0392b; opacity: 1; }
+.ph-note { font-size: 11px; line-height: 1.5; opacity: .8; margin: 4px 0 6px; word-break: keep-all; }

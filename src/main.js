@@ -18,7 +18,9 @@ function saveData(data) {
   const tmp = dataFile() + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
   fs.renameSync(tmp, dataFile());
+  phone?.changed(); // 폰으로 보내기 (phone-sync.js)
 }
+let phone = null;
 
 // ---------- 바탕화면 고정 (desktop-pin.js): 항상 맨 아래 + Win+D 때도 보이기 ----------
 const desktopPin = require('./desktop-pin');
@@ -90,6 +92,8 @@ function createTray() {
 }
 
 neis.register(ipcMain, app);
+// 폰으로 보내기: OneDrive 폴더에 JSON 파일 쓰기 (phone-sync.js)
+phone = require('./phone-sync').init({ ipcMain, app, dialog, getData: () => data, getWin: () => win });
 ipcMain.handle('data:load', () => data);
 ipcMain.handle('data:save', (_e, partial) => { data = { ...data, ...partial }; saveData(data); });
 ipcMain.handle('win:hide', () => win.hide());
@@ -223,6 +227,7 @@ if (!app.requestSingleInstanceLock()) {
     createTray();
     coolmsg.start();
     comci.startAuto();
+    phone.start();
   });
   app.on('window-all-closed', (e) => e.preventDefault?.());
   app.on('will-quit', () => coolmsg.stop());

@@ -30,6 +30,14 @@ contextBridge.exposeInMainWorld('api', {
     pick: () => ipcRenderer.invoke('links:pick'),
     pathForFile: (f) => { try { return webUtils.getPathForFile(f); } catch { return ''; } },
   },
+  phone: { // 폰으로 보내기 (phone-sync-ui.js)
+    status: () => ipcRenderer.invoke('phone:status'),
+    exportNow: () => ipcRenderer.invoke('phone:exportNow'),
+    suggest: () => ipcRenderer.invoke('phone:suggest'),
+    pickFolder: () => ipcRenderer.invoke('phone:pickFolder'),
+    open: () => ipcRenderer.invoke('phone:open'),
+    onStatus: (fn) => ipcRenderer.on('phone:status', (_e, v) => fn(v)),
+  },
   neis: { // 급식·학사일정 (school.js)
     searchSchool: (name, key) => ipcRenderer.invoke('neis:searchSchool', name, key),
     schedule: (school, from, to, key) => ipcRenderer.invoke('neis:schedule', school, from, to, key),

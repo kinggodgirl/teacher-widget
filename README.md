@@ -82,7 +82,11 @@ npm run dist     # Windows용 빌드 (dist 폴더, 설치형+포터블). 설치�
 ## 달력 탭
 한 달 달력에 나이스 학사일정(파란 점), 할 일 마감일(주황 점), 내 일정(초록 점)을 함께 보여 줍니다. 날짜를 누르면 그날 내용이 아래에 나오고, 그 날짜에 "일정"이나 마감일이 정해진 "할 일"을 바로 추가할 수 있습니다. 휴업일·공휴일은 빨간 글씨입니다.
 
+## 폰으로 보기 (OneDrive)
+⚙ 설정 → "폰으로 보기 (OneDrive)"를 켜면 시간표·할 일·진도·메모·급식·학사일정을 OneDrive의 `교사위젯\teacher-widget-phone.json`에 저장합니다. 폰에서는 https://kinggodgirl.github.io/teacher-widget/ 을 열어 같은 Microsoft 계정으로 로그인하면 볼 수 있고, 크롬 ⋮ → "홈 화면에 추가"로 앱처럼 씁니다(보기 전용). 쿨메신저 쪽지는 보내지 않습니다. 처음 설정(앱 등록)은 `phone/README.md`.
+
 ## 소스 구조 (기능별 파일)
+- 폰으로 보기: `src/phone-sync.js`(메인, JSON 쓰기), `src/phone-sync-ui.js`·`phone-sync.css`(설정 칸), 폰 화면 `phone/`(GitHub Pages, `.github/workflows/pages.yml`)
 - 컴시간: `src/comci.js`, `src/comci-preload.js`
 - 진도: `src/progress.js`, `src/progress.css` / 시간표 칸에서 진도 적기: `src/tt-progress.js`·`tt-progress.css` (progress.js의 `window.Progress`를 씀)
 - 메모(스티커 여러 장): `src/memos.js`·`memos.css` (data.json의 `memos`, 예전 `memo` 글은 그대로 둠)
