@@ -38,3 +38,16 @@
 
 /* 시간표 칸 아래 다음 차시 번호 */
 #tt td[data-next]::after { content: attr(data-next); display: block; font-size: 9px; color: var(--muted); margin-top: -6px; padding-bottom: 2px; }
+
+/* 시간표 ↔ 진도 연동 */
+#tt td.pg-miss::after { color: #d9822b; font-weight: 700; }
+#tt td.pg-skip::after { text-decoration: line-through; }
+.pg-link { display: flex; align-items: center; gap: 6px; background: var(--accent); border-radius: var(--radius); padding: 6px 8px; margin-bottom: 6px; font-size: 12px; }
+.pg-link span { flex: 1; min-width: 0; word-break: keep-all; }
+.pg-link button { flex: none; }
+.pg-missed { margin-top: 6px; }
+.pg-missed h3 { color: #d9822b; }
+.pg-when { display: inline-block; color: var(--main); font-weight: 700; margin-right: 6px; }
+.pg-plan { font-size: 12px; margin-bottom: 6px; }
+.pg-plan ul { list-style: none; margin: 2px 0 0; padding: 0; }
+.pg-plan li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 1px 0; }

@@ -112,6 +112,11 @@
       h('button', { class: 'link', onclick: () => { close(); showTab('progress'); PG().openClass(c); } }, '진도 탭에서 보기')));
 
     const did = doneAt(c, slot);
+    if (!did && PG().isSkipped && PG().isSkipped(c, slot)) {
+      sec.append(h('div', { class: 'ttp-did' }, h('span', { class: 'ttp-muted' }, '이 시간은 수업 없음으로 표시했어요'),
+        h('button', { class: 'link', onclick: () => { PG().unskip(c, slot); after(); } }, '되돌리기')));
+      return sec;
+    }
     if (did) {
       sec.append(h('div', { class: 'ttp-did' }, h('span', null, '✓ ', did.t),
         h('button', { class: 'link', onclick: () => { PG().undoLesson(c, did); after(); } }, '되돌리기')));
@@ -123,6 +128,8 @@
           h('button', { class: 'small ttp-ok', onclick: () => { PG().completeAt(c, slot, day); after(); } }, '완료')));
       } else if (c.lessons.length) sec.append(h('div', { class: 'ttp-muted' }, '🎉 차시 목록을 모두 끝냈어요.'));
       sec.append(writer(i >= 0 ? '목록과 다르게 했다면 직접 적기' : '이번 시간에 한 내용 적기', (v) => { PG().writeAt(c, v, slot, day); after(); }));
+      if (PG().skipSlot) sec.append(h('button', { class: 'link ttp-skip', title: '행사·결강 등으로 수업을 못 했으면 진도 예정에서 빼요',
+        onclick: () => { PG().skipSlot(c, slot); after(); } }, '이 시간 수업 없음'));
     }
 
     // 최근 기록 3개
