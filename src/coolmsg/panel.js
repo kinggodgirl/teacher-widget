@@ -73,7 +73,25 @@
       inp.addEventListener('keydown', (e) => { if (e.key === 'Escape') renderList(); });
     });
     li.insertBefore(badge, del);
+    // 쿨메신저 쪽지에서 만든 할 일: 원래 쪽지 보기 (다른 PC로 옮겨 온 할 일도)
+    const m = msgFromTodo(item);
+    if (m) {
+      const mb = el('button', 'todo-msg', '📨');
+      mb.title = '원래 쪽지 보기';
+      mb.addEventListener('click', () => showDetail(m, false, { fromTodo: true }));
+      li.insertBefore(mb, badge);
+    }
     if (item.due && !item.done && dd && dd.diff <= 0) li.classList.add('urgent');
+  }
+
+  // 할 일에 붙어 있는 쪽지 정보(보낸 사람 from, 원문 note, 날짜 찾은 원문 src {t:'제목\n본문', b:받은 때}) → 자세히 보기용
+  function msgFromTodo(item) {
+    if (!item || !(item.from || item.note || (item.src && item.from))) return null;
+    const st = item.src && typeof item.src.t === 'string' ? item.src.t : '';
+    const nl = st.indexOf('\n');
+    const title = nl >= 0 ? st.slice(0, nl).trim() : '';
+    const body = (nl >= 0 ? st.slice(nl + 1) : st).trim() || item.note || item.text || '';
+    return { sender: item.from || '', senderId: '', date: (item.src && item.src.b) || null, title, text: body, files: [] };
   }
 
   // ---------- 쪽지 목록 ----------
@@ -161,7 +179,7 @@
     return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}. (${'일월화수목금토'[d.getDay()]}) ${d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}`;
   };
   function closeDetail() { document.getElementById('coolDetail')?.remove(); }
-  function showDetail(m, isAdded) {
+  function showDetail(m, isAdded, opts = {}) {
     closeDetail();
     const wrap = el('div'); wrap.id = 'coolDetail';
     const box = el('div', 'cd-box');
@@ -184,7 +202,8 @@
     star.addEventListener('click', () => { toggleFav(m); showStar(); });
     const close = el('button', 'small', '닫기 (Esc)');
     close.addEventListener('click', closeDetail);
-    row.append(star, add, copy, close);
+    if (opts.fromTodo) row.append(copy, close); // 할 일에서 연 쪽지: 보기만
+    else row.append(star, add, copy, close);
     box.append(row);
     wrap.append(box);
     wrap.addEventListener('click', (e) => { if (e.target === wrap) closeDetail(); });

@@ -85,7 +85,11 @@ npm run dist     # Windows용 빌드 (dist 폴더, 설치형+포터블). 설치�
 ## 폰으로 보기 (OneDrive)
 ⚙ 설정 → "폰으로 보기 (OneDrive)"를 켜면 시간표·할 일·진도·메모·급식·학사일정을 OneDrive의 `교사위젯\teacher-widget-phone.json`에 저장합니다. 폰에서는 https://kinggodgirl.github.io/teacher-widget/ 을 열어 같은 Microsoft 계정으로 로그인하면 볼 수 있고, 크롬 ⋮ → "홈 화면에 추가"로 앱처럼 씁니다(보기 전용). 쿨메신저 쪽지는 보내지 않습니다. 처음 설정(앱 등록)은 `phone/README.md`.
 
+## 두 PC 자료 합치기 (OneDrive)
+⚙ 설정 → "두 PC 자료 합치기"를 두 PC 모두에서 켜고, 같은 OneDrive 계정의 같은 폴더를 고릅니다. 각 PC는 `교사위젯\pc-sync\<PC 번호>.json`에 자기 자료와 항목별 고친 시각을 쓰고, 1분마다 다른 PC 파일을 읽어 할 일·내 일정·메모·진도(반 단위)·시간표 칸·교시 시간을 항목마다 나중에 고친 쪽으로 합칩니다. 지운 항목은 지운 시각을 기억해 다른 PC에서도 지웁니다(90일 보관). 처음 켤 때 원래 있던 자료끼리 다르면 "주 컴퓨터" 쪽이 이깁니다. "이 PC 자료를 주 컴퓨터 자료로 바꾸기"로 한 번에 받아 올 수도 있습니다. 쿨메신저 쪽지 목록·스킨·창 위치는 PC마다 따로입니다. 할 일로 고른 쪽지는 보낸 사람·원문이 할 일과 함께 옮겨 가고, 할 일의 📨로 원문을 봅니다. 위젯에 입력 중이면 잠시 기다렸다 합치고, 합친 뒤 화면을 다시 엽니다.
+
 ## 소스 구조 (기능별 파일)
+- 두 PC 합치기: `src/pc-sync.js`(메인, 항목별 시각·합치기), `src/pc-sync-ui.js`(설정 칸), 이 PC 번호·시각은 userData `pc-sync-meta.json`
 - 폰으로 보기: `src/phone-sync.js`(메인, JSON 쓰기), `src/phone-sync-ui.js`·`phone-sync.css`(설정 칸), 폰 화면 `phone/`(GitHub Pages, `.github/workflows/pages.yml`)
 - 컴시간: `src/comci.js`, `src/comci-preload.js`
 - 진도: `src/progress.js`, `src/progress.css` / 시간표 칸에서 진도 적기: `src/tt-progress.js`·`tt-progress.css` (progress.js의 `window.Progress`를 씀)

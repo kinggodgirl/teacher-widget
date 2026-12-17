@@ -76,3 +76,6 @@ body.drop-hint main { outline: 3px dashed var(--main); outline-offset: -6px; }
 .cd-btns { flex-wrap: wrap; }
 .cd-btns button { white-space: nowrap; }
 .cd-fav.on { color: #e8a317; }
+/* 쪽지에서 만든 할 일: 원래 쪽지 보기 */
+#list li .todo-msg { flex: none; border: none; background: none; padding: 0 2px; cursor: pointer; font-size: 12px; opacity: .55; }
+#list li .todo-msg:hover { opacity: 1; }
