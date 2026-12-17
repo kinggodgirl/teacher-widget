@@ -1,0 +1,40 @@
+/* 진도 탭 (progress.js) — 색은 모두 스킨 변수를 씁니다 */
+#progress h3 { margin: 4px 0 6px; font-size: 13px; color: var(--main); }
+#progress h3:not(:first-child) { margin-top: 12px; }
+#progress .muted { color: var(--muted); }
+.pg-empty { color: var(--muted); font-size: 12px; margin: 4px 0; padding: 6px 8px; background: var(--panel); border-radius: var(--radius); }
+
+.pg-today { background: var(--panel); border-radius: var(--radius); padding: 6px 8px; }
+.pg-row { display: flex; align-items: center; gap: 6px; padding: 5px 2px; border-bottom: 1px dashed var(--line); }
+.pg-row:last-child { border-bottom: 0; }
+.pg-row.now { background: var(--accent); border-radius: var(--radius); font-weight: 600; }
+.pg-row.past:not(.done) .pg-ok { background: var(--main); color: var(--main-text); border-color: var(--main); }
+.pg-row.done .pg-next { opacity: .55; }
+.pg-p { width: 38px; flex: none; font-size: 12px; }
+.pg-cls { flex: none; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.pg-next { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-next small { color: var(--muted); font-weight: 400; }
+.pg-row button { flex: none; }
+
+.pg-card { background: var(--panel); border-radius: var(--radius); margin-bottom: 6px; border: 1px solid var(--line); }
+.pg-head { display: flex; align-items: center; gap: 6px; padding: 6px 8px 2px; cursor: pointer; }
+.pg-bar { flex: 1; height: 6px; background: var(--soft); border-radius: 3px; overflow: hidden; min-width: 40px; }
+.pg-bar i { display: block; height: 100%; background: var(--main); }
+.pg-count { font-size: 11px; color: var(--muted); }
+.pg-behind { font-size: 11px; font-weight: 700; color: #c0392b; }
+.pg-sub { font-size: 12px; color: var(--muted); padding: 0 8px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-body { padding: 4px 8px 6px; }
+.pg-lessons { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow: auto; }
+.pg-lessons li { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 12px; }
+.pg-lessons li span { flex: 1; word-break: keep-all; }
+.pg-lessons li.done span { opacity: .5; text-decoration: line-through; }
+.pg-lessons li.next span { font-weight: 700; }
+.pg-lessons li.next { background: var(--today); border-radius: 4px; }
+.pg-lessons input { accent-color: var(--main); }
+.pg-edit { width: 100%; font: inherit; font-size: 12px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius); background: rgba(255,255,255,.85); color: #333; resize: vertical; }
+.pg-in { flex: 1; width: auto !important; min-width: 60px; padding: 4px 8px !important; }
+.pg-add { margin-top: 8px; }
+.pg-del { margin-left: auto; }
+
+/* 시간표 칸 아래 다음 차시 번호 */
+#tt td[data-next]::after { content: attr(data-next); display: block; font-size: 9px; color: var(--muted); margin-top: -6px; padding-bottom: 2px; }

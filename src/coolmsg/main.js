@@ -1,0 +1,115 @@
+// 쿨메신저 → 할 일: 메인 프로세스 쪽 (IPC, 전역 단축키, 빠른 추가 창, 새 쪽지 확인)
+// main.js 에서 require('./coolmsg/main').init({ getWin, getData, saveData }) 한 줄로 붙입니다.
+const { BrowserWindow, ipcMain, globalShortcut, screen } = require('electron');
+const path = require('path');
+const reader = require('./reader');
+const { captureText } = require('./capture');
+
+const DEFAULT_HOTKEY = 'Control+Alt+T';
+const POLL_MS = 90 * 1000;
+
+function init({ getWin, getData, saveData }) {
+  const settings = () => getData().settings || {};
+  const customDir = () => settings().coolmsgDir || undefined;
+  let quickWin = null;
+  let currentHotkey = null;
+
+  // ---------- 빠른 추가 창 ----------
+  function openQuick(payload) {
+    if (quickWin && !quickWin.isDestroyed()) quickWin.close();
+    const pt = screen.getCursorScreenPoint();
+    const wa = screen.getDisplayNearestPoint(pt).workArea;
+    const W = 460, H = 250;
+    quickWin = new BrowserWindow({
+      width: W, height: H,
+      x: Math.min(Math.max(pt.x - W / 2, wa.x), wa.x + wa.width - W),
+      y: Math.min(Math.max(pt.y + 12, wa.y), wa.y + wa.height - H),
+      frame: false, resizable: false, alwaysOnTop: true, skipTaskbar: true, show: false,
+      minimizable: false, maximizable: false, title: '할 일로 추가',
+      webPreferences: { preload: path.join(__dirname, 'quick-preload.js'), sandbox: true, contextIsolation: true },
+    });
+    quickWin.loadFile(path.join(__dirname, 'quickadd.html'));
+    quickWin.webContents.once('did-finish-load', () => {
+      quickWin.webContents.send('quick:init', payload);
+      quickWin.show(); quickWin.focus();
+    });
+    quickWin.on('blur', () => { /* 다른 창을 눌러도 바로 닫지 않음: 원문을 다시 보며 고칠 수 있게 */ });
+    quickWin.on('closed', () => { quickWin = null; });
+  }
+  ipcMain.handle('quick:submit', (_e, item) => {
+    const win = getWin();
+    if (win && item && typeof item.text === 'string' && item.text.trim()) win.webContents.send('todo:add', item);
+    if (quickWin && !quickWin.isDestroyed()) quickWin.close();
+  });
+  ipcMain.handle('quick:close', () => { if (quickWin && !quickWin.isDestroyed()) quickWin.close(); });
+  ipcMain.handle('coolmsg:quick', (_e, payload) => openQuick(payload || {}));
+
+  // ---------- 전역 단축키: 고른 글 → 할 일 ----------
+  async function onHotkey() {
+    const { text } = await captureText();
+    const t = String(text || '').trim();
+    openQuick({ text: t.slice(0, 4000), date: new Date().toISOString(), dueModel: getData().dueModel || null });
+  }
+  function registerHotkey(acc) {
+    if (currentHotkey) { try { globalShortcut.unregister(currentHotkey); } catch {} currentHotkey = null; }
+    if (!acc) return { ok: true, hotkey: '' };
+    let ok = false;
+    try { ok = globalShortcut.register(acc, onHotkey); } catch { ok = false; }
+    if (ok) currentHotkey = acc;
+    return { ok, hotkey: ok ? acc : '' };
+  }
+  ipcMain.handle('coolmsg:setHotkey', (_e, acc) => {
+    const r = registerHotkey(acc);
+    const d = getData();
+    if (r.ok) { d.settings = { ...(d.settings || {}), coolmsgHotkey: acc || 'off' }; saveData(d); }
+    else registerHotkey(hotkeySetting()); // 실패하면 예전 단축키로 되돌림
+    return { ...r, current: currentHotkey || '' };
+  });
+  ipcMain.handle('coolmsg:getHotkey', () => currentHotkey || '');
+  const hotkeySetting = () => {
+    const v = settings().coolmsgHotkey;
+    return v === 'off' ? '' : v || DEFAULT_HOTKEY;
+  };
+
+  // ---------- 쪽지 목록 / 새 쪽지 ----------
+  ipcMain.handle('coolmsg:list', () => {
+    const r = reader.readRecent({ customDir: customDir(), limit: 60 });
+    if (r.ok) r.seenKey = getData().coolmsgSeen || 0;
+    return r;
+  });
+  ipcMain.handle('coolmsg:seen', (_e, key) => {
+    const d = getData();
+    if (Number(key) > (d.coolmsgSeen || 0)) { d.coolmsgSeen = Number(key); saveData(d); }
+  });
+
+  let lastStamp = '';
+  function poll() {
+    const win = getWin();
+    if (!win || win.isDestroyed() || settings().coolmsgWatch === false) return;
+    const file = reader.findDb(customDir());
+    if (!file) return;
+    const stamp = reader.fileStamp(file);
+    if (stamp === lastStamp) return;
+    lastStamp = stamp;
+    const d = getData();
+    if (!d.coolmsgSeen) { // 처음 켤 때는 지금까지 받은 쪽지를 '본 것'으로
+      const r = reader.readRecent({ customDir: customDir(), limit: 1 });
+      if (r.ok) { d.coolmsgSeen = r.maxKey; saveData(d); }
+      return;
+    }
+    const r = reader.readRecent({ customDir: customDir(), limit: 50, afterKey: d.coolmsgSeen });
+    if (r.ok) win.webContents.send('coolmsg:new', { count: r.messages.length });
+  }
+
+  return {
+    start() {
+      registerHotkey(hotkeySetting());
+      setTimeout(poll, 5000);
+      setInterval(poll, POLL_MS);
+    },
+    stop() { globalShortcut.unregisterAll(); },
+    poll,
+  };
+}
+
+module.exports = { init, DEFAULT_HOTKEY };

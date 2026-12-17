@@ -1,0 +1,22 @@
+# 버전 태그(v1.11.0 같은)를 올리면 Windows에서 설치 파일·포터블을 만들어 GitHub Releases에 올립니다.
+# 설치된 위젯은 여기 올라간 latest.yml을 보고 스스로 업데이트합니다.
+name: release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx electron-builder --win --x64 --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

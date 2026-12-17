@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>교사 위젯</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="progress.css">
+<link rel="stylesheet" href="school.css">
+<link rel="stylesheet" href="coolmsg/panel.css">
+<link rel="stylesheet" href="calendar/calendar.css">
+<link rel="stylesheet" href="font-picker.css">
+<link rel="stylesheet" href="todo-links.css">
+</head>
+<body>
+<header id="bar">
+  <img id="sticker" alt="">
+  <div class="when">
+    <div id="date"></div>
+    <div id="now"></div>
+  </div>
+  <div class="tools">
+    <button id="btnSettings" title="설정">⚙</button>
+    <button id="btnLock" title="위치 잠금">🔓</button>
+    <button id="btnHide" title="숨기기 (트레이 아이콘으로 다시 열기)">—</button>
+  </div>
+</header>
+
+<nav id="tabs">
+  <button data-tab="timetable" class="on">시간표</button>
+  <button data-tab="checklist">체크리스트</button>
+  <button data-tab="memo">메모</button>
+  <button data-tab="progress">진도</button>
+</nav>
+
+<main>
+  <section id="timetable" class="pane on">
+    <table id="tt"></table>
+    <p class="hint" id="ttHint">칸을 클릭해서 과목·반을 입력하세요.</p>
+    <div class="row">
+      <button id="ttComci" class="small">🌐 컴시간에서 가져오기</button>
+      <button id="ttImport" class="small">📂 파일</button>
+      <button id="ttExport" class="small">엑셀로 저장</button>
+    </div>
+  </section>
+
+  <section id="checklist" class="pane">
+    <form id="addForm">
+      <input id="newItem" placeholder="할 일 추가 후 Enter" autocomplete="off">
+    </form>
+    <ul id="list"></ul>
+    <div class="row-end"><button id="clearDone" class="link">완료한 항목 지우기</button></div>
+  </section>
+
+  <section id="memo" class="pane">
+    <textarea id="memoText" placeholder="자유롭게 메모하세요. 자동 저장됩니다."></textarea>
+  </section>
+
+  <section id="progress" class="pane"></section>
+
+  <section id="settings" class="pane">
+    <h3>스킨</h3>
+    <div class="skins" id="skinList"></div>
+    <div class="row">
+      <span>배경 그림</span>
+      <img class="thumb" id="bgThumb" alt="">
+      <button id="bgPick" class="small">고르기</button>
+      <button id="bgClear" class="small">지우기</button>
+    </div>
+    <div class="row">
+      <span>캐릭터 그림</span>
+      <img class="thumb" id="charThumb" alt="">
+      <button id="charPick" class="small">고르기</button>
+      <button id="charClear" class="small">지우기</button>
+      <select id="charPos" class="small">
+        <option value="header">위 막대에</option>
+        <option value="corner">오른쪽 아래에</option>
+      </select>
+    </div>
+    <div class="row colors">
+      <label><input type="color" data-var="main"> 막대</label>
+      <label><input type="color" data-var="mainText"> 막대 글씨</label>
+      <label><input type="color" data-var="text"> 글씨</label>
+      <label><input type="color" data-var="accent"> 지금 교시</label>
+      <label><input type="color" data-var="bg"> 바탕</label>
+    </div>
+    <label class="row">내용 판 진하기 <input type="range" id="panelAlpha" min="0" max="1" step="0.05"></label>
+    <label class="row">글꼴
+      <select id="fontSel" class="small">
+        <option value="default">기본 (맑은 고딕)</option>
+        <option value="round">둥근 글꼴 (나눔스퀘어라운드)</option>
+        <option value="myeongjo">명조 (나눔명조)</option>
+        <option value="pen">손글씨 (나눔손글씨)</option>
+      </select>
+    </label>
+    <div class="row">
+      <button id="skinReset" class="small">색 되돌리기</button>
+      <button id="skinExport" class="small">스킨 파일로 저장</button>
+      <button id="skinImport" class="small">스킨 파일 불러오기</button>
+    </div>
+
+    <h3>컴시간알리미</h3>
+    <label class="row">학교 이름 <input id="schoolName" class="field" style="flex:1;width:auto;padding:4px 8px" placeholder="예: 한빛중학교"></label>
+    <label class="row">내 이름 <input id="teacherName" class="field" style="flex:1;width:auto;padding:4px 8px" placeholder="비워 두면 목록에서 고릅니다"></label>
+    <label class="row"><input type="checkbox" id="comciAuto"> 자동 새로고침 (켤 때, 그리고 30분마다)</label>
+    <div class="row">
+      <button id="comciChoose" class="small">선생님 다시 고르기</button>
+      <button id="comciManual" class="small">컴시간 창 열기</button>
+    </div>
+    <h3>교시 시간</h3>
+    <div id="periodTimes"></div>
+    <div class="row">
+      <button id="addPeriod" class="small">교시 추가</button>
+      <button id="removePeriod" class="small">마지막 교시 삭제</button>
+    </div>
+    <label class="row"><input type="checkbox" id="showSat"> 토요일 표시</label>
+    <h3>위젯</h3>
+    <label class="row">투명도 <input type="range" id="opacity" min="0.4" max="1" step="0.05"></label>
+    <label class="row"><input type="checkbox" id="pinBottom"> 바탕화면에 고정 (다른 창 뒤에 두기)</label>
+    <div class="row-end"><button id="closeSettings" class="small">닫기</button></div>
+  </section>
+</main>
+<script src="skins.js"></script>
+<script src="coolmsg/duedate.js"></script>
+<script src="font-picker.js"></script>
+<script src="renderer.js"></script>
+<script src="progress.js"></script>
+<script src="school.js"></script>
+<script src="coolmsg/panel.js"></script>
+<script src="todo-links.js"></script>
+<script src="calendar/calendar.js"></script>
+</body>
+</html>

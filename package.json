@@ -1,0 +1,64 @@
+{
+  "name": "teacher-widget",
+  "version": "1.11.0",
+  "description": "바탕화면에 고정되는 교사용 메모·시간표·체크리스트 위젯",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64 --publish never",
+    "release": "electron-builder --win --x64 --publish always"
+  },
+  "author": "teacher",
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "koffi": "^2.16.4",
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "productName": "교사 위젯",
+  "build": {
+    "appId": "kr.teacher.widget",
+    "productName": "TeacherWidget",
+    "files": [
+      "src/**/*"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "TeacherWidget-${version}-win-x64.${ext}"
+    },
+    "portable": {
+      "artifactName": "TeacherWidget-Portable-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "교사 위젯",
+      "uninstallDisplayName": "교사 위젯",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "TeacherWidget-Setup-${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "kinggodgirl",
+        "repo": "teacher-widget",
+        "releaseType": "release"
+      }
+    ]
+  }
+}
