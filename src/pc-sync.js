@@ -4,7 +4,8 @@
 // - 다른 PC의 파일을 1분마다 읽어서, 항목(할 일 하나, 메모 한 장, 시간표 한 칸 …)마다
 //   더 나중에 고친 쪽을 남깁니다. 지운 항목은 "지운 시각"을 기억해서 다른 PC에서도 지웁니다.
 // - 시각이 같으면(처음 켰을 때 원래 있던 자료끼리) '주 컴퓨터'로 정한 PC 쪽이 이깁니다.
-// - 쿨메신저 쪽지(coolmsg*), 할 일의 쪽지 원문(src), 스킨·창 위치·기타 설정은 합치지 않습니다.
+// - 쿨메신저 쪽지 목록(coolmsg*)·스킨·창 위치·기타 설정은 합치지 않습니다.
+//   다만 할 일로 고른 쪽지는 할 일에 붙은 보낸 사람(from)·원문(note, src)과 함께 옮겨 갑니다.
 // 설정: data.settings.pcSync = { on, dir, main }
 // 이 PC의 번호와 항목별 시각은 userData/pc-sync-meta.json 에 따로 둡니다.
 const path = require('path');
@@ -18,7 +19,7 @@ const TOMB_DAYS = 90; // 지운 기록은 90일 지나면 잊음
 // ---------- 합칠 항목 뽑기 ----------
 // 목록 종류: [키 앞말, data에서 꺼내기, data에 넣기, 항목 다듬기]
 const LISTS = [
-  ['todo', (d) => d.checklist, (d, v) => { d.checklist = v; }, (x) => { const { src, ...rest } = x; return rest; }],
+  ['todo', (d) => d.checklist, (d, v) => { d.checklist = v; }, (x) => x],
   ['event', (d) => d.calEvents, (d, v) => { d.calEvents = v; }, (x) => x],
   ['memo', (d) => d.memos, (d, v) => { d.memos = v; }, (x) => x],
   ['class', (d) => d.progress && d.progress.classes, (d, v) => { d.progress = { ...(d.progress || {}), classes: v }; }, (x) => x],
@@ -127,7 +128,7 @@ function apply(data, { set, del }) {
       if (k in set) {
         touched = true;
         const v = set[k];
-        out.push(pre === 'todo' && x.src && !v.src ? { ...v, src: x.src } : v); // 쪽지 원문은 이 PC에만
+        out.push(pre === 'todo' && x.src && !v.src ? { ...v, src: x.src } : v); // 예전 버전 PC가 원문 없이 보낸 경우 원문 지키기
       } else out.push(x);
     }
     for (const [k, v] of Object.entries(set)) {

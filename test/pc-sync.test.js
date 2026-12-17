@@ -8,7 +8,7 @@ function pull(p, from) { const r = S.merge(p.meta, doc(from), { localMain: p.mai
 const school = pc('s', true, { checklist: [{ id: 1, text: 'A', done: false, src: { t: '쪽지원문', b: 'x' } }, { id: 2, text: 'B', done: false }], memos: [{ id: 10, text: 'M1', color: 'yellow' }], timetable: { '1-0': '국어 1반' }, settings: { times: [['09:00','09:45']], showSat: false }, coolmsgFav: [{ secret: 1 }] });
 const home = pc('h', false, { checklist: [{ id: 99, text: 'Z', done: false }], timetable: { '1-0': '옛날 과목', '2-0': '집에서' }, settings: { times: [['08:50','09:35']] } });
 step(school, 1000); step(home, 1000);
-assert(!JSON.stringify(doc(school)).includes('쪽지원문'), 'src leaked');
+assert(JSON.stringify(doc(school)).includes('쪽지원문'), 'todo src should travel');
 assert(!JSON.stringify(doc(school)).includes('secret'), 'coolmsg leaked');
 pull(home, school); step(home, 1001);
 assert.deepStrictEqual(home.data.checklist.map((x) => x.text), ['Z', 'A', 'B']);
@@ -18,6 +18,7 @@ pull(school, home); step(school, 1002);
 assert.deepStrictEqual(school.data.checklist.map((x) => x.text), ['A', 'B', 'Z']);
 assert.strictEqual(school.data.timetable['2-0'], '집에서');
 assert.strictEqual(school.data.checklist[0].src.t, '쪽지원문');
+assert.strictEqual(home.data.checklist.find((x) => x.id === 1).src.t, '쪽지원문'); // 할 일로 고른 쪽지는 다른 PC로
 // edits
 home.data.checklist.find((x) => x.id === 1).done = true; home.data.checklist = home.data.checklist.filter((x) => x.id !== 2); step(home, 2000);
 school.data.memos[0].text = 'M1 고침'; school.data.checklist.push({ id: 3, text: 'C', done: false }); step(school, 2100);
