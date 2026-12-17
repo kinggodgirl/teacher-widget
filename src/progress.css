@@ -51,3 +51,23 @@
 .pg-plan { font-size: 12px; margin-bottom: 6px; }
 .pg-plan ul { list-style: none; margin: 2px 0 0; padding: 0; }
 .pg-plan li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 1px 0; }
+
+/* ○ △ ✕ 표시 + 수업 메모 */
+.pg-marks { display: inline-flex; gap: 2px; flex: none; }
+.pg-mark { width: 24px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--bg, #fff); color: var(--muted); font-size: 13px; line-height: 1; flex: none; cursor: pointer; }
+.pg-mark:hover { border-color: var(--main); color: var(--text); }
+.pg-mark.mO.on { background: #2e9e5b; border-color: #2e9e5b; color: #fff; }
+.pg-mark.mT.on { background: #e0a020; border-color: #e0a020; color: #fff; }
+.pg-mark.mX.on { background: #d0554a; border-color: #d0554a; color: #fff; }
+.pg-notebtn { border-color: transparent; background: none; font-size: 12px; opacity: .45; }
+.pg-notebtn.on, .pg-notebtn:hover { opacity: 1; }
+.pg-row.past:not(.done) .pg-mark { border-color: var(--main); }
+.pg-note { font-size: 11px; color: var(--muted); padding: 0 2px 5px 34px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; border-bottom: 1px dashed var(--line); margin-top: -3px; }
+.pg-note.prev { cursor: default; color: var(--main); }
+.pg-note.edit { display: flex; gap: 4px; white-space: normal; padding-left: 2px; }
+.pg-note.edit input { flex: 1; min-width: 0; }
+.pg-part { color: #e0a020; font-weight: 700; }
+.pg-plan li .link { margin-left: 4px; }
+#tt td.pg-part::after { color: #c98a10; font-weight: 700; }
+#tt td.pg-skip::after { text-decoration: none; color: #d0554a; }
+#tt td.pg-hasnote::before { content: '📝'; position: absolute; left: 1px; top: 0; font-size: 8px; opacity: .8; }

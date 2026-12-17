@@ -142,6 +142,91 @@
   // 진도를 적기 시작한 날(가장 이른 기록) — 그 전 수업은 '안 적음'으로 치지 않습니다.
   const trackFrom = (c) => c.lessons.reduce((m, l) => (l.done && l.date && (!m || l.date < m) ? l.date : m), '');
 
+  // ---------- 수업 뒤 ○ △ ✕ 표시 + 수업 메모 ----------
+  // ○ 예정 차시를 끝냄(차시 완료) / △ 하다 말았음(다음 시간에 같은 차시를 이어서) / ✕ 진도 못 나감(차시 그대로)
+  // △ 는 차시의 part[] 에, ✕ 는 반의 skip[] 에, 메모는 반의 notes{slot: 글} 에 둡니다 (모두 반 자료 안 → 두 PC 합치기가 그대로 옮김).
+  const partAtSlot = (c, slot) => c.lessons.find((l) => Array.isArray(l.part) && l.part.includes(slot));
+  function markOf(c, slot) {
+    return doneAtSlot(c, slot) ? 'O' : partAtSlot(c, slot) ? 'T' : skipped(c, slot) ? 'X' : '';
+  }
+  function clearMarkQuiet(c, slot) {
+    const did = doneAtSlot(c, slot);
+    if (did) {
+      if (did.w) c.lessons = c.lessons.filter((x) => x !== did);
+      else Object.assign(did, { done: false, date: null, slot: null });
+    }
+    for (const l of c.lessons) if (Array.isArray(l.part)) { l.part = l.part.filter((x) => x !== slot); if (!l.part.length) delete l.part; }
+    if (Array.isArray(c.skip)) c.skip = c.skip.filter((x) => x !== slot);
+  }
+  function clearMark(c, slot) { clearMarkQuiet(c, slot); persist(); render(); }
+  function mark(c, slot, day, kind) {
+    if (markOf(c, slot) === kind) { clearMark(c, slot); return; } // 같은 표시를 다시 누르면 지움
+    clearMarkQuiet(c, slot);
+    const i = nextIdx(c);
+    if (kind === 'O') {
+      if (i >= 0) {
+        const l = c.lessons[i];
+        Object.assign(l, { done: true, date: day || ymd(), slot });
+        // 지난 시간을 뒤늦게 ○ 로 적을 때: 그 뒤 날짜의 △ 는 다음 차시 것으로 넘깁니다.
+        const later = (l.part || []).filter((x) => x > slot);
+        if (later.length) {
+          l.part = l.part.filter((x) => x <= slot); if (!l.part.length) delete l.part;
+          const n = c.lessons[nextIdx(c)];
+          if (n) n.part = [...(n.part || []), ...later];
+        }
+      }
+    } else if (kind === 'T') {
+      if (i >= 0) c.lessons[i].part = [...(c.lessons[i].part || []), slot];
+    } else if (kind === 'X') {
+      const old = ymd(new Date(Date.now() - 60 * 86400000));
+      c.skip = (c.skip || []).filter((x) => x.slice(0, 10) >= old);
+      c.skip.push(slot);
+    }
+    persist(); render();
+  }
+  const MARKS = [['O', '○', '예정한 차시를 끝냈어요'], ['T', '△', '하다 말았어요 · 다음 시간에 이어서'], ['X', '✕', '진도를 못 나갔어요 (행사·자습·결강 등)']];
+  function markBar(c, slot, day, cb) {
+    const cur = markOf(c, slot);
+    return h('span', { class: 'pg-marks' }, MARKS.map(([k, ch, tip]) =>
+      h('button', { class: `pg-mark m${k}${cur === k ? ' on' : ''}`, title: cur === k ? `${tip} · 다시 누르면 지움` : tip,
+        onclick: (e) => { e.stopPropagation(); mark(c, slot, day, k); cb && cb(); } }, ch)));
+  }
+  const noteAt = (c, slot) => (c.notes && c.notes[slot]) || '';
+  function setNote(c, slot, text) {
+    text = String(text || '').trim();
+    c.notes = { ...(c.notes || {}) };
+    if (text) c.notes[slot] = text; else delete c.notes[slot];
+    persist(); render();
+  }
+  // 이 칸보다 앞선 가장 최근 메모 (지난 시간 메모)
+  function lastNote(c, slot) {
+    const keys = Object.keys(c.notes || {}).filter((k) => k < slot).sort();
+    const k = keys[keys.length - 1];
+    return k ? { slot: k, text: c.notes[k] } : null;
+  }
+  const slotLabel = (slot) => { const [d, p] = slot.split('#'); return `${md(d)} ${Number(p) + 1}교시`; };
+  let noteOpen = null; // 메모 칸을 펼친 줄 `${slot}|${반 id}`
+  function noteButton(c, slot) {
+    const has = !!noteAt(c, slot), key = `${slot}|${c.id}`;
+    return h('button', { class: `pg-mark pg-notebtn${has ? ' on' : ''}`, title: has ? `수업 메모: ${noteAt(c, slot)}` : '수업 메모 적기',
+      onclick: (e) => { e.stopPropagation(); noteOpen = noteOpen === key ? null : key; render(); } }, '📝');
+  }
+  // 줄 아래에 붙는 것: 지난 시간 메모(아직 표시 전일 때) + 이 시간 메모(있거나 펼쳤을 때)
+  function noteLines(c, slot, showPrev) {
+    const out = [], key = `${slot}|${c.id}`;
+    const prev = showPrev && lastNote(c, slot);
+    if (prev) out.push(h('div', { class: 'pg-note prev', title: prev.text }, h('small', null, `지난 시간(${slotLabel(prev.slot)}) `), prev.text));
+    if (noteOpen === key) {
+      const inp = h('input', { class: 'field pg-in', value: noteAt(c, slot), placeholder: '수업 메모 (예: 활동지 3번까지, 숙제 냄)' });
+      out.push(h('form', { class: 'pg-note edit', onsubmit: (e) => { e.preventDefault(); noteOpen = null; setNote(c, slot, inp.value); } },
+        inp, h('button', { class: 'small', type: 'submit' }, '저장')));
+      setTimeout(() => inp.focus(), 0);
+    } else if (noteAt(c, slot)) {
+      out.push(h('div', { class: 'pg-note', title: '눌러서 고치기', onclick: () => { noteOpen = key; render(); } }, '📝 ', noteAt(c, slot)));
+    }
+    return out;
+  }
+
   // 칸마다 몇 차시를 할 차례인지 미리 계산합니다.
   // - 이미 적은 칸: 적은 차시 / 지난 칸인데 안 적음: miss / 앞으로 할 칸: 다음 차시부터 차례로 하나씩
   function forecast(slots, now = new Date()) {
@@ -154,6 +239,8 @@
       const key = `${s.slot}|${c.id}`;
       const did = doneAtSlot(c, s.slot);
       if (did) { res.set(key, { kind: 'done', idx: c.lessons.indexOf(did), lesson: did }); continue; }
+      const part = partAtSlot(c, s.slot);
+      if (part) { res.set(key, { kind: 'part', idx: c.lessons.indexOf(part), lesson: part }); continue; }
       if (skipped(c, s.slot)) { res.set(key, { kind: 'skip' }); continue; }
       if (s.end <= now) { const f = trackFrom(c); res.set(key, { kind: f && s.day >= f ? 'miss' : 'past' }); continue; }
       if (!ptr.has(c.id)) ptr.set(c.id, nextIdx(c));
@@ -167,7 +254,7 @@
   // 이 반의 다음 수업 칸 (2주 안)
   function nextSlotOf(c, now = new Date()) {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    return slotsIn(today, 14).find((s) => s.cls === c && s.end > now && !doneAtSlot(c, s.slot) && !skipped(c, s.slot)) || null;
+    return slotsIn(today, 14).find((s) => s.cls === c && s.end > now && !markOf(c, s.slot)) || null;
   }
   function whenText(s, now = new Date()) {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -180,7 +267,7 @@
   function missedRows(now = new Date()) {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const from = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 7);
-    return slotsIn(from, 7).filter((s) => s.cls && s.cls.lessons.length && trackFrom(s.cls) && s.day >= trackFrom(s.cls) && !doneAtSlot(s.cls, s.slot) && !skipped(s.cls, s.slot));
+    return slotsIn(from, 7).filter((s) => s.cls && s.cls.lessons.length && trackFrom(s.cls) && s.day >= trackFrom(s.cls) && !markOf(s.cls, s.slot));
   }
   function skipSlot(c, slot) {
     // 14일 지난 표시는 정리
@@ -233,8 +320,8 @@
         h('b', { class: 'pg-p', title: `${DAYS[s.d]}요일` }, `${md(s.day)} ${s.p + 1}교시`),
         h('span', { class: 'pg-cls', onclick: () => { open = c.id; render(); } }, `${c.name}${c.subject ? ' ' + c.subject : ''}`),
         h('span', { class: 'pg-next', title: i >= 0 ? c.lessons[i].t : '' }, i >= 0 ? c.lessons[i].t : '모든 차시 끝'),
-        i >= 0 ? h('button', { class: 'small pg-ok', title: '이 시간에 다음 차시를 했어요', onclick: () => completeAt(c, s.slot, s.day) }, '완료') : null,
-        h('button', { class: 'link', title: '행사·결강 등으로 수업이 없었어요', onclick: () => skipSlot(c, s.slot) }, '수업 없음')));
+        markBar(c, s.slot, s.day), noteButton(c, s.slot)),
+        ...noteLines(c, s.slot, false));
     }
     return box;
   }
@@ -269,6 +356,7 @@
     }
     for (const r of rows) {
       const row = h('div', { class: `pg-row ${r.state}` }, h('b', { class: 'pg-p' }, `${r.p + 1}교시`));
+      let extra = [];
       if (!r.cls) {
         const [n, s] = splitSeg(r.seg);
         row.append(h('span', { class: 'pg-cls muted' }, r.seg),
@@ -280,23 +368,23 @@
         // 오늘 같은 반 수업이 두 번이면 두 번째 칸은 그다음 차시로 보여 줍니다.
         const i = r.fc && r.fc.kind === 'plan' ? r.fc.idx : nextIdx(c);
         row.append(h('span', { class: 'pg-cls', title: '반 진도 보기', onclick: () => { open = c.id; render(); } }, `${c.name}${c.subject ? ' ' + c.subject : ''}`));
-        if (doneHere) {
-          row.classList.add('done');
-          row.append(h('span', { class: 'pg-next' }, `✓ ${doneHere.t}`),
-            h('button', { class: 'link', onclick: () => undo(c, doneHere) }, '되돌리기'));
-        } else if (!c.lessons.length) {
+        const m = markOf(c, r.slot), partHere = partAtSlot(c, r.slot);
+        if (!c.lessons.length && !m) {
           row.append(h('span', { class: 'pg-next muted' }, '차시 목록이 비어 있어요'),
             h('button', { class: 'small', onclick: () => { open = editing = c.id; render(); } }, '입력'));
-        } else if (r.fc && r.fc.kind === 'skip') {
-          row.append(h('span', { class: 'pg-next muted' }, '수업 없음으로 표시함'));
-        } else if (i < 0) {
-          row.append(h('span', { class: 'pg-next' }, '🎉 모든 차시 끝'));
         } else {
-          row.append(h('span', { class: 'pg-next', title: c.lessons[i].t }, h('small', null, `${i + 1}/${c.lessons.length}`), ' ', c.lessons[i].t),
-            h('button', { class: 'small pg-ok', title: '이 차시 수업을 마쳤어요', onclick: () => complete(c, r.slot) }, '완료'));
+          if (m) row.classList.add('done');
+          row.append(doneHere ? h('span', { class: 'pg-next', title: doneHere.t }, doneHere.t)
+            : partHere ? h('span', { class: 'pg-next', title: partHere.t }, partHere.t, h('small', null, ' · 다음 시간에 이어서'))
+            : m === 'X' ? h('span', { class: 'pg-next muted' }, '진도 못 나감')
+            : i < 0 ? h('span', { class: 'pg-next' }, '🎉 모든 차시 끝')
+            : h('span', { class: 'pg-next', title: c.lessons[i].t }, h('small', null, `${i + 1}/${c.lessons.length}`), ' ', c.lessons[i].t,
+              (c.lessons[i].part || []).length ? h('small', null, ' · 이어서') : null),
+            markBar(c, r.slot, ymd()), noteButton(c, r.slot));
+          extra = noteLines(c, r.slot, !m);
         }
       }
-      box.append(row);
+      box.append(row, ...extra);
     }
     return box;
   }
@@ -358,7 +446,7 @@
         persist(); render();
       } });
       list.append(h('li', { class: `${l.done ? 'done' : ''}${k === i ? ' next' : ''}` },
-        cb, h('span', null, l.t), l.date ? h('small', { class: 'muted' }, md(l.date)) : null));
+        cb, h('span', null, l.t, !l.done && (l.part || []).length ? h('small', { class: 'pg-part', title: l.part.map(slotLabel).join(', ') + ' 에 하다 말았어요' }, ` △${l.part.length}`) : null), l.date ? h('small', { class: 'muted' }, md(l.date)) : null));
     });
     // 앞으로 2주 시간표에 이 반 수업이 언제 몇 차시인지
     const now = new Date();
@@ -368,6 +456,7 @@
     card.append(h('div', { class: 'pg-body' },
       plan.length ? h('div', { class: 'pg-plan' }, h('small', { class: 'muted' }, '시간표로 본 예정'),
         h('ul', null, plan.map(({ s, f }) => h('li', null, h('b', null, whenText(s, now)), ' ', h('small', { class: 'muted' }, `${f.idx + 1}차시`), ' ', f.lesson.t)))) : null,
+      notesList(c),
       n ? list : h('p', { class: 'pg-empty' }, '아직 차시 목록이 없어요.'),
       h('div', { class: 'row' },
         i >= 0 ? h('button', { class: 'small pg-ok', onclick: () => complete(c) }, '다음 차시 완료') : null,
@@ -378,6 +467,14 @@
         } }, '반 삭제'))));
     setTimeout(() => list.querySelector('li.next')?.scrollIntoView({ block: 'nearest' }), 0);
     return card;
+  }
+
+  function notesList(c) {
+    const keys = Object.keys(c.notes || {}).sort().reverse().slice(0, 5);
+    if (!keys.length) return null;
+    return h('div', { class: 'pg-plan' }, h('small', { class: 'muted' }, '수업 메모'),
+      h('ul', null, keys.map((k) => h('li', { title: c.notes[k] }, h('b', null, slotLabel(k)), ' ', c.notes[k],
+        h('button', { class: 'link pg-del', title: '메모 지우기', onclick: () => setNote(c, k, '') }, '✕')))));
   }
 
   function renderAdd() {
@@ -426,23 +523,26 @@
       const tr = td.parentElement;
       const key = `${td.dataset.d}-${tr.dataset.p}`;
       const hits = byCell.get(key);
-      td.classList.remove('pg-miss', 'pg-skip');
+      td.classList.remove('pg-miss', 'pg-skip', 'pg-part', 'pg-hasnote');
       if (hits && hits.every(({ f }) => !f || f.kind === 'past')) { delete td.dataset.next; td.title = hits.map(({ s }) => `${s.cls.name} ${s.cls.subject}`.trim()).join('\n'); return; }
       if (!hits) { delete td.dataset.next; td.removeAttribute('title'); return; }
       const f = hits[0].f || {};
-      td.dataset.next = f.kind === 'plan' || f.kind === 'done' ? `${f.idx + 1}차시`
-        : f.kind === 'end' ? '끝' : f.kind === 'miss' ? '안 적음' : f.kind === 'skip' ? '수업 없음' : '';
+      td.dataset.next = f.kind === 'plan' ? `${f.idx + 1}차시` : f.kind === 'done' ? `○ ${f.idx + 1}차시` : f.kind === 'part' ? `△ ${f.idx + 1}차시`
+        : f.kind === 'end' ? '끝' : f.kind === 'miss' ? '안 적음' : f.kind === 'skip' ? '✕ 못 나감' : '';
       td.classList.toggle('pg-miss', f.kind === 'miss');
       td.classList.toggle('pg-skip', f.kind === 'skip');
+      td.classList.toggle('pg-part', f.kind === 'part');
+      td.classList.toggle('pg-hasnote', hits.some(({ s }) => noteAt(s.cls, s.slot)));
       td.title = hits.map(({ s, f: x }) => {
         const c = s.cls, nm = `${c.name}${c.subject ? ' ' + c.subject : ''}`;
         if (!x) return nm;
-        if (x.kind === 'done') return `${nm} ✓ ${x.lesson.t}`;
+        if (x.kind === 'done') return `${nm} ○ ${x.lesson.t}`;
         if (x.kind === 'plan') return `${nm} 이 시간 예정: ${x.lesson.t}`;
         if (x.kind === 'miss') return `${nm} 진도를 아직 안 적었어요`;
-        if (x.kind === 'skip') return `${nm} 수업 없음으로 표시함`;
+        if (x.kind === 'part') return `${nm} △ ${x.lesson.t} (하다 말았음)`;
+        if (x.kind === 'skip') return `${nm} ✕ 진도 못 나감`;
         return `${nm} 모든 차시 끝`;
-      }).join('\n');
+      }).concat(hits.map(({ s }) => noteAt(s.cls, s.slot)).filter(Boolean).map((t) => `📝 ${t}`)).join('\n');
     });
     window.TTProgress?.decorate(); // 칸의 ✎/✓ 단추 (tt-progress.js)
   }
@@ -471,7 +571,7 @@
   function removeLesson(c, l) { c.lessons = c.lessons.filter((x) => x !== l); persist(); render(); }
   window.Progress = {
     classes: () => P.classes, matchCell, splitSeg, nextIdx, addClass, completeAt, writeAt, undoLesson, removeLesson,
-    skipSlot, unskip, isSkipped: skipped,
+    skipSlot, unskip, isSkipped: skipped, mark, markOf, clearMark, markBar, noteAt, setNote, lastNote, slotLabel,
     openClass: (c) => { open = c.id; editing = null; render(); },
     refresh: render,
   };
