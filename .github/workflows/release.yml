@@ -1,15 +1,14 @@
 # main에 package.json(버전)이 바뀌어 올라오면 Windows에서 설치 파일·포터블을 만들어
-# GitHub Releases에 v<버전>으로 올립니다 (태그는 electron-builder가 만듦).
-# 설치된 위젯은 여기 올라간 latest.yml을 보고 스스로 업데이트합니다.
+# GitHub Releases에 v<버전>으로 올립니다. 설치된 위젯은 여기 올라간 latest.yml을 보고 스스로 업데이트합니다.
 name: release
 on:
   push:
     branches: [main]
     paths: [package.json, .github/workflows/release.yml]
-    tags: ['v*']
   workflow_dispatch:
 permissions:
   contents: write
+concurrency: release
 jobs:
   build:
     runs-on: windows-latest
@@ -20,6 +19,18 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx electron-builder --win --x64 --publish always
+      - run: npx electron-builder --win --x64 --publish never
+      - name: Releases에 올리기
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          cd dist
+          FILES="TeacherWidget-Setup-$VER.exe TeacherWidget-Setup-$VER.exe.blockmap TeacherWidget-Portable-$VER.exe latest.yml"
+          ls -l $FILES
+          if gh release view "v$VER" >/dev/null 2>&1; then
+            gh release upload "v$VER" $FILES --clobber
+          else
+            gh release create "v$VER" $FILES --target "$GITHUB_SHA" --title "교사 위젯 $VER" --notes "설치형: TeacherWidget-Setup-$VER.exe / USB용: TeacherWidget-Portable-$VER.exe"
+          fi
