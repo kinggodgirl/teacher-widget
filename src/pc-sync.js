@@ -29,6 +29,7 @@ const VALUES = [
   ['set:times', (d) => d.settings && d.settings.times, (d, v) => { d.settings = { ...(d.settings || {}), times: v }; }],
   ['set:showSat', (d) => d.settings && d.settings.showSat, (d, v) => { d.settings = { ...(d.settings || {}), showSat: v }; }],
   ['ttChanged', (d) => d.ttChanged, (d, v) => { d.ttChanged = v; }],
+  ['gtdReview', (d) => d.gtdReview, (d, v) => { d.gtdReview = v; }],
   ['ttSource', (d) => d.ttSource, (d, v) => { d.ttSource = v; }],
 ];
 

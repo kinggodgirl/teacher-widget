@@ -46,7 +46,7 @@ function buildSnapshot(data, extra = {}) {
   const ps = s.phoneSync || {};
   const snap = {
     type: 'teacher-widget-phone',
-    version: 1,
+    version: 2, // 2: 할 일에 id·gtd·who (폰에서 적기)
     generatedAt: new Date().toISOString(),
     appVersion: extra.appVersion || '',
     teacher: str(s.teacherName, 40),
@@ -64,6 +64,9 @@ function buildSnapshot(data, extra = {}) {
   }
   if (partOn(ps, 'todos')) {
     snap.todos = (data.checklist || []).filter((x) => x && typeof x.text === 'string').map((x) => ({
+      ...(typeof x.id === 'number' ? { id: x.id } : {}), // 폰에서 체크할 때 씀 (phone-inbox.js)
+      ...(['in', 'wait', 'some'].includes(x.gtd) ? { gtd: x.gtd } : {}),
+      ...(x.who ? { who: str(x.who, 40) } : {}),
       text: str(x.text, 500),
       done: !!x.done,
       ...(x.fav ? { fav: true } : {}),

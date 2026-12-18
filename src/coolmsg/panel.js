@@ -28,6 +28,7 @@
     if (item.from) todo.from = String(item.from).slice(0, 40);
     if (item.note) todo.note = String(item.note).slice(0, 2000);
     if (item.msgKey) todo.msgKey = Number(item.msgKey); // 나중에 📨 로 원래 모양 다시 보기
+    else todo.gtd = 'in'; // 쪽지 분류에서 온 게 아니면 수집함으로 (gtd/gtd.js)
     // 날짜를 찾은 원문을 기억해 두었다가, 나중에 📅로 고치면 그때도 배웁니다
     if (item.learn && item.learn.t) {
       todo.src = { t: String(item.learn.t).slice(0, 1500), b: item.learn.b || new Date().toISOString() };

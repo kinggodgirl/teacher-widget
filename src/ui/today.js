@@ -116,7 +116,10 @@
   }
   function todoCard(now) {
     const today = startOfDay(now);
-    const open = (state.checklist || []).filter((x) => !x.done);
+    const G = window.Gtd;
+    const todayIso = iso(now);
+    // 언젠가는 빼고, 기다림은 확인할 날이 됐을 때만 (gtd/gtd.js)
+    const open = (state.checklist || []).filter((x) => !x.done && (!G || G.actionable(x, todayIso)));
     const soon = open.filter((x) => x.fav || (x.due && ddText(x.due, today).d <= 7))
       .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || (b.fav ? 1 : 0) - (a.fav ? 1 : 0));
     const list = (soon.length ? soon : open).slice(0, 5);
@@ -127,7 +130,7 @@
       const dd = it.due ? ddText(it.due, today) : null;
       card.append(h('label', { class: 'td-todo' },
         h('input', { type: 'checkbox', onchange: () => { it.done = true; save('checklist'); renderList(); render(); } }),
-        h('span', { class: 'td-todo-t' }, it.fav ? '★ ' : '', it.text),
+        h('span', { class: 'td-todo-t' }, it.fav ? '★ ' : '', G && G.kind(it) === 'wait' ? h('span', { class: 'td-wait' }, `⏳ ${it.who || '기다림'} · `) : null, it.text),
         dd ? h('span', { class: `td-dd${dd.d <= 0 ? ' hot' : dd.d <= 2 ? ' warm' : ''}` }, dd.text) : null));
     }
     // 빠른 추가: 할 일 탭의 입력 칸을 그대로 써서 마감일 인식도 같게
@@ -141,6 +144,9 @@
       render();
       setTimeout(() => $('#today .td-add')?.focus(), 0);
     } }, inp));
+    // 수집함에 쌓인 것
+    const nIn = G ? G.count('in') : 0;
+    if (nIn) card.append(h('button', { class: 'td-cool', onclick: () => { goTab('checklist'); G.setView('in'); } }, `📥 수집함 ${nIn}개 분류하기`));
     // 쿨메신저 새 쪽지
     const badge = $('#coolBadge');
     if (badge && !badge.hidden && badge.textContent.trim()) {
@@ -205,6 +211,15 @@
     return card;
   }
 
+  // ---------- 주간 검토 ----------
+  function reviewCard() {
+    const G = window.Gtd;
+    if (!G || !G.reviewDue()) return null;
+    return h('div', { class: 'td-card td-gtd' },
+      h('div', { class: 'td-hero-main' }, h('h4', null, '주간 검토할 때예요'), h('p', { class: 'td-empty' }, `수집함 ${G.count('in')} · 기다림 ${G.count('wait')} · 언젠가 ${G.count('some')} · ${G.lastText()}`)),
+      h('button', { class: 'gtd-b main', onclick: () => G.startReview() }, '시작'));
+  }
+
   // ---------- 그리기 ----------
   function render() {
     if (!pane.classList.contains('on')) return;
@@ -212,7 +227,7 @@
     if (a && pane.contains(a) && a.tagName === 'INPUT' && a.value) return; // 입력 중이면 건드리지 않음
     const now = new Date();
     const rows = lessonsToday(now);
-    pane.replaceChildren(heroCard(rows, now), classCard(rows), todoCard(now), schoolCard(now));
+    pane.replaceChildren(...[heroCard(rows, now), reviewCard(), classCard(rows), todoCard(now), schoolCard(now)].filter(Boolean));
   }
   window.Today = { render };
 

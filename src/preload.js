@@ -44,6 +44,10 @@ contextBridge.exposeInMainWorld('api', {
     open: () => ipcRenderer.invoke('phone:open'),
     onStatus: (fn) => ipcRenderer.on('phone:status', (_e, v) => fn(v)),
   },
+  phoneInbox: { // 폰에서 적은 것 받기 (phone-inbox-ui.js)
+    onOps: (fn) => ipcRenderer.on('phoneInbox:ops', (_e, v) => fn(v)),
+    applied: (names) => ipcRenderer.invoke('phoneInbox:applied', names),
+  },
   pcSync: { // 두 PC 자료 합치기 (pc-sync-ui.js)
     status: () => ipcRenderer.invoke('pcsync:status'),
     now: () => ipcRenderer.invoke('pcsync:now'),

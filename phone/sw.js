@@ -1,5 +1,5 @@
 // 앱 화면 파일만 저장해 두고(오프라인에서도 열리게), 로그인·OneDrive 요청은 건드리지 않습니다.
-const CACHE = 'tw-phone-v2';
+const CACHE = 'tw-phone-v4';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'config.js', 'msal-browser.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

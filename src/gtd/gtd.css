@@ -1,0 +1,52 @@
+/* GTD: 수집함 · 분류 · 기다림 · 언젠가 · 주간 검토 (gtd.js). 간격·글자는 ui/ui.css 규칙을 따릅니다. */
+.gtd-views { display: flex; gap: var(--sp-1); margin: 0 0 var(--sp-2); }
+.gtd-views button {
+  flex: 1 1 0; min-width: 0; padding: 5px 4px; border: 0; border-radius: var(--radius); background: var(--soft);
+  color: var(--muted); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap;
+}
+.gtd-views button:hover { color: var(--text); }
+.gtd-views button.on { background: var(--tint-strong); color: var(--ink); }
+.gtd-views button i { font-style: normal; margin-left: 4px; padding: 0 5px; border-radius: 8px; font-size: var(--fs-cap); background: color-mix(in srgb, var(--muted) 18%, transparent); }
+.gtd-views button i.hot { background: var(--ink); color: var(--panel); }
+
+#list li { flex-wrap: wrap; }
+#list li[hidden] { display: none; }
+#list.gtd-none { display: none; }
+.gtd-empty { margin: var(--sp-3) var(--sp-1); color: var(--muted); font-size: var(--fs-sm); }
+#list li .gtd-who { flex: none; padding: 1px 7px; border-radius: 10px; background: var(--tint); color: var(--ink); font-size: var(--fs-cap); font-weight: 600; }
+#list li .gtd-more { flex: none; border: 0; background: none; padding: 0 4px; height: 22px; border-radius: var(--radius); color: var(--muted); font-size: var(--fs-sm); visibility: hidden; }
+#list li:hover .gtd-more, #list li .gtd-more.in { visibility: visible; }
+#list li .gtd-more.in { background: var(--tint); color: var(--ink); font-size: var(--fs-cap); font-weight: 600; padding: 0 7px; }
+#list li .gtd-more:hover { background: var(--tint-strong); color: var(--text); }
+
+.gtd-acts, .gtd-ask { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: var(--sp-1); padding-left: 24px; }
+.gtd-ask { flex-direction: column; gap: 6px; }
+.gtd-ask-row { display: flex; gap: var(--sp-1); }
+.gtd-ask-row input { flex: 1; min-width: 0; }
+.gtd-ask small { color: var(--muted); font-size: var(--fs-cap); }
+.gtd-b {
+  padding: 3px 6px; border: 1px solid var(--hair); border-radius: var(--radius); background: var(--ctl); color: var(--ctl-text);
+  font-size: var(--fs-sm); white-space: nowrap;
+}
+.gtd-b:hover { border-color: var(--ink); }
+#checklist .gtd-b.main, #today .gtd-b.main { background: var(--main); border-color: var(--main); color: var(--main-text, #fff); font-weight: 600; }
+.gtd-b.drop { margin-left: auto; color: var(--muted); }
+.gtd-b.drop:hover { border-color: var(--danger); color: var(--danger); }
+
+.gtd-review {
+  display: flex; align-items: center; gap: var(--sp-1); margin: 0 0 var(--sp-2); padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-card); background: var(--tint);
+}
+.gtd-review[hidden] { display: none; }
+.gtd-review-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.gtd-review-t b { font-size: var(--fs-sm); color: var(--ink); }
+.gtd-review-t small { font-size: var(--fs-cap); color: var(--muted); }
+
+/* 오늘 화면 */
+.td-gtd { display: flex; align-items: center; gap: var(--sp-2); }
+.td-gtd .td-hero-main { flex: 1; min-width: 0; }
+.td-wait { color: var(--ink); font-weight: 600; }
+.row-end { gap: var(--sp-3); }
+.row-end[hidden] { display: none; }
+.gtd-review-link { margin-right: auto; }
+#list li > span[contenteditable] { flex: 1 1 45%; }
