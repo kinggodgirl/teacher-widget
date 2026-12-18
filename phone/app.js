@@ -326,13 +326,14 @@
     if (cur.idx >= 0 && tt.cells[`${day}-${cur.idx}`]) {
       const t = tt.times[cur.idx];
       return h('div', { class: 'hero now' }, h('div', { class: 'hero-main' }, h('small', null, `지금 수업 · ${cur.idx + 1}교시 ~${t[1]}`), what(cur.idx)),
-        h('span', { class: 'pill' }, `${toMin(t[1]) - m}분 남음`));
+        h('span', { class: 'pill' }, h('span', { class: 'num' }, String(toMin(t[1]) - m)), '분 남음'),
+        h('div', { class: 'hero-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${Math.round(((m - toMin(t[0])) / Math.max(1, toMin(t[1]) - toMin(t[0]))) * 100)}%` })));
     }
     const next = tt.times.findIndex((t, p) => toMin(t[0]) > m && tt.cells[`${day}-${p}`]);
     if (next >= 0) {
       const t = tt.times[next];
       const left = toMin(t[0]) - m;
-      const when = left >= 60 ? `${Math.floor(left / 60)}시간 ${left % 60 ? `${left % 60}분 ` : ''}뒤` : `${left}분 뒤`;
+      const when = left >= 60 ? [h('span', { class: 'num' }, `${Math.floor(left / 60)}:${pad(left % 60)}`), ' 뒤'] : [h('span', { class: 'num' }, String(left)), '분 뒤'];
       return h('div', { class: 'hero' }, h('div', { class: 'hero-main' }, h('small', null, `다음 수업 · ${next + 1}교시 ${t[0]}`), what(next)),
         h('span', { class: 'pill' }, when));
     }
