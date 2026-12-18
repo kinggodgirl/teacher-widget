@@ -47,7 +47,8 @@ function createWindow() {
     backgroundColor: '#fbfaf7',
     resizable: true,
     minimizable: false,
-    skipTaskbar: true,
+    skipTaskbar: data.showInTaskbar === false, // 작업 표시줄 단추 (트레이 메뉴에서 끄기)
+    icon: path.join(__dirname, 'icon.png'),
     alwaysOnTop: false,
     show: false,
     title: '교사 위젯',
@@ -68,6 +69,12 @@ function createWindow() {
   win.on('resized', saveBounds);
 }
 
+// 위젯을 앞으로 불러오기 (트레이 클릭, 다시 실행). 위젯에서 다른 창을 누르면 다시 바탕화면으로 내려감.
+function bringFront() {
+  if (!win || win.isDestroyed()) return;
+  win.show(); win.focus();
+}
+
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'icon.png'));
   tray = new Tray(icon);
@@ -75,9 +82,11 @@ function createTray() {
   const rebuild = () => {
     const autoStart = app.getLoginItemSettings(loginOpts).openAtLogin;
     tray.setContextMenu(Menu.buildFromTemplate([
-      { label: '위젯 보이기', click: () => { win.showInactive(); } },
+      { label: '위젯 보이기', click: () => bringFront() },
       { label: '위젯 숨기기', click: () => win.hide() },
       { type: 'separator' },
+      { label: '작업 표시줄에 보이기', type: 'checkbox', checked: data.showInTaskbar !== false,
+        click: (item) => { data.showInTaskbar = item.checked; saveData(data); win.setSkipTaskbar(!item.checked); rebuild(); } },
       { label: 'Windows 시작 시 자동 실행', type: 'checkbox', checked: autoStart,
         click: (item) => { app.setLoginItemSettings({ openAtLogin: item.checked, ...loginOpts }); rebuild(); } },
       { label: '위치 초기화', click: () => {
@@ -91,7 +100,7 @@ function createTray() {
   };
   rebuild();
   updater.init({ onChange: rebuild });
-  tray.on('click', () => win.showInactive());
+  tray.on('click', () => bringFront());
 }
 
 neis.register(ipcMain, app);
@@ -223,7 +232,7 @@ ipcMain.handle('win:lock', (_e, locked) => { win.setResizable(!locked); win.setM
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => win && win.showInactive());
+  app.on('second-instance', () => bringFront()); // 작업 표시줄에 고정한 아이콘을 다시 눌렀을 때 등
   app.whenReady().then(() => {
     updater.migrateAutoStart(loadData(), saveData); // 포터블 → 설치형 옮길 때 자동 실행 경로 바꾸기
     // 처음 실행할 때 자동 실행을 켜 둠 (트레이 메뉴에서 끌 수 있음)
