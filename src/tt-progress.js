@@ -111,19 +111,28 @@
     sec.append(h('div', { class: 'ttp-cls' }, `${c.name}${c.subject ? ' ' + c.subject : ''}`,
       h('button', { class: 'link', onclick: () => { close(); showTab('progress'); PG().openClass(c); } }, '진도 탭에서 보기')));
 
-    const did = doneAt(c, slot);
-    if (did) {
-      sec.append(h('div', { class: 'ttp-did' }, h('span', null, '✓ ', did.t),
-        h('button', { class: 'link', onclick: () => { PG().undoLesson(c, did); after(); } }, '되돌리기')));
-    } else {
-      const i = PG().nextIdx(c);
-      if (i >= 0) {
-        sec.append(h('div', { class: 'ttp-next' },
-          h('span', null, h('small', null, `다음 ${i + 1}/${c.lessons.length} `), c.lessons[i].t),
-          h('button', { class: 'small ttp-ok', onclick: () => { PG().completeAt(c, slot, day); after(); } }, '완료')));
-      } else if (c.lessons.length) sec.append(h('div', { class: 'ttp-muted' }, '🎉 차시 목록을 모두 끝냈어요.'));
-      sec.append(writer(i >= 0 ? '목록과 다르게 했다면 직접 적기' : '이번 시간에 한 내용 적기', (v) => { PG().writeAt(c, v, slot, day); after(); }));
-    }
+    const did = doneAt(c, slot), m = PG().markOf(c, slot);
+    const i = PG().nextIdx(c);
+    const part = c.lessons.find((l) => (l.part || []).includes(slot));
+    const prev = !m && PG().lastNote(c, slot);
+    if (prev) sec.append(h('div', { class: 'ttp-prev' }, h('small', null, `지난 시간 메모 (${PG().slotLabel(prev.slot)})`), h('div', null, prev.text)));
+
+    // 이 시간 차시 + ○ △ ✕
+    const label = did ? h('span', null, did.t)
+      : part ? h('span', null, part.t, h('small', null, ' · 다음 시간에 이어서'))
+      : m === 'X' ? h('span', { class: 'ttp-muted' }, '진도 못 나감')
+      : i >= 0 ? h('span', null, h('small', null, `다음 ${i + 1}/${c.lessons.length} `), c.lessons[i].t)
+      : h('span', { class: 'ttp-muted' }, c.lessons.length ? '🎉 차시 목록을 모두 끝냈어요.' : '차시 목록이 없어요 · 아래에 직접 적어 보세요');
+    sec.append(h('div', { class: 'ttp-next' }, label, PG().markBar(c, slot, day, after)));
+    if (!m) sec.append(writer(i >= 0 ? '목록과 다르게 했다면 직접 적기' : '이번 시간에 한 내용 적기', (v) => { PG().writeAt(c, v, slot, day); after(); }));
+
+    // 수업 메모
+    const note = h('textarea', { class: 'field ttp-note', rows: 2, placeholder: '수업 메모 (예: 활동지 3번까지, 숙제 냄) · 다음 이 반 수업 때 다시 보여 드려요', value: PG().noteAt(c, slot) });
+    const saved = h('span', { class: 'ttp-muted' });
+    const save = () => { if (note.value.trim() !== PG().noteAt(c, slot)) { PG().setNote(c, slot, note.value); saved.textContent = '저장했어요'; decorate(); } };
+    note.addEventListener('blur', save);
+    note.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || !e.shiftKey)) { e.preventDefault(); save(); } });
+    sec.append(note, saved);
 
     // 최근 기록 3개
     const recent = c.lessons.filter((l) => l.done && l.date).sort((a, b) => (b.date + (b.slot || '')).localeCompare(a.date + (a.slot || ''))).slice(0, 3);

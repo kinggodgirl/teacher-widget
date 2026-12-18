@@ -8,7 +8,7 @@
 #tt td:hover .ttp-btn { display: block; }
 /* 진도를 적은 칸: 아래 작은 글씨에 ✓ (단추는 마우스를 올렸을 때만) */
 #tt td.ttp-done::after { content: '✓ 적음'; display: block; font-size: 9px; color: var(--main); font-weight: 700; margin-top: -6px; padding-bottom: 2px; }
-#tt td.ttp-done[data-next]::after { content: '✓ ' attr(data-next); }
+#tt td.ttp-done[data-next]::after { content: attr(data-next); }
 .ttp-btn:hover { background: var(--main) !important; color: var(--main-text) !important; }
 
 #ttpPop {
@@ -35,3 +35,7 @@
 .ttp-in { flex: 1; padding: 5px 8px !important; }
 .ttp-recent { list-style: none; margin: 0; padding: 0; font-size: 11px; color: var(--muted); }
 .ttp-recent li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ttp-skip { align-self: flex-start; font-size: 11px; }
+.ttp-note { resize: vertical; font: inherit; font-size: 12px; padding: 5px 8px; }
+.ttp-prev { background: var(--accent); border-radius: 6px; padding: 5px 7px; font-size: 12px; }
+.ttp-prev small { color: var(--muted); }

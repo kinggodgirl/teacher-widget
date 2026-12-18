@@ -104,6 +104,7 @@ function createTray() {
 }
 
 neis.register(ipcMain, app);
+updater.register(ipcMain, () => win); // ⚙ 설정의 업데이트 확인 단추
 // 폰으로 보내기: OneDrive 폴더에 JSON 파일 쓰기 (phone-sync.js)
 phone = require('./phone-sync').init({ ipcMain, app, dialog, getData: () => data, getWin: () => win });
 // 두 PC 자료 합치기: OneDrive 폴더로 다른 PC와 항목별로 합치기 (pc-sync.js)
