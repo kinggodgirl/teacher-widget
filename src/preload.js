@@ -46,6 +46,11 @@ contextBridge.exposeInMainWorld('api', {
     open: () => ipcRenderer.invoke('pcsync:open'),
     onStatus: (fn) => ipcRenderer.on('pcsync:status', (_e, v) => fn(v)),
   },
+  update: { // 설정의 업데이트 확인 (updater-ui.js)
+    status: () => ipcRenderer.invoke('update:status'),
+    check: () => ipcRenderer.invoke('update:check'),
+    onStatus: (fn) => ipcRenderer.on('update:status', (_e, v) => fn(v)),
+  },
   neis: { // 급식·학사일정 (school.js)
     searchSchool: (name, key) => ipcRenderer.invoke('neis:searchSchool', name, key),
     schedule: (school, from, to, key) => ipcRenderer.invoke('neis:schedule', school, from, to, key),

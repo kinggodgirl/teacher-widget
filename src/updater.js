@@ -1,6 +1,6 @@
 // 자동 업데이트 (설치형에서만). GitHub Releases에 올린 새 버전을 받아서 다시 시작할 때 바꿉니다.
 // 포터블(exe 하나) 버전은 스스로 바뀔 수 없어서 아무것도 하지 않습니다.
-const { app, dialog } = require('electron');
+const { app, dialog, shell } = require('electron');
 
 const CHECK_EVERY = 6 * 60 * 60 * 1000; // 6시간마다 확인
 let updater = null;
@@ -11,7 +11,30 @@ let onChange = () => {};
 const isPortable = () => !!process.env.PORTABLE_EXECUTABLE_FILE;
 const supported = () => app.isPackaged && process.platform === 'win32' && !isPortable();
 
-function setState(s) { state = s; try { onChange(s); } catch {} }
+let percent = 0;      // 받는 중일 때 몇 %
+let lastError = '';
+let getWin = () => null;
+const RELEASES = 'https://github.com/kinggodgirl/teacher-widget/releases/latest';
+
+/** ⚙ 설정의 업데이트 칸에 보여 줄 상태 */
+function status() {
+  return { supported: supported(), portable: isPortable(), packaged: app.isPackaged, version: app.getVersion(),
+    state, readyVersion, percent, error: lastError };
+}
+function push() { try { const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send('update:status', status()); } catch {} }
+function setState(s) { state = s; try { onChange(s); } catch {} push(); }
+
+/** ⚙ 설정의 '업데이트 확인' 단추 (updater-ui.js) */
+function register(ipcMain, winGetter) {
+  getWin = winGetter || getWin;
+  ipcMain.handle('update:status', () => status());
+  ipcMain.handle('update:check', () => {
+    if (supported() && updater && state === 'ready') { updater.quitAndInstall(true, true); return status(); } // '지금 업데이트'
+    if (supported() && updater) module.exports.checkNow();
+    else shell.openExternal(RELEASES); // 포터블은 스스로 못 바꾸니 내려받는 곳을 엽니다
+    return status();
+  });
+}
 
 function askRestart(version) {
   dialog.showMessageBox({
@@ -41,7 +64,8 @@ function init(opts = {}) {
 
   let manual = false;
   updater.on('checking-for-update', () => setState('checking'));
-  updater.on('update-available', () => setState('downloading'));
+  updater.on('update-available', (info) => { percent = 0; readyVersion = info && info.version; setState('downloading'); });
+  updater.on('download-progress', (p) => { percent = Math.round((p && p.percent) || 0); push(); });
   updater.on('update-not-available', () => {
     setState('latest');
     if (manual) dialog.showMessageBox({ type: 'info', title: '교사 위젯', message: `지금이 최신 버전(${app.getVersion()})이에요.`, noLink: true });
@@ -54,6 +78,7 @@ function init(opts = {}) {
     askRestart(info.version);
   });
   updater.on('error', (e) => {
+    lastError = e && e.message ? e.message.split('\n')[0] : '';
     setState('error');
     if (manual) dialog.showMessageBox({ type: 'warning', title: '교사 위젯', message: '업데이트를 확인하지 못했어요.', detail: '인터넷 연결을 확인해 주세요.\n\n' + (e && e.message ? e.message.split('\n')[0] : ''), noLink: true });
     manual = false;
@@ -102,4 +127,4 @@ function menuItem() {
   return { label, enabled: state !== 'checking' && state !== 'downloading', click: () => module.exports.checkNow() };
 }
 
-module.exports = { init, menuItem, migrateAutoStart, checkNow: () => {}, isPortable, supported };
+module.exports = { init, register, status, menuItem, migrateAutoStart, checkNow: () => {}, isPortable, supported };
