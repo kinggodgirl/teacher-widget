@@ -1,5 +1,6 @@
-// 교사 위젯 폰 화면 (읽기 전용)
+// 교사 위젯 폰 화면
 // PC 위젯이 OneDrive에 써 둔 teacher-widget-phone.json 을 Microsoft Graph로 읽어 보여 줍니다.
+// 할 일 추가·체크는 같은 폴더의 phone-inbox/ 에 작은 파일로 올리고, PC 위젯이 1분 안에 받아 수집함에 넣습니다(src/phone-inbox.js).
 // 이 페이지는 GitHub Pages에 올라가 있지만, 선생님 자료는 GitHub로 가지 않고 폰 ↔ OneDrive 사이에서만 오갑니다.
 (() => {
   const CFG = window.TW_CONFIG || {};
@@ -7,7 +8,7 @@
     get: (k) => { try { return localStorage.getItem('tw.' + k); } catch { return null; } },
     set: (k, v) => { try { v == null ? localStorage.removeItem('tw.' + k) : localStorage.setItem('tw.' + k, v); } catch {} },
   };
-  const SCOPES = ['Files.Read'];
+  const SCOPES = ['Files.ReadWrite']; // 할 일 적기·체크 때문에 쓰기 권한도 씀
   const GRAPH = 'https://graph.microsoft.com/v1.0';
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
   const MEMO_BG = { yellow: '#fff7b1', pink: '#ffd9e6', green: '#d8f5c9', blue: '#d4ecff', purple: '#e9dcff', gray: '#ececec' };
@@ -69,7 +70,7 @@
     }
   }
   const login = () => msal.loginRedirect({ scopes: SCOPES, prompt: 'select_account' });
-  const logout = () => { LS.set('snap', null); LS.set('itemId', null); msal.logoutRedirect({ account, postLogoutRedirectUri: redirectUri }); };
+  const logout = () => { LS.set('snap', null); LS.set('itemId', null); LS.set('parentId', null); msal.logoutRedirect({ account, postLogoutRedirectUri: redirectUri }); };
 
   // ---------- OneDrive에서 파일 읽기 ----------
   async function graph(url, tk) {
@@ -96,6 +97,7 @@
     const tk = await token();
     const item = await findItem(tk);
     LS.set('itemId', item.id);
+    if (item.parentReference && item.parentReference.id) LS.set('parentId', item.parentReference.id);
     const url = item['@microsoft.graph.downloadUrl'];
     const r = url ? await fetch(url) : await fetch(`${GRAPH}/me/drive/items/${encodeURIComponent(item.id)}/content`, { headers: { Authorization: `Bearer ${tk}` } });
     if (!r.ok) throw new Error(`파일을 받지 못했어요 (HTTP ${r.status})`);
@@ -103,6 +105,94 @@
     if (!snap || snap.type !== 'teacher-widget-phone') throw new Error('교사 위젯 파일이 아니에요.');
     LS.set('snap', JSON.stringify(snap));
     return snap;
+  }
+
+  // ---------- 폰에서 적기: phone-inbox/ 에 파일 하나씩 올리기 ----------
+  // 보낼 것·보낸 것은 PC가 반영해서 새 파일이 올 때까지 이 폰에 기억해 두고 화면에 먼저 보여 줍니다.
+  // pending: [{ op:'add'|'done', id, text?, due?, done?, at, sent }]
+  const pending = () => { try { return JSON.parse(LS.get('pending') || '[]'); } catch { return []; } };
+  const setPending = (v) => LS.set('pending', v.length ? JSON.stringify(v) : null);
+  const newId = () => Date.now() * 1000 + Math.floor(Math.random() * 1000); // PC 할 일 번호로 그대로 씀
+  async function upload(op) {
+    const tk = await token();
+    let parent = LS.get('parentId');
+    if (!parent) { const item = await findItem(tk); parent = item.parentReference && item.parentReference.id; if (parent) LS.set('parentId', parent); }
+    if (!parent) throw new Error('nofolder');
+    const name = `${op.at.replace(/[^0-9]/g, '').slice(0, 14)}-${op.op}-${op.id}.json`;
+    const body = JSON.stringify({ type: 'teacher-widget-op', op: op.op, id: op.id, ...(op.op === 'add' ? { text: op.text, ...(op.due ? { due: op.due } : {}) } : { done: op.done }), at: op.at });
+    const r = await fetch(`${GRAPH}/me/drive/items/${encodeURIComponent(parent)}:/phone-inbox/${name}:/content?@microsoft.graph.conflictBehavior=replace`, {
+      method: 'PUT', headers: { Authorization: `Bearer ${tk}`, 'Content-Type': 'application/json' }, body,
+    });
+    if (!r.ok) {
+      let msg = ''; try { msg = (await r.json()).error.message; } catch {}
+      const err = new Error(msg || `HTTP ${r.status}`); err.status = r.status; throw err;
+    }
+  }
+  let sending = false;
+  async function flush() {
+    if (sending) return;
+    sending = true;
+    try {
+      for (const op of pending().filter((x) => !x.sent)) {
+        await upload(op);
+        setPending(pending().map((x) => (x.id === op.id && x.op === op.op ? { ...x, sent: true } : x)));
+      }
+      setSendErr('');
+    } catch (e) {
+      setSendErr(e.status === 403 || e.status === 401 ? '쓰기 권한이 없어요. ⋮ → 로그아웃 후 다시 로그인해 권한에 동의해 주세요.' : e.name === 'TypeError' ? '인터넷이 연결되면 보낼게요.' : `보내지 못했어요: ${e.message}`);
+    } finally { sending = false; render(); }
+  }
+  let sendErr = '';
+  const setSendErr = (m) => { sendErr = m; };
+  function queue(op) {
+    const at = new Date().toISOString();
+    setPending([...pending().filter((x) => !(x.op === op.op && x.id === op.id && !x.sent)), { ...op, at, sent: false }]);
+    render();
+    flush();
+  }
+  // PC가 새 파일에 반영했으면 기억을 지움
+  function prune() {
+    if (!snap || !snap.todos) return;
+    const byId = new Map(snap.todos.filter((x) => x.id).map((x) => [x.id, x]));
+    const at = new Date(snap.generatedAt || 0).getTime();
+    setPending(pending().filter((p) => {
+      const t = byId.get(p.id);
+      if (p.op === 'add') return !t;
+      if (p.op === 'done') return !(t ? t.done === p.done : p.sent && at > new Date(p.at).getTime());
+      return false;
+    }));
+  }
+  // 화면에 보일 할 일 = PC가 보낸 것 + 아직 반영 안 된 폰 기록
+  function todos() {
+    if (!snap || !snap.todos) return null;
+    const pend = pending();
+    const done = new Map(pend.filter((p) => p.op === 'done').map((p) => [p.id, p.done]));
+    const list = snap.todos.map((x) => (x.id && done.has(x.id) ? { ...x, done: done.get(x.id), wait: true } : x));
+    for (const p of pend) if (p.op === 'add') list.push({ id: p.id, text: p.text, due: p.due, done: done.get(p.id) || false, gtd: 'in', wait: true });
+    return list;
+  }
+  const visible = (x) => x.gtd !== 'some' && !(x.gtd === 'wait' && x.due && x.due > todayStr());
+  function addBox() {
+    const today = todayStr();
+    let due = LS.get('addDue') === 'none' ? '' : today; // PC처럼 기본은 오늘
+    const input = h('input', { type: 'text', class: 'add-in', placeholder: '+ 할 일 적기 (PC 수집함으로)', enterkeyhint: 'send', autocomplete: 'off' });
+    const chips = h('div', { class: 'add-due' });
+    const opts = [['오늘', () => today], ['내일', () => addDaysStr(today, 1)], ['없음', () => '']];
+    const draw = () => chips.replaceChildren(...opts.map(([t, f]) => h('button', { type: 'button', class: f() === due ? 'on' : '', onclick: () => { due = f(); LS.set('addDue', due ? null : 'none'); draw(); input.focus(); } }, t)));
+    draw();
+    const form = h('form', { class: 'card add', onsubmit: (e) => {
+      e.preventDefault();
+      const v = input.value.trim();
+      if (!v) return;
+      queue({ op: 'add', id: newId(), text: v.slice(0, 300), ...(due ? { due } : {}) });
+      setTimeout(() => { const i = document.querySelector('.add-in'); if (i) i.focus(); }, 0);
+    } }, h('div', { class: 'add-row' }, input, h('button', { class: 'add-go', type: 'submit' }, '적기')), chips,
+    sendErr ? h('p', { class: 'send-err' }, sendErr) : null);
+    return form;
+  }
+  function toggle(x) {
+    if (!x.id) return;
+    queue({ op: 'done', id: x.id, done: !x.done });
   }
 
   // ---------- 화면 ----------
@@ -219,11 +309,13 @@
     }
     const ev = eventsOn(now);
     if (snap.schedule || snap.events) out.push(card('오늘 일정', ev.length ? h('ul', { class: 'plain' }, ev.map((e) => h('li', { class: e.holiday ? 'holiday' : '' }, e.school ? '🏫 ' : '📌 ', e.text))) : empty('일정이 없어요')));
-    if (snap.todos) {
+    const all = todos();
+    if (all) {
       const t = todayStr();
-      const due = snap.todos.filter((x) => !x.done && (x.fav || (x.due && x.due <= addDaysStr(t, 3))))
+      const due = all.filter((x) => !x.done && visible(x) && (x.fav || x.wait || (x.due && x.due <= addDaysStr(t, 3))))
         .sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
-      out.push(card('챙길 일', due.length ? todoList(due) : empty('급한 할 일이 없어요'), h('button', { class: 'more', onclick: () => go('todos') }, `할 일 전체 ${snap.todos.filter((x) => !x.done).length}개 보기`)));
+      out.push(addBox());
+      out.push(card('챙길 일', due.length ? todoList(due) : empty('급한 할 일이 없어요'), h('button', { class: 'more', onclick: () => go('todos') }, `할 일 전체 ${all.filter((x) => !x.done && visible(x)).length}개 보기`)));
     }
     let mealDay = new Date(now);
     if (now.getHours() >= 14) mealDay = addDays(mealDay, 1);
@@ -233,9 +325,10 @@
   const addDaysStr = (s, n) => ymd(addDays(new Date(s + 'T00:00'), n));
 
   function todoList(items) {
-    return h('ul', { class: 'todos' }, items.map((x) => h('li', { class: x.done ? 'done' : '' },
-      h('span', { class: 'chk' }, x.done ? '☑' : '☐'),
-      h('span', { class: 'txt' }, x.fav ? '★ ' : '', x.text),
+    return h('ul', { class: 'todos' }, items.map((x) => h('li', { class: (x.done ? 'done' : '') + (x.wait ? ' pend' : '') },
+      h('button', { class: 'chk', disabled: x.id ? null : 'disabled', 'aria-label': x.done ? '완료 풀기' : '완료', onclick: () => toggle(x) }, x.done ? '☑' : '☐'),
+      h('span', { class: 'txt' }, x.fav ? '★ ' : '', x.gtd === 'wait' ? h('b', { class: 'who' }, `⏳ ${x.who || '기다림'} · `) : null, x.text,
+        x.gtd === 'in' ? h('small', { class: 'tag' }, x.wait ? ' PC로 보내는 중' : ' 수집함') : null),
       x.due ? h('span', { class: 'due' + (x.due < todayStr() ? ' over' : x.due === todayStr() ? ' today' : '') }, `${Number(x.due.slice(5, 7))}/${Number(x.due.slice(8, 10))} ${dueLabel(x.due)}`) : null)));
   }
 
@@ -256,12 +349,16 @@
   }
 
   function renderTodos() {
-    if (!snap.todos) return [empty('할 일을 보내지 않게 되어 있어요 (PC 설정)')];
-    const open = snap.todos.filter((x) => !x.done).sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (a.due || '9').localeCompare(b.due || '9'));
-    const done = snap.todos.filter((x) => x.done);
+    const all = todos();
+    if (!all) return [empty('할 일을 보내지 않게 되어 있어요 (PC 설정)')];
+    const some = all.filter((x) => !x.done && x.gtd === 'some');
+    const open = all.filter((x) => !x.done && x.gtd !== 'some').sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (a.due || '9').localeCompare(b.due || '9'));
+    const done = all.filter((x) => x.done);
     const ev = (snap.events || []).filter((e) => e.date >= todayStr()).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 15);
     return [
+      addBox(),
       card(`할 일 ${open.length}개`, open.length ? todoList(open) : empty('할 일이 없어요 🎉')),
+      some.length ? card(`언젠가 ${some.length}개`, todoList(some)) : null,
       done.length ? card(`끝낸 일 ${done.length}개`, todoList(done)) : null,
       ev.length ? card('다가오는 내 일정', h('ul', { class: 'plain' }, ev.map((e) => h('li', null, h('b', null, `${Number(e.date.slice(5, 7))}/${Number(e.date.slice(8))} `), e.text)))) : null,
     ];
@@ -311,6 +408,8 @@
   function render() {
     setTop(); showStale();
     if (!snap) return;
+    const a = document.activeElement;
+    if (a && a.classList.contains('add-in') && a.value) return; // 적는 중이면 다시 그리지 않음
     view.replaceChildren(...RENDER[tab]().filter(Boolean));
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   }
@@ -339,7 +438,7 @@
       h('p', null, 'PC 위젯이 OneDrive에 저장한 시간표·할 일·진도·메모·급식을 봐요.'),
       msg ? h('p', { class: 'err' }, msg) : null,
       h('button', { class: 'primary', onclick: login }, 'Microsoft 계정으로 로그인'),
-      h('p', { class: 'small' }, 'PC 위젯이 저장하는 OneDrive와 같은 계정(학교 계정 또는 개인 계정)으로 로그인하세요. 이 화면은 파일을 읽기만 해요.'));
+      h('p', { class: 'small' }, 'PC 위젯이 저장하는 OneDrive와 같은 계정(학교 계정 또는 개인 계정)으로 로그인하세요. 폰에서 적은 할 일은 그 OneDrive의 교사위젯 폴더에만 올라가요.'));
   }
   function explain(e) {
     const s = `${e.errorCode || ''} ${e.message || ''}`;
@@ -355,6 +454,8 @@
     $('#btnRefresh').classList.add('spin');
     try {
       snap = await loadSnapshot();
+      prune();
+      flush();
       $('#tabs').hidden = false;
       render();
     } catch (e) {

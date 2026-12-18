@@ -25,7 +25,7 @@
       </div>
       <p class="ph-note">폰에서 <b>${PHONE_URL}</b> 을 열고, 이 OneDrive 계정으로 로그인하세요.
         크롬 메뉴 ⋮ → <b>홈 화면에 추가</b>를 누르면 앱처럼 쓸 수 있어요.<br>
-        쿨메신저 쪽지는 학생 정보가 있을 수 있어 보내지 않아요. 폰에서는 보기만 됩니다.</p>
+        쿨메신저 쪽지는 학생 정보가 있을 수 있어 보내지 않아요. 폰에서 적은 할 일과 체크는 1분 안에 이 PC의 수집함으로 들어와요.</p>
     </div>`;
   const anchor = [...document.querySelectorAll('#settings h3')].find((h) => h.textContent.trim() === '위젯');
   $('#settings').insertBefore(box, anchor || $('#settings .row-end'));
