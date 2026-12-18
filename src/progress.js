@@ -573,6 +573,7 @@
     classes: () => P.classes, matchCell, splitSeg, nextIdx, addClass, completeAt, writeAt, undoLesson, removeLesson,
     skipSlot, unskip, isSkipped: skipped, mark, markOf, clearMark, markBar, noteAt, setNote, lastNote, slotLabel,
     openClass: (c) => { open = c.id; editing = null; render(); },
+    todayRows, // 오늘 수업과 차시 예정 ('오늘' 화면 ui/today.js)
     refresh: render,
   };
 
