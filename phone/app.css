@@ -376,3 +376,33 @@ li.done .chk::before { background-color:var(--accent); border-color:var(--accent
 .sheet-box { border-radius:22px 22px 0 0; }
 
 body:has(.add-in:focus) #tabs { display: none; }
+
+/* ---------- 지금 수업 카드: 유리 느낌 (뒤에 번진 색 + 반투명 판 + 빛나는 테두리) ---------- */
+:root { --glass-hi: rgba(255,255,255,.72); --glass-lo: rgba(255,255,255,.28); --glass-edge: rgba(255,255,255,.85); --blob-a: 46%; --blob-b: 70%; }
+@media (prefers-color-scheme: dark) { :root { --glass-hi: rgba(255,255,255,.13); --glass-lo: rgba(255,255,255,.04); --glass-edge: rgba(255,255,255,.20); --blob-a: 34%; --blob-b: 48%; } }
+.hero, .hero.now {
+  color: var(--text); border: 1px solid var(--glass-edge); border-radius: 26px; padding: 22px 22px 20px; margin: 22px 0 8px; overflow: visible; isolation: isolate;
+  background:
+    linear-gradient(135deg, var(--glass-hi), var(--glass-lo)),
+    radial-gradient(70% 90% at 8% 0%, color-mix(in srgb, var(--link) var(--blob-a), transparent), transparent 70%),
+    radial-gradient(60% 100% at 100% 100%, color-mix(in srgb, var(--glow) var(--blob-b), transparent), transparent 72%),
+    radial-gradient(50% 80% at 62% 10%, color-mix(in srgb, var(--danger) 16%, transparent), transparent 70%),
+    var(--bg);
+  box-shadow: inset 0 1px 0 var(--glass-edge), inset 0 -1px 0 color-mix(in srgb, var(--text) 5%, transparent),
+    0 18px 36px -20px color-mix(in srgb, var(--link) 60%, transparent), 0 8px 22px -14px color-mix(in srgb, var(--glow) 70%, transparent);
+}
+/* 뒤로 번져 나오는 색 */
+.hero::before {
+  content: ''; position: absolute; inset: 10px -6px -12px; z-index: -1; border-radius: 30px; filter: blur(22px); opacity: .55; pointer-events: none;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--link) 50%, transparent), transparent 45%, color-mix(in srgb, var(--glow) 65%, transparent));
+}
+/* 유리 위쪽 반사 */
+.hero::after {
+  content: ''; position: absolute; left: 1px; right: 1px; top: 1px; bottom: auto; width: auto; height: 46%; border-radius: 25px 25px 60% 60% / 25px 25px 22px 22px;
+  background: linear-gradient(180deg, var(--glass-hi), transparent); opacity: .5; pointer-events: none;
+}
+.hero > * { position: relative; z-index: 1; }
+.hero small { opacity: .62; }
+.pill, .hero.now .pill, .hero:not(.now) .pill { color: var(--text); }
+.hero-bar { background: color-mix(in srgb, var(--text) 14%, transparent); height: 3px; border-radius: 2px; }
+.hero-bar i { background: var(--text); border-radius: 2px; }
