@@ -4,6 +4,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const zlib = require('zlib');
 
 let sqlite = null;
 try { sqlite = require('node:sqlite'); } catch { /* 아주 오래된 Electron */ }
@@ -92,13 +93,48 @@ function fileStamp(f) {
   return s;
 }
 
-const parseAttach = (s) => {
+// FilePath: '|개수|총크기;개별크기;…||파일명|코드||파일명|코드|…|'
+const parseAttachFull = (s) => {
   const parts = String(s || '').split('|');
   if (parts.length < 5) return [];
   const rest = parts.slice(3); const names = [];
   for (let i = 0; i + 1 < rest.length; i += 3) if (rest[i + 1] && rest[i + 1].trim()) names.push(rest[i + 1]);
-  return names;
+  const nums = String(parts[2] || '').split(/[;,]/).map((x) => x.trim()).filter((x) => /^\d+$/.test(x)).map(Number);
+  const sizes = nums.length === names.length + 1 ? nums.slice(1) : nums.length === names.length ? nums : [];
+  return names.map((name, i) => ({ name, size: sizes[i] || 0 }));
 };
+const parseAttach = (s) => parseAttachFull(s).map((f) => f.name);
+
+// MessageBody: base64 → zlib → UTF-16LE HTML (쿨메신저에서 보이는 서식·표·글꼴 그대로)
+function decodeBody(s) {
+  const raw = String(s || '').trim();
+  if (!raw) return '';
+  if (/^\s*</.test(raw)) return raw; // 이미 HTML
+  let buf;
+  try { buf = Buffer.from(raw.replace(/\s+/g, ''), 'base64'); } catch { return ''; }
+  if (buf.length < 4) return '';
+  const tries = [
+    () => zlib.inflateSync(buf), () => zlib.inflateRawSync(buf), () => zlib.gunzipSync(buf),
+    () => zlib.inflateSync(buf.subarray(4)), () => zlib.inflateRawSync(buf.subarray(4)),
+    () => buf,
+  ];
+  for (const t of tries) {
+    let out;
+    try { out = t(); } catch { continue; }
+    const text = bytesToText(out);
+    if (/<[a-z!][^>]*>/i.test(text)) return text;
+  }
+  return '';
+}
+function bytesToText(b) {
+  if (!b || !b.length) return '';
+  if (b[0] === 0xff && b[1] === 0xfe) return b.subarray(2).toString('utf16le');
+  if (b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) return b.subarray(3).toString('utf8');
+  // 영어·태그 글자 뒤마다 0 이 끼어 있으면 UTF-16LE
+  let zeros = 0; const n = Math.min(b.length, 400);
+  for (let i = 1; i < n; i += 2) if (b[i] === 0) zeros++;
+  return zeros > n / 8 ? b.toString('utf16le') : b.toString('utf8');
+}
 
 // '2026/09/02 15:55:52 (수)' → ISO
 const parseDate = (s) => {
@@ -147,6 +183,7 @@ function readRecent({ customDir, limit = 40, afterKey = 0 } = {}) {
             full: whole !== text ? whole : undefined, // 전달·답장으로 붙은 앞 글까지 (자세히 보기용)
             senderId: m ? m[2] : '',
             files: parseAttach(r.FilePath),
+            fileInfo: parseAttachFull(r.FilePath),
           };
         }),
       };
@@ -157,4 +194,34 @@ function readRecent({ customDir, limit = 40, afterKey = 0 } = {}) {
   }
 }
 
-module.exports = { readRecent, findDb, fileStamp, _recentPart: recentPart };
+// 쪽지 하나의 원래 모양(HTML)과 첨부 정보
+function readOne(key, { customDir } = {}) {
+  const file = findDb(customDir);
+  if (!file) return { ok: false, error: '쿨메신저 쪽지 파일을 찾지 못했어요.' };
+  try {
+    return withCopy(file, (db) => {
+      const cols = new Set(db.prepare('PRAGMA table_info(tbl_recv)').all().map((r) => r.name));
+      const pick = (c) => (cols.has(c) ? c : `'' AS ${c}`);
+      const r = db.prepare(
+        `SELECT MessageKey, Sender, ReceiveDate, ${pick('Title')}, ${pick('MessageText')}, ${pick('MessageBody')}, ${pick('FilePath')}
+         FROM tbl_recv WHERE MessageKey = ?`
+      ).get(Number(key));
+      if (!r) return { ok: false, error: '쪽지를 찾지 못했어요. 쿨메신저에서 지운 쪽지일 수 있어요.' };
+      return {
+        ok: true,
+        key: Number(r.MessageKey),
+        title: String(r.Title || '').trim(),
+        sender: String(r.Sender || '').trim(),
+        date: parseDate(r.ReceiveDate),
+        html: decodeBody(r.MessageBody),
+        text: String(r.MessageText || '').replace(/\r/g, ''),
+        files: parseAttachFull(r.FilePath),
+      };
+    });
+  } catch (e) {
+    cachedFile = null;
+    return { ok: false, error: e.message || String(e) };
+  }
+}
+
+module.exports = { readRecent, readOne, findDb, fileStamp, decodeBody, parseAttachFull, _recentPart: recentPart };

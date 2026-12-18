@@ -80,6 +80,14 @@ npm run dist     # Windows용 빌드 (dist 폴더, 설치형+포터블). 설치�
 - 글에 없던 날짜로 바꾸거나(일정을 미룬 경우) 마감을 지우면 배우지 않습니다.
 - 배운 점수는 이 컴퓨터의 data.json(`dueModel`)에만 저장되고 밖으로 나가지 않습니다. ⚙ 설정의 "쿨메신저 → 할 일"에서 몇 번 배웠는지와 중요하게 본 말을 볼 수 있고, "처음으로"를 누르면 배운 것을 지웁니다.
 
+### 쪽지 원래 모양·첨부파일 열기 (1.18.0)
+- 쪽지 자세히 창은 쿨메신저에서 보이는 모양 그대로(글꼴·색·굵기·표·링크) 보여 줍니다. 쿨메신저가 저장해 둔 서식 본문(`MessageBody`)을 풀어서 씁니다. 서식이 없는 쪽지는 예전처럼 글자만 보입니다.
+- **크게 보기**를 누르면 쿨메신저 쪽지 창처럼 큰 창으로 열립니다.
+- 📎 첨부파일 단추를 누르면 그 파일에 맞는 프로그램(한글, PDF 등)으로 바로 열립니다. 오른쪽 단추를 누르면 폴더에서 보여 줍니다.
+- 첨부파일은 쿨메신저가 받아 둔 `문서\CoolMessenger Files\Received Files`에서 이름·크기로 찾습니다. 쿨메신저는 첨부를 한 번 받아야 이 폴더에 저장하므로, 아직 안 받은 파일은 흐리게 보입니다. 폴더가 다르면 안내 줄의 "폴더 고르기"로 정할 수 있습니다(data.json의 `settings.coolmsgFilesDir`).
+- 쪽지로 만든 할 일의 📨 단추로 열어도 같은 모양으로 보입니다(1.18.0 이후 추가한 할 일부터).
+- 쪽지 본문 속 스크립트는 걷어 내고, 스크립트가 돌지 않는 틀 안에 보여 줍니다. 링크는 기본 브라우저로 열립니다.
+
 ## 즐겨찾기(★)
 - 할 일: 줄 왼쪽의 ☆를 누르면 ★가 되어 맨 위에 고정됩니다. ★ 할 일은 "완료한 항목 지우기"를 눌러도 지워지지 않고 체크만 풀립니다(매주 하는 일에 좋아요).
 - 쿨메신저 쪽지: 쪽지의 ☆(또는 자세히 창의 ☆)를 누르면 보관되고, 검색칸 옆 ☆ 단추로 별표한 쪽지만 볼 수 있습니다. 쪽지 목록은 최근 40개만 보이지만 별표한 쪽지는 내용째 저장되어 계속 남습니다.
@@ -112,7 +120,7 @@ npm run dist     # Windows용 빌드 (dist 폴더, 설치형+포터블). 설치�
 - 할 일 즐겨찾기: `src/todo-fav.js`·`todo-fav.css` (할 일의 `fav`) / 쪽지 즐겨찾기: `coolmsg/panel.js` (data.json의 `coolmsgFav`)
 - 달력: `src/calendar/` (index.html에 css·js 한 줄씩, 내 일정은 data.json의 calEvents)
 - 쿨메신저 → 할 일: `src/coolmsg/` (설명은 `coolmsg/INTEGRATION.md`)
-  - 마감일 고르기·배우기: `src/coolmsg/duedate.js` (`learn`, 가중치는 data.json의 `dueModel`), 쪽지 자세히 보기: `coolmsg/panel.js`
+  - 마감일 고르기·배우기: `src/coolmsg/duedate.js` (`learn`, 가중치는 data.json의 `dueModel`), 쪽지 자세히 보기: `coolmsg/panel.js`, 원래 모양·첨부 열기: `coolmsg/attach.js`(메인)·`coolmsg/rich.js`(화면)
 - 할 일의 관련 파일·링크: `src/todo-links.js`·`todo-links.css`(화면), `src/todo-links-main.js`(파일 열기), 할 일의 `links` 값
 - 급식·일정: `src/neis.js`, `src/school.js`, `src/school.css`
 - 자동 업데이트(설치형만): `src/updater.js` (electron-updater, GitHub Releases), 빌드·배포 `.github/workflows/release.yml`

@@ -23,6 +23,12 @@ contextBridge.exposeInMainWorld('api', {
   coolGetHotkey: () => ipcRenderer.invoke('coolmsg:getHotkey'),
   coolSetHotkey: (acc) => ipcRenderer.invoke('coolmsg:setHotkey', acc),
   onCoolNew: (fn) => ipcRenderer.on('coolmsg:new', (_e, v) => fn(v)),
+  coolDetail: (key) => ipcRenderer.invoke('coolmsg:detail', key), // 원래 모양·첨부 (coolmsg/attach.js)
+  coolOpenFile: (key, i) => ipcRenderer.invoke('coolmsg:openFile', key, i),
+  coolRevealFile: (key, i) => ipcRenderer.invoke('coolmsg:revealFile', key, i),
+  coolPickFilesDir: () => ipcRenderer.invoke('coolmsg:pickFilesDir'),
+  coolOpenLink: (url) => ipcRenderer.invoke('coolmsg:openLink', url),
+  coolViewer: (key) => ipcRenderer.invoke('coolmsg:openViewer', key),
   onTodoAdd: (fn) => ipcRenderer.on('todo:add', (_e, item) => fn(item)),
   links: { // 할 일의 관련 파일·링크 (todo-links.js)
     open: (s) => ipcRenderer.invoke('links:open', s),

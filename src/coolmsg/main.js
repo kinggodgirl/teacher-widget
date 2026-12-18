@@ -82,6 +82,9 @@ function init({ getWin, getData, saveData }) {
     if (Number(key) > (d.coolmsgSeen || 0)) { d.coolmsgSeen = Number(key); saveData(d); }
   });
 
+  // 쪽지 원래 모양 보기·첨부파일 열기 (attach.js)
+  require('./attach').init({ getWin, getData, saveData });
+
   let lastStamp = '';
   function poll() {
     const win = getWin();
