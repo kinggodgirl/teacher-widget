@@ -68,7 +68,7 @@ function renderHint() {
     const hm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
     const n = (state.ttChanged || []).length;
     el.textContent = `컴시간 · ${src.teacher} · ${t.getMonth() + 1}/${t.getDate()} ${hm} 확인` + (n ? ` · 바뀐 칸 ${n}곳(빨간 테두리)` : '');
-  } else el.textContent = '칸을 클릭해서 과목·반을 입력하세요.';
+  } else el.textContent = '수업 칸을 누르면 ○ △ ✕와 수업 메모를 적어요. 빈 칸은 눌러서 입력하고, 글자는 창의 "칸 고치기"로 고쳐요.';
 }
 
 function renderTimetable() {

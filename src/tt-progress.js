@@ -39,6 +39,20 @@
       const d = Number(td.dataset.d), p = Number(td.parentElement.dataset.p);
       let btn = td.querySelector('.ttp-btn');
       const text = cellText(`${d}-${p}`);
+      const div = td.querySelector('div');
+      // 수업이 있는 칸은 단추처럼: 누르면 ○ △ ✕·메모 창. 글자를 고칠 땐 창의 '칸 고치기'.
+      const editingNow = div && td.dataset.ttpEdit === '1';
+      if (div && !editingNow) {
+        div.contentEditable = text ? 'false' : 'plaintext-only';
+        td.classList.toggle('ttp-click', !!text);
+      }
+      if (!td.dataset.ttpBound) {
+        td.dataset.ttpBound = '1';
+        td.addEventListener('click', (e) => {
+          if (!td.classList.contains('ttp-click') || td.dataset.ttpEdit === '1' || e.target.closest('.ttp-btn')) return;
+          openPop(d, p);
+        });
+      }
       if (!text) { btn?.remove(); td.classList.remove('ttp-done'); return; }
       if (!btn) {
         btn = h('button', { class: 'ttp-btn', title: '진도 적기', tabIndex: -1,
@@ -52,6 +66,21 @@
       btn.textContent = did ? '✓' : '✎';
       btn.title = did ? '이 시간 진도를 적었어요 · 눌러서 보기/고치기' : '진도 적기';
     });
+  }
+
+  // 칸 글자 고치기: 잠깐 글쓰기 칸으로 되돌리고, 다 쓰고 나가면 다시 단추처럼
+  function editCell(d, p) {
+    close();
+    const td = document.querySelector(`#tt tr[data-p="${p}"] td[data-d="${d}"]`);
+    const div = td && td.querySelector('div');
+    if (!div) return;
+    td.dataset.ttpEdit = '1';
+    td.classList.remove('ttp-click');
+    div.contentEditable = 'plaintext-only';
+    div.focus();
+    const r = document.createRange(); r.selectNodeContents(div);
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    div.addEventListener('blur', () => { delete td.dataset.ttpEdit; setTimeout(decorate, 500); }, { once: true });
   }
 
   // ---------- 진도 적기 창 ----------
@@ -79,6 +108,7 @@
     box.append(h('div', { class: 'ttp-head' },
       h('b', null, `${date.getMonth() + 1}/${date.getDate()} (${DAYS[d]}) ${p + 1}교시`),
       t ? h('span', { class: 'ttp-muted' }, ` ${t[0]}~${t[1]}`) : null,
+      h('button', { class: 'link ttp-edit', title: '이 칸의 반·과목 글자 고치기', onclick: () => editCell(d, p) }, '칸 고치기'),
       h('button', { class: 'ttp-x', title: '닫기 (Esc)', onclick: close }, '✕')));
 
     for (const { seg, cls } of PG().matchCell(text)) box.append(section(seg, cls, slot, day));
