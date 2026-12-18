@@ -68,7 +68,7 @@ function renderHint() {
     const hm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
     const n = (state.ttChanged || []).length;
     el.textContent = `컴시간 · ${src.teacher} · ${t.getMonth() + 1}/${t.getDate()} ${hm} 확인` + (n ? ` · 바뀐 칸 ${n}곳(빨간 테두리)` : '');
-  } else el.textContent = '칸을 클릭해서 과목·반을 입력하세요.';
+  } else el.textContent = '수업 칸을 누르면 ○ △ ✕와 수업 메모를 적어요. 빈 칸은 눌러서 입력하고, 글자는 창의 "칸 고치기"로 고쳐요.';
 }
 
 function renderTimetable() {
@@ -187,8 +187,10 @@ $('#addForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const v = $('#newItem').value.trim();
   if (!v) return;
-  const due = window.DueDate?.parseDue(v); // '금요일까지 …'처럼 적으면 마감일 자동
-  state.checklist.push({ id: Date.now(), text: v, done: false, ...(due ? { due, src: { t: v, b: new Date().toISOString() } } : {}) });
+  const found = window.DueDate?.parseDue(v); // '금요일까지 …'처럼 적으면 마감일 자동
+  // 마감일 단추(todo-due.js)가 있으면 그 값(기본 오늘, 글 속 날짜, 직접 누른 날짜)
+  const due = window.TodoDue ? window.TodoDue.take() : found;
+  state.checklist.push({ id: Date.now(), text: v, done: false, ...(due ? { due } : {}), ...(found ? { src: { t: v, b: new Date().toISOString() } } : {}) });
   $('#newItem').value = '';
   save('checklist'); renderList();
 });

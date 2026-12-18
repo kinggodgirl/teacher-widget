@@ -2,19 +2,22 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file: https:">
 <title>교사 위젯</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="progress.css">
 <link rel="stylesheet" href="school.css">
 <link rel="stylesheet" href="coolmsg/panel.css">
+<link rel="stylesheet" href="coolmsg/sort.css">
 <link rel="stylesheet" href="calendar/calendar.css">
 <link rel="stylesheet" href="font-picker.css">
 <link rel="stylesheet" href="todo-links.css">
 <link rel="stylesheet" href="todo-fav.css">
+<link rel="stylesheet" href="due-quick.css">
 <link rel="stylesheet" href="tt-progress.css">
 <link rel="stylesheet" href="memos.css">
 <link rel="stylesheet" href="phone-sync.css">
+<link rel="stylesheet" href="ui/ui.css">
 </head>
 <body>
 <header id="bar">
@@ -40,7 +43,7 @@
 <main>
   <section id="timetable" class="pane on">
     <table id="tt"></table>
-    <p class="hint" id="ttHint">칸을 클릭해서 과목·반을 입력하세요.</p>
+    <p class="hint" id="ttHint">수업 칸을 누르면 ○ △ ✕와 수업 메모를 적어요. 빈 칸은 눌러서 입력하고, 글자는 창의 "칸 고치기"로 고쳐요.</p>
     <div class="row">
       <button id="ttComci" class="small">🌐 컴시간에서 가져오기</button>
       <button id="ttImport" class="small">📂 파일</button>
@@ -125,18 +128,24 @@
 </main>
 <script src="skins.js"></script>
 <script src="coolmsg/duedate.js"></script>
+<script src="due-quick.js"></script>
 <script src="font-picker.js"></script>
 <script src="renderer.js"></script>
 <script src="progress.js"></script>
 <script src="school.js"></script>
 <script src="coolmsg/panel.js"></script>
+<script src="coolmsg/sort.js"></script>
 <script src="todo-links.js"></script>
 <script src="todo-fav.js"></script>
+<script src="todo-due.js"></script>
 <script src="tt-progress.js"></script>
 <script src="memos.js"></script>
 <script src="calendar/calendar.js"></script>
 <script src="phone-sync-ui.js"></script>
 <script src="pc-sync-ui.js"></script>
 <script src="updater-ui.js"></script>
+<script src="coolmsg/rich.js"></script>
+<script src="ui/today.js"></script>
+<script src="ui/ui.js"></script>
 </body>
 </html>

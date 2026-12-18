@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
 <title>할 일로 추가</title>
+<link rel="stylesheet" href="../due-quick.css">
 <link rel="stylesheet" href="quickadd.css">
 </head>
 <body>
@@ -11,8 +12,10 @@
   <div class="head">📌 할 일로 추가 <span id="src"></span></div>
   <input id="text" autocomplete="off" placeholder="할 일">
   <div class="row">
-    <label>마감 <input type="date" id="due"></label>
-    <button type="button" id="noDue" class="link">마감 없음</button>
+    <span class="lbl">마감</span> <span id="dueBox"></span>
+  </div>
+  <div class="row">
+    <span id="dueText"></span>
     <span class="sp"></span>
     <button type="button" id="cancel">취소 (Esc)</button>
     <button type="submit" class="primary">추가 (Enter)</button>
@@ -20,6 +23,7 @@
   <details id="fullBox"><summary>원문 보기</summary><pre id="full"></pre></details>
 </form>
 <script src="duedate.js"></script>
+<script src="../due-quick.js"></script>
 <script src="quickadd.js"></script>
 </body>
 </html>

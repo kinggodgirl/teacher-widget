@@ -79,3 +79,16 @@ body.drop-hint main { outline: 3px dashed var(--main); outline-offset: -6px; }
 /* 쪽지에서 만든 할 일: 원래 쪽지 보기 */
 #list li .todo-msg { flex: none; border: none; background: none; padding: 0 2px; cursor: pointer; font-size: 12px; opacity: .55; }
 #list li .todo-msg:hover { opacity: 1; }
+/* 쪽지 원래 모양(rich.js) */
+#coolDetail .cd-frame { flex: 1; min-height: 220px; width: 100%; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+#coolDetail .cd-box:has(.cd-frame) { height: 100%; }
+.cd-files.rich { display: flex; flex-wrap: wrap; gap: 4px; }
+.cd-file {
+  border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text);
+  padding: 2px 8px; font-size: 12px; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cd-file:hover { border-color: var(--main); }
+.cd-file small { color: var(--muted); }
+.cd-file.miss { opacity: .55; border-style: dashed; }
+.cd-file-note { font-size: 11px; color: var(--muted); }
+.cd-file-note:empty { display: none; }

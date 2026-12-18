@@ -19,7 +19,7 @@ function init({ getWin, getData, saveData }) {
     if (quickWin && !quickWin.isDestroyed()) quickWin.close();
     const pt = screen.getCursorScreenPoint();
     const wa = screen.getDisplayNearestPoint(pt).workArea;
-    const W = 460, H = 250;
+    const W = 460, H = 280;
     quickWin = new BrowserWindow({
       width: W, height: H,
       x: Math.min(Math.max(pt.x - W / 2, wa.x), wa.x + wa.width - W),
@@ -81,6 +81,9 @@ function init({ getWin, getData, saveData }) {
     const d = getData();
     if (Number(key) > (d.coolmsgSeen || 0)) { d.coolmsgSeen = Number(key); saveData(d); }
   });
+
+  // 쪽지 원래 모양 보기·첨부파일 열기 (attach.js)
+  require('./attach').init({ getWin, getData, saveData });
 
   let lastStamp = '';
   function poll() {

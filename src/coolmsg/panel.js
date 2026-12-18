@@ -27,6 +27,7 @@
     if (item.due && /^\d{4}-\d{2}-\d{2}$/.test(item.due)) todo.due = item.due;
     if (item.from) todo.from = String(item.from).slice(0, 40);
     if (item.note) todo.note = String(item.note).slice(0, 2000);
+    if (item.msgKey) todo.msgKey = Number(item.msgKey); // 나중에 📨 로 원래 모양 다시 보기
     // 날짜를 찾은 원문을 기억해 두었다가, 나중에 📅로 고치면 그때도 배웁니다
     if (item.learn && item.learn.t) {
       todo.src = { t: String(item.learn.t).slice(0, 1500), b: item.learn.b || new Date().toISOString() };
@@ -56,17 +57,17 @@
     const dd = DueDate.dday(item.due);
     const badge = el('button', `due ${dd ? dd.cls : 'none'}`, dd ? dd.label : '📅');
     badge.title = item.due ? `마감 ${item.due.replace(/-/g, '.')} · 눌러서 바꾸기` : '마감일 정하기';
-    badge.addEventListener('click', () => {
+    badge.addEventListener('click', (e) => {
+      e.stopPropagation();
+      // 자주 쓰는 마감일 단추 (due-quick.js). 없으면 예전처럼 날짜 칸.
+      if (window.DueQuick) return openDuePop(li, item);
       const inp = el('input'); inp.type = 'date'; inp.value = item.due || ''; inp.className = 'due-pick';
       badge.replaceWith(inp);
       inp.focus(); try { inp.showPicker(); } catch {}
       let finished = false;
       const done = () => {
         if (finished) return; finished = true;
-        const before = item.due;
-        if (inp.value) item.due = inp.value; else delete item.due;
-        if (item.due && item.due !== before) teach(item.src, item.due); // 고친 날짜에서 배우기
-        save('checklist'); renderList();
+        setDue(item, inp.value);
       };
       inp.addEventListener('change', done);
       inp.addEventListener('blur', done);
@@ -84,6 +85,25 @@
     if (item.due && !item.done && dd && dd.diff <= 0) li.classList.add('urgent');
   }
 
+  function setDue(item, v) {
+    const before = item.due;
+    if (v) item.due = v; else delete item.due;
+    if (item.due && item.due !== before) teach(item.src, item.due); // 고친 날짜에서 배우기
+    save('checklist'); renderList();
+  }
+  let duePop = null;
+  function closeDuePop() { if (duePop) { duePop.remove(); duePop = null; } }
+  document.addEventListener('mousedown', (e) => { if (duePop && !duePop.contains(e.target) && !e.target.closest?.('.due')) closeDuePop(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDuePop(); });
+  function openDuePop(li, item) {
+    const again = duePop && duePop.parentNode === li;
+    closeDuePop();
+    if (again) return;
+    duePop = el('div', 'dq-pop');
+    duePop.append(DueQuick.build({ value: item.due || null, onPick: (v) => { closeDuePop(); setDue(item, v); } }));
+    li.append(duePop);
+  }
+
   // 할 일에 붙어 있는 쪽지 정보(보낸 사람 from, 원문 note, 날짜 찾은 원문 src {t:'제목\n본문', b:받은 때}) → 자세히 보기용
   function msgFromTodo(item) {
     if (!item || !(item.from || item.note || (item.src && item.from))) return null;
@@ -91,7 +111,7 @@
     const nl = st.indexOf('\n');
     const title = nl >= 0 ? st.slice(0, nl).trim() : '';
     const body = (nl >= 0 ? st.slice(nl + 1) : st).trim() || item.note || item.text || '';
-    return { sender: item.from || '', senderId: '', date: (item.src && item.src.b) || null, title, text: body, files: [] };
+    return { key: item.msgKey || 0, verify: true, sender: item.from || '', senderId: '', date: (item.src && item.src.b) || null, title, text: body, files: [] };
   }
 
   // ---------- 쪽지 목록 ----------
@@ -138,9 +158,11 @@
     if (!r.ok) { box.append(el('p', 'cool-empty', r.error)); return; }
     const q = $('#coolSearch').value.trim();
     const added = new Set(state.coolmsgAdded || []);
-    const msgs = r.messages.filter((m) => !q || `${m.sender} ${m.title} ${m.text}`.includes(q));
+    let msgs = r.messages.filter((m) => !q || `${m.sender} ${m.title} ${m.text}`.includes(q));
+    // 할 일·참고·넘김 분류 (coolmsg/sort.js): 지금 고른 갈래만, 급한 순으로
+    if (window.CoolSort) msgs = CoolSort.arrange(msgs, { added, favOnly });
     if (!msgs.length) {
-      box.append(el('p', 'cool-empty', q ? '찾는 쪽지가 없어요.' : favOnly ? '별표한 쪽지가 없어요. 쪽지의 ☆ 를 누르면 여기에 모여요.' : '받은 쪽지가 없어요.'));
+      box.append(el('p', 'cool-empty', q ? '찾는 쪽지가 없어요.' : window.CoolSort?.emptyText(favOnly) || (favOnly ? '별표한 쪽지가 없어요. 쪽지의 ☆ 를 누르면 여기에 모여요.' : '받은 쪽지가 없어요.')));
       return;
     }
     for (const m of msgs) {
@@ -168,6 +190,7 @@
       card.append(head, title, text, btn);
       card.title = '두 번 누르면 자세히 보기';
       card.addEventListener('dblclick', (e) => { if (!e.target.closest('button')) showDetail(m, added.has(m.key)); });
+      window.CoolSort?.decorate(card, m, { added: added.has(m.key), fav, due });
       box.appendChild(card);
     }
   }
@@ -205,10 +228,12 @@
     if (opts.fromTodo) row.append(copy, close); // 할 일에서 연 쪽지: 보기만
     else row.append(star, add, copy, close);
     box.append(row);
+    if (!opts.fromTodo) window.CoolSort?.detail(box, m, closeDetail);
     wrap.append(box);
     wrap.addEventListener('click', (e) => { if (e.target === wrap) closeDetail(); });
     document.body.append(wrap);
     close.focus();
+    window.CoolRich?.enhance(box, m); // 쿨메신저 원래 모양·첨부 열기 (rich.js)
   }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.getElementById('coolDetail')) closeDetail(); });
 
@@ -330,6 +355,12 @@
     renderList();
   }
 
-  window.CoolMsg = { decorate, addTodo, teach };
+  window.CoolMsg = {
+    decorate, addTodo, teach,
+    // 쪽지 분류(sort.js)에서 씀
+    rerender: () => renderMessages(lastList), setFavOnly, isFav, toggleFav,
+    quick: (m) => api.coolQuick({ key: m.key, title: m.title, text: m.text, sender: m.sender, date: m.date, dueModel: state.dueModel }),
+    showDetail: (m) => showDetail(m, (state.coolmsgAdded || []).includes(m.key)),
+  };
   build();
 })();
