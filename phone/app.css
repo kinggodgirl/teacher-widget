@@ -273,16 +273,18 @@ body:has(.add-in:focus) #tabs { display: none; }
    위쪽의 예전 규칙을 이 구역이 덮어씁니다.
    ============================================================ */
 :root {
-  --c-bg: #ffffff;          /* 1 바탕색 */
-  --c-text: #111111;        /* 2 글자색 */
-  --c-accent: #111111;      /* 3 강조색: 지금 수업 카드, 적기 단추, 체크, 켜진 칸 */
-  --c-accent-text: #ffffff; /* 4 강조색 위의 글자색 */
-  --c-link: #0d99ff;        /* 5 링크색 */
-  --c-danger: #e03e1a;      /* 6 경고색: 마감 지남·오늘 */
-  --c-glow: #ff7832;        /* 지금 수업 카드 구석의 빛 번짐 */
+  /* 밝은 화면 '종이와 솔잎': 따뜻한 종이색 바탕, 먹색 글자, 깊은 솔잎색 강조, 금빛 번짐 */
+  --c-bg: #faf8f3;          /* 1 바탕색 */
+  --c-text: #1b1c1a;        /* 2 글자색 */
+  --c-accent: #1e3b33;      /* 3 강조색: 지금 수업 카드, 적기 단추, 체크, 켜진 칸 */
+  --c-accent-text: #f7f2e6; /* 4 강조색 위의 글자색 */
+  --c-link: #2c7a64;        /* 5 링크색 */
+  --c-danger: #d6482a;      /* 6 경고색: 마감 지남·오늘 */
+  --c-glow: #e9b24c;        /* 지금 수업 카드 구석의 빛 번짐 */
 }
 @media (prefers-color-scheme: dark) {
-  :root { --c-bg: #121212; --c-text: #f2f2f2; --c-accent: #f2f2f2; --c-accent-text: #121212; --c-link: #5cb8ff; --c-danger: #ff7a5c; --c-glow: #ff7832; }
+  /* 어두운 화면 '밤 숲': 초록빛 도는 검정 바탕, 크림색 글자, 연한 새싹색 강조 */
+  :root { --c-bg: #111413; --c-text: #ecebe4; --c-accent: #dcefd2; --c-accent-text: #13211c; --c-link: #8ed1b5; --c-danger: #ff8a66; --c-glow: #f0b659; }
 }
 :root {
   --bg: var(--c-bg); --text: var(--c-text); --accent: var(--c-accent); --accent-text: var(--c-accent-text); --link: var(--c-link); --danger: var(--c-danger); --glow: var(--c-glow);
