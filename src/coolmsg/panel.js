@@ -56,17 +56,17 @@
     const dd = DueDate.dday(item.due);
     const badge = el('button', `due ${dd ? dd.cls : 'none'}`, dd ? dd.label : '📅');
     badge.title = item.due ? `마감 ${item.due.replace(/-/g, '.')} · 눌러서 바꾸기` : '마감일 정하기';
-    badge.addEventListener('click', () => {
+    badge.addEventListener('click', (e) => {
+      e.stopPropagation();
+      // 자주 쓰는 마감일 단추 (due-quick.js). 없으면 예전처럼 날짜 칸.
+      if (window.DueQuick) return openDuePop(li, item);
       const inp = el('input'); inp.type = 'date'; inp.value = item.due || ''; inp.className = 'due-pick';
       badge.replaceWith(inp);
       inp.focus(); try { inp.showPicker(); } catch {}
       let finished = false;
       const done = () => {
         if (finished) return; finished = true;
-        const before = item.due;
-        if (inp.value) item.due = inp.value; else delete item.due;
-        if (item.due && item.due !== before) teach(item.src, item.due); // 고친 날짜에서 배우기
-        save('checklist'); renderList();
+        setDue(item, inp.value);
       };
       inp.addEventListener('change', done);
       inp.addEventListener('blur', done);
@@ -82,6 +82,25 @@
       li.insertBefore(mb, badge);
     }
     if (item.due && !item.done && dd && dd.diff <= 0) li.classList.add('urgent');
+  }
+
+  function setDue(item, v) {
+    const before = item.due;
+    if (v) item.due = v; else delete item.due;
+    if (item.due && item.due !== before) teach(item.src, item.due); // 고친 날짜에서 배우기
+    save('checklist'); renderList();
+  }
+  let duePop = null;
+  function closeDuePop() { if (duePop) { duePop.remove(); duePop = null; } }
+  document.addEventListener('mousedown', (e) => { if (duePop && !duePop.contains(e.target) && !e.target.closest?.('.due')) closeDuePop(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDuePop(); });
+  function openDuePop(li, item) {
+    const again = duePop && duePop.parentNode === li;
+    closeDuePop();
+    if (again) return;
+    duePop = el('div', 'dq-pop');
+    duePop.append(DueQuick.build({ value: item.due || null, onPick: (v) => { closeDuePop(); setDue(item, v); } }));
+    li.append(duePop);
   }
 
   // 할 일에 붙어 있는 쪽지 정보(보낸 사람 from, 원문 note, 날짜 찾은 원문 src {t:'제목\n본문', b:받은 때}) → 자세히 보기용

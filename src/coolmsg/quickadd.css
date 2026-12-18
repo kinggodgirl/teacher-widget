@@ -16,3 +16,7 @@ button.primary { background: #2f5d50; color: #fff; border-color: #2f5d50; }
 button.link { border: 0; background: none; color: #8a8372; text-decoration: underline; padding: 0 2px; }
 details { margin-top: 8px; color: #8a8372; }
 pre { white-space: pre-wrap; font: inherit; max-height: 120px; overflow: auto; background: #faf8f3; padding: 6px; margin: 4px 0 0; border-radius: 4px; color: #2b2b2b; }
+/* 마감일 단추 줄 */
+.lbl { color: #8a8372; font-size: 12px; }
+#dueText { color: #2f5d50; font-size: 12px; font-weight: 700; }
+.dq-b { padding: 5px 8px; font-size: 12px; }

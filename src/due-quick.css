@@ -1,0 +1,23 @@
+/* 마감일 단추 줄 (due-quick.js) */
+.dq { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.dq-b {
+  font: inherit; font-size: 11px; line-height: 1; padding: 4px 6px; border: 1px solid var(--line, #d8d2c2);
+  border-radius: 10px; background: var(--panel, #fff); color: var(--muted, #8a8372); cursor: pointer;
+}
+.dq-b:hover:not(:disabled) { color: var(--text, #2b2b2b); border-color: var(--main, #2f5d50); }
+.dq-b.on { background: var(--main, #2f5d50); border-color: var(--main, #2f5d50); color: var(--main-text, #fff); font-weight: 700; }
+.dq-b:disabled { opacity: .35; cursor: default; }
+.dq-wk { margin-left: 4px; border-style: dashed; }
+.dq-wk.next { color: var(--text, #2b2b2b); }
+.dq-d { padding: 4px 5px; }
+.dq-none { margin-left: 4px; }
+.dq-date { font: inherit; font-size: 11px; padding: 1px 3px; }
+#addForm .dq-add { margin-top: 5px; }
+/* 📅 배지를 누르면 나오는 작은 창 */
+#list li { position: relative; }
+.dq-pop {
+  position: absolute; right: 4px; top: 100%; z-index: 20; padding: 6px; margin-top: -2px;
+  background: var(--bg, #fff); border: 1px solid var(--line, #d8d2c2); border-radius: var(--radius, 6px);
+  width: max-content; max-width: calc(100vw - 20px); box-shadow: 0 3px 10px rgba(0, 0, 0, .18);
+}
+.dq-pop .dq { flex-wrap: nowrap; }

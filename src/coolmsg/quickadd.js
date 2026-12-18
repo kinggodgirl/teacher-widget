@@ -1,17 +1,23 @@
 const $ = (s) => document.querySelector(s);
 let payload = null;
+// 마감일 단추 (../due-quick.js): 글에서 찾은 날짜, 없으면 오늘
+let due = DueQuick.today();
+const showDue = () => { $('#dueText').textContent = due ? `📅 ${DueQuick.label(due)}까지` : '마감 없음'; };
+const dueRow = DueQuick.build({ value: due, onPick: (v) => { due = v; showDue(); $('#text').focus(); } });
+$('#dueBox').append(dueRow);
+showDue();
 window.quick.onInit((p) => {
   payload = p;
   const lines = String(p.text || '').trim();
   $('#text').value = p.suggest || DueDate.suggestTitle(p.title, lines);
   DueDate.useModel(p.dueModel || null); // 위젯이 배운 가중치로 고르기
-  $('#due').value = DueDate.parseDue(`${p.title || ''}\n${lines}`, p.date) || '';
+  due = DueDate.parseDue(`${p.title || ''}\n${lines}`, p.date) || DueQuick.today();
+  dueRow.set(due); showDue();
   $('#src').textContent = p.sender ? `· ${p.sender}` : '';
   $('#full').textContent = lines;
   $('#fullBox').style.display = lines && lines !== $('#text').value ? '' : 'none';
   $('#text').focus(); $('#text').select();
 });
-$('#noDue').addEventListener('click', () => { $('#due').value = ''; $('#text').focus(); });
 $('#cancel').addEventListener('click', () => window.quick.close());
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.quick.close(); });
 $('#f').addEventListener('submit', (e) => {
@@ -20,7 +26,7 @@ $('#f').addEventListener('submit', (e) => {
   if (!text) return;
   const full = String(payload?.text || '').trim();
   window.quick.submit({
-    text, due: $('#due').value || undefined,
+    text, due: due || undefined,
     from: payload?.sender || undefined,
     note: full && full !== text ? full.slice(0, 2000) : undefined,
     msgKey: payload?.key,

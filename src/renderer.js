@@ -187,8 +187,10 @@ $('#addForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const v = $('#newItem').value.trim();
   if (!v) return;
-  const due = window.DueDate?.parseDue(v); // '금요일까지 …'처럼 적으면 마감일 자동
-  state.checklist.push({ id: Date.now(), text: v, done: false, ...(due ? { due, src: { t: v, b: new Date().toISOString() } } : {}) });
+  const found = window.DueDate?.parseDue(v); // '금요일까지 …'처럼 적으면 마감일 자동
+  // 마감일 단추(todo-due.js)가 있으면 그 값(기본 오늘, 글 속 날짜, 직접 누른 날짜)
+  const due = window.TodoDue ? window.TodoDue.take() : found;
+  state.checklist.push({ id: Date.now(), text: v, done: false, ...(due ? { due } : {}), ...(found ? { src: { t: v, b: new Date().toISOString() } } : {}) });
   $('#newItem').value = '';
   save('checklist'); renderList();
 });

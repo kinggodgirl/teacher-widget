@@ -19,7 +19,7 @@ function init({ getWin, getData, saveData }) {
     if (quickWin && !quickWin.isDestroyed()) quickWin.close();
     const pt = screen.getCursorScreenPoint();
     const wa = screen.getDisplayNearestPoint(pt).workArea;
-    const W = 460, H = 250;
+    const W = 460, H = 280;
     quickWin = new BrowserWindow({
       width: W, height: H,
       x: Math.min(Math.max(pt.x - W / 2, wa.x), wa.x + wa.width - W),
