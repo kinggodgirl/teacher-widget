@@ -147,7 +147,7 @@
   function queue(op) {
     const at = new Date().toISOString();
     setPending([...pending().filter((x) => !(x.op === op.op && x.id === op.id && !x.sent)), { ...op, at, sent: false }]);
-    render();
+    render(true);
     flush();
   }
   // PC가 새 파일에 반영했으면 기억을 지움
@@ -172,23 +172,37 @@
     return list;
   }
   const visible = (x) => x.gtd !== 'some' && !(x.gtd === 'wait' && x.due && x.due > todayStr());
-  function addBox() {
+  // compact: 오늘 화면의 할 일 카드 안에 넣는 작은 칸(적을 때만 마감 단추가 보임)
+  function addBox(compact) {
     const today = todayStr();
     let due = LS.get('addDue') === 'none' ? '' : today; // PC처럼 기본은 오늘
-    const input = h('input', { type: 'text', class: 'add-in', placeholder: '+ 할 일 적기 (PC 수집함으로)', enterkeyhint: 'send', autocomplete: 'off' });
+    const input = h('input', { type: 'text', class: 'add-in', placeholder: compact ? '+ 할 일 적기' : '+ 할 일 적기 (PC 수집함으로)', enterkeyhint: 'send', autocomplete: 'off', 'aria-label': '할 일 적기' });
     const chips = h('div', { class: 'add-due' });
     const opts = [['오늘', () => today], ['내일', () => addDaysStr(today, 1)], ['없음', () => '']];
-    const draw = () => chips.replaceChildren(...opts.map(([t, f]) => h('button', { type: 'button', class: f() === due ? 'on' : '', onclick: () => { due = f(); LS.set('addDue', due ? null : 'none'); draw(); input.focus(); } }, t)));
+    // 단추를 눌러도 입력 칸 글자판이 내려가지 않게 pointerdown에서 막음
+    const draw = () => chips.replaceChildren(h('span', null, '마감'), ...opts.map(([t, f]) => h('button', { type: 'button', class: f() === due ? 'on' : '',
+      onpointerdown: (e) => e.preventDefault(),
+      onclick: () => { due = f(); LS.set('addDue', due ? null : 'none'); draw(); input.focus(); } }, t)));
     draw();
-    const form = h('form', { class: 'card add', onsubmit: (e) => {
+    const form = h('form', { class: 'add' + (compact ? ' compact' : ' card'), onsubmit: (e) => {
       e.preventDefault();
       const v = input.value.trim();
       if (!v) return;
+      input.value = '';
       queue({ op: 'add', id: newId(), text: v.slice(0, 300), ...(due ? { due } : {}) });
+      toast('PC 수집함으로 보냈어요');
       setTimeout(() => { const i = document.querySelector('.add-in'); if (i) i.focus(); }, 0);
-    } }, h('div', { class: 'add-row' }, input, h('button', { class: 'add-go', type: 'submit' }, '적기')), chips,
+    } }, h('div', { class: 'add-row' }, input, h('button', { class: 'add-go', type: 'submit', onpointerdown: (e) => e.preventDefault() }, '적기')), chips,
     sendErr ? h('p', { class: 'send-err' }, sendErr) : null);
     return form;
+  }
+  let toastTimer = 0;
+  function toast(msg) {
+    document.querySelectorAll('.toast').forEach((t) => t.remove());
+    const t = h('div', { class: 'toast', role: 'status' }, msg);
+    document.body.append(t);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.remove(), 1800);
   }
   function toggle(x) {
     if (!x.id) return;
@@ -229,7 +243,7 @@
     const at = new Date(snap.generatedAt);
     const mins = Math.round((Date.now() - at) / 60000);
     const ago = mins < 1 ? '방금' : mins < 60 ? `${mins}분 전` : mins < 1440 ? `${Math.round(mins / 60)}시간 전` : `${at.getMonth() + 1}/${at.getDate()}`;
-    el.textContent = `PC에서 ${ago} 저장한 내용` + (mins > 180 ? ' · PC 위젯이 꺼져 있으면 새 내용이 안 와요' : '');
+    el.textContent = `PC에서 ${ago} 저장` + (mins > 180 ? ' · PC 위젯이 켜져야 새 내용이 와요' : '');
     el.classList.toggle('old', mins > 180);
     el.hidden = false;
   }
@@ -261,22 +275,34 @@
   const nextLesson = (c) => (c.next >= 0 && c.lessons[c.next] ? `${c.next + 1}차시 ${c.lessons[c.next].t}` : '모두 끝');
 
   const todayStr = () => ymd(new Date());
-  const dueLabel = (due) => {
-    const d = Math.round((new Date(due + 'T00:00') - new Date(todayStr() + 'T00:00')) / 86400000);
-    return d === 0 ? 'D-day' : d > 0 ? `D-${d}` : `D+${-d}`;
-  };
-  const card = (title, ...kids) => h('section', { class: 'card' }, title ? h('h2', null, title) : null, ...kids);
+  const daysTo = (due) => Math.round((new Date(due + 'T00:00') - new Date(todayStr() + 'T00:00')) / 86400000);
+  // 마감 배지: PC 위젯과 같은 말(오늘·내일·D-n), 멀면 날짜, 지나면 'n일 지남'
+  function dueBadge(due) {
+    const d = daysTo(due);
+    const date = `${Number(due.slice(5, 7))}/${Number(due.slice(8, 10))}`;
+    const [cls, t] = d < 0 ? ['over', `${-d}일 지남`] : d === 0 ? ['today', '오늘'] : d === 1 ? ['soon', '내일'] : d <= 7 ? ['', `D-${d}`] : ['', date];
+    return h('span', { class: 'due ' + cls, title: date }, t);
+  }
+  // 카드: 제목 · 작은 숫자 · 오른쪽 링크(예: '시간표 ›')
+  function card(title, ...kids) {
+    let sub = null, more = null;
+    if (Array.isArray(title)) [title, sub, more] = title;
+    return h('section', { class: 'card' },
+      title ? h('div', { class: 'card-h' }, h('h2', null, title, sub != null ? h('small', null, sub) : null),
+        more ? h('button', { class: 'link', onclick: more[1] }, more[0] + ' ›') : null) : null, ...kids);
+  }
   const empty = (t) => h('p', { class: 'empty' }, t);
 
   function mealsOn(date8) { return (snap.meals || []).filter((m) => m.date === date8); }
   function mealCard(date, title) {
     const ms = mealsOn(ymd8(date));
     if (!snap.meals) return null;
-    return card(title, ms.length ? ms.map((m) => h('div', { class: 'meal' },
-      ms.length > 1 ? h('b', null, m.kind) : null,
-      h('p', null, m.dishes.join(', ')),
-      m.cal ? h('small', null, m.cal) : null)) : empty('급식 정보가 없어요'));
+    return card([title, null, ['급식', () => go('school', 'meal')]], ms.length ? ms.map((m) => mealBlock(m, ms.length > 1)) : empty('급식 정보가 없어요'));
   }
+  const mealBlock = (m, kind) => h('div', { class: 'meal' },
+    kind ? h('span', { class: 'kind' }, m.kind) : null,
+    h('ul', { class: 'dishes' }, m.dishes.map((d) => h('li', null, d))),
+    m.cal ? h('small', null, m.cal) : null);
   const eventsOn = (date) => {
     const d8 = ymd8(date), d10 = ymd(date);
     return [
@@ -285,11 +311,41 @@
     ];
   };
 
+  function heroCard(now) {
+    const tt = snap.timetable;
+    if (!tt) return null;
+    const cur = currentPeriod(now);
+    if (cur.off) return h('div', { class: 'hero' }, h('div', { class: 'hero-main' }, h('small', null, '오늘은'), h('b', null, '수업이 없는 날이에요 🌿')));
+    const day = now.getDay();
+    const m = now.getHours() * 60 + now.getMinutes();
+    const what = (p) => {
+      const text = tt.cells[`${day}-${p}`] || '';
+      const prog = progressFor(text)[0];
+      return h('b', null, text, prog ? h('span', null, ` · ${nextLesson(prog)}`) : null);
+    };
+    if (cur.idx >= 0 && tt.cells[`${day}-${cur.idx}`]) {
+      const t = tt.times[cur.idx];
+      return h('div', { class: 'hero now' }, h('div', { class: 'hero-main' }, h('small', null, `지금 수업 · ${cur.idx + 1}교시 ~${t[1]}`), what(cur.idx)),
+        h('span', { class: 'pill' }, h('span', { class: 'num' }, String(toMin(t[1]) - m)), '분 남음'),
+        h('div', { class: 'hero-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${Math.round(((m - toMin(t[0])) / Math.max(1, toMin(t[1]) - toMin(t[0]))) * 100)}%` })));
+    }
+    const next = tt.times.findIndex((t, p) => toMin(t[0]) > m && tt.cells[`${day}-${p}`]);
+    if (next >= 0) {
+      const t = tt.times[next];
+      const left = toMin(t[0]) - m;
+      const when = left >= 60 ? [h('span', { class: 'num' }, `${Math.floor(left / 60)}:${pad(left % 60)}`), ' 뒤'] : [h('span', { class: 'num' }, String(left)), '분 뒤'];
+      return h('div', { class: 'hero' }, h('div', { class: 'hero-main' }, h('small', null, `다음 수업 · ${next + 1}교시 ${t[0]}`), what(next)),
+        h('span', { class: 'pill' }, when));
+    }
+    const n = tt.times.filter((_, p) => tt.cells[`${day}-${p}`]).length;
+    return h('div', { class: 'hero' }, h('div', { class: 'hero-main' }, h('small', null, n ? `오늘 수업 ${n}시간` : '오늘'), h('b', null, n ? '오늘 수업 끝 🎉' : '오늘은 수업이 없어요')));
+  }
+
   function renderToday() {
     const now = new Date();
     const day = now.getDay();
     const tt = snap.timetable;
-    const out = [];
+    const out = [heroCard(now)];
     if (tt) {
       const cur = currentPeriod(now);
       const rows = [];
@@ -298,38 +354,43 @@
           const text = tt.cells[`${day}-${p}`];
           if (!text) return;
           const prog = progressFor(text);
-          rows.push(h('li', { class: p === cur.idx ? 'now' : p === cur.next ? 'next' : toMin(t[1]) <= now.getHours() * 60 + now.getMinutes() ? 'past' : '' },
-            h('span', { class: 'p' }, `${p + 1}`, h('small', null, t[0])),
+          rows.push(h('li', { class: p === cur.idx ? 'now' : toMin(t[1]) <= now.getHours() * 60 + now.getMinutes() ? 'past' : '' },
+            h('span', { class: 'p' }, `${p + 1}교시`, h('small', null, t[0])),
             h('div', { class: 'what' },
               h('b', { class: tt.changed.includes(`${day}-${p}`) ? 'chg' : '' }, text),
               prog.map((c) => h('small', { class: 'prog' }, `${c.name}: ${nextLesson(c)}`)))));
         });
       }
-      out.push(card('오늘 수업', rows.length ? h('ul', { class: 'today-tt' }, rows) : empty(cur.off ? '오늘은 수업이 없어요' : '오늘 수업이 없어요')));
+      if (!cur.off) out.push(card(['오늘 수업', null, ['시간표', () => go('week')]], rows.length ? h('ul', { class: 'today-tt' }, rows) : empty('오늘 수업이 없어요')));
     }
-    const ev = eventsOn(now);
-    if (snap.schedule || snap.events) out.push(card('오늘 일정', ev.length ? h('ul', { class: 'plain' }, ev.map((e) => h('li', { class: e.holiday ? 'holiday' : '' }, e.school ? '🏫 ' : '📌 ', e.text))) : empty('일정이 없어요')));
     const all = todos();
     if (all) {
       const t = todayStr();
       const due = all.filter((x) => !x.done && visible(x) && (x.fav || x.wait || (x.due && x.due <= addDaysStr(t, 3))))
         .sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
-      out.push(addBox());
-      out.push(card('챙길 일', due.length ? todoList(due) : empty('급한 할 일이 없어요'), h('button', { class: 'more', onclick: () => go('todos') }, `할 일 전체 ${all.filter((x) => !x.done && visible(x)).length}개 보기`)));
+      const n = all.filter((x) => !x.done && visible(x)).length;
+      out.push(card(['마감 가까운 할 일', null, [`할 일 ${n}개`, () => go('todos')]], due.length ? todoList(due) : empty('사흘 안에 마감인 일이 없어요'), addBox(true)));
     }
+    const ev = eventsOn(now);
+    if ((snap.schedule || snap.events) && ev.length) out.push(card(['오늘 일정', null, ['일정', () => go('school', 'cal')]], eventList(ev.map((e) => ({ ...e, d: null })))));
     let mealDay = new Date(now);
     if (now.getHours() >= 14) mealDay = addDays(mealDay, 1);
     out.push(mealCard(mealDay, mealDay.getDate() === now.getDate() ? '오늘 급식' : `${DAYS[mealDay.getDay()]}요일 급식`));
     return out;
   }
+  // 일정 목록: { d: 'M/D (요일)' | null, text, school, holiday }
+  const eventList = (list) => h('ul', { class: 'plain' }, list.map((e) => h('li', { class: e.holiday ? 'holiday' : '' },
+    e.d ? h('span', { class: 'd' }, e.d) : null,
+    h('span', { class: 'k' }, e.school ? '학교' : '내 일정'),
+    h('span', { class: 't' }, e.text))));
   const addDaysStr = (s, n) => ymd(addDays(new Date(s + 'T00:00'), n));
 
   function todoList(items) {
     return h('ul', { class: 'todos' }, items.map((x) => h('li', { class: (x.done ? 'done' : '') + (x.wait ? ' pend' : '') },
-      h('button', { class: 'chk', disabled: x.id ? null : 'disabled', 'aria-label': x.done ? '완료 풀기' : '완료', onclick: () => toggle(x) }, x.done ? '☑' : '☐'),
-      h('span', { class: 'txt' }, x.fav ? '★ ' : '', x.gtd === 'wait' ? h('b', { class: 'who' }, `⏳ ${x.who || '기다림'} · `) : null, x.text,
-        x.gtd === 'in' ? h('small', { class: 'tag' }, x.wait ? ' PC로 보내는 중' : ' 수집함') : null),
-      x.due ? h('span', { class: 'due' + (x.due < todayStr() ? ' over' : x.due === todayStr() ? ' today' : '') }, `${Number(x.due.slice(5, 7))}/${Number(x.due.slice(8, 10))} ${dueLabel(x.due)}`) : null)));
+      h('button', { class: 'chk', disabled: x.id ? null : 'disabled', 'aria-label': x.done ? '완료 풀기' : '완료', onclick: () => toggle(x) }),
+      h('span', { class: 'txt' }, x.fav ? h('span', { class: 'star' }, '★ ') : '', x.gtd === 'wait' ? h('span', { class: 'who' }, `${x.who || '기다림'} · `) : null, x.text,
+        x.wait ? h('span', { class: 'tag send' }, 'PC로 보내는 중') : x.gtd === 'in' ? h('span', { class: 'tag' }, '수집함') : null),
+      x.due ? dueBadge(x.due) : null)));
   }
 
   function renderWeek() {
@@ -338,31 +399,36 @@
     const lastDay = tt.showSat ? 6 : 5;
     const today = new Date().getDay();
     const cur = currentPeriod(new Date());
-    const head = h('tr', null, h('th', null), ...Array.from({ length: lastDay }, (_, i) => h('th', { class: i + 1 === today ? 'today' : '' }, DAYS[i + 1])));
+    const head = h('thead', null, h('tr', null, h('th', { class: 'p' }), ...Array.from({ length: lastDay }, (_, i) => h('th', { class: i + 1 === today ? 'today' : '' }, DAYS[i + 1]))));
     const rows = tt.times.map((t, p) => h('tr', { class: p === cur.idx ? 'now' : '' },
       h('th', { class: 'p' }, `${p + 1}`, h('small', null, t[0])),
       ...Array.from({ length: lastDay }, (_, i) => {
         const k = `${i + 1}-${p}`;
         return h('td', { class: [i + 1 === today ? 'today' : '', tt.changed.includes(k) ? 'chg' : ''].join(' ') }, tt.cells[k] || '');
       })));
-    return [card(null, h('table', { class: 'week' }, head, rows)), tt.changed.length ? h('p', { class: 'hint' }, '빨간 테두리: 컴시간에서 바뀐 칸') : null];
+    return [h('section', { class: 'card flush' }, h('table', { class: 'week' }, head, h('tbody', null, rows))), tt.changed.length ? h('p', { class: 'hint' }, `빨간 테두리: 컴시간에서 바뀐 칸 ${tt.changed.length}곳`) : null];
   }
 
   function renderTodos() {
     const all = todos();
     if (!all) return [empty('할 일을 보내지 않게 되어 있어요 (PC 설정)')];
+    const byDue = (a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (a.due || '9').localeCompare(b.due || '9');
+    const open = all.filter((x) => !x.done && !x.gtd || (!x.done && x.gtd === 'in')).sort(byDue);
+    const wait = all.filter((x) => !x.done && x.gtd === 'wait').sort(byDue);
     const some = all.filter((x) => !x.done && x.gtd === 'some');
-    const open = all.filter((x) => !x.done && x.gtd !== 'some').sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (a.due || '9').localeCompare(b.due || '9'));
     const done = all.filter((x) => x.done);
     const ev = (snap.events || []).filter((e) => e.date >= todayStr()).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 15);
+    const fold = (title, n, body) => h('details', { class: 'fold' }, h('summary', null, `${title} ${n}`), body);
     return [
       addBox(),
-      card(`할 일 ${open.length}개`, open.length ? todoList(open) : empty('할 일이 없어요 🎉')),
-      some.length ? card(`언젠가 ${some.length}개`, todoList(some)) : null,
-      done.length ? card(`끝낸 일 ${done.length}개`, todoList(done)) : null,
-      ev.length ? card('다가오는 내 일정', h('ul', { class: 'plain' }, ev.map((e) => h('li', null, h('b', null, `${Number(e.date.slice(5, 7))}/${Number(e.date.slice(8))} `), e.text)))) : null,
+      card(['할 일', open.length], open.length ? todoList(open) : empty('할 일이 없어요 🎉')),
+      wait.length ? card(['기다리는 중', wait.length], todoList(wait)) : null,
+      some.length ? fold('언젠가', some.length, card(null, todoList(some))) : null,
+      done.length ? fold('끝낸 일', done.length, card(null, todoList(done))) : null,
+      ev.length ? card(['다가오는 내 일정'], eventList(ev.map((e) => ({ d: md(e.date.replace(/-/g, '')), text: e.text })))) : null,
     ];
   }
+  const md = (d8) => { const d = new Date(+d8.slice(0, 4), +d8.slice(4, 6) - 1, +d8.slice(6)); return `${d.getMonth() + 1}/${d.getDate()} (${DAYS[d.getDay()]})`; };
 
   function renderProgress() {
     const list = snap.progress;
@@ -371,10 +437,10 @@
     return list.map((c) => {
       const done = c.lessons.filter((l) => l.done).length;
       const pct = c.lessons.length ? Math.round((done / c.lessons.length) * 100) : 0;
-      return card(`${c.name}${c.subject ? ' · ' + c.subject : ''}`,
+      return card([c.name, c.subject || null, null],
         h('div', { class: 'bar' }, h('i', { style: `width:${pct}%` })),
         h('p', { class: 'prog-line' }, h('b', null, '다음: '), nextLesson(c), h('small', null, ` (${done}/${c.lessons.length})`)),
-        h('details', null, h('summary', null, '차시 목록'), h('ol', { class: 'lessons' }, c.lessons.map((l, i) => h('li', { class: l.done ? 'done' : i === c.next ? 'next' : '' }, l.t, l.date ? h('small', null, ` ${l.date.slice(5).replace('-', '/')}`) : null)))));
+        h('details', { class: 'lesson-list' }, h('summary', null, `차시 목록 ${c.lessons.length}개`), h('ol', { class: 'lessons' }, c.lessons.map((l, i) => h('li', { class: l.done ? 'done' : i === c.next ? 'next' : '' }, l.t, l.date ? h('small', null, ` ${l.date.slice(5).replace('-', '/')}`) : null)))));
     });
   }
 
@@ -385,36 +451,47 @@
     return [h('div', { class: 'memos' }, list.map((m) => h('div', { class: 'memo', style: `background:${MEMO_BG[m.color] || MEMO_BG.yellow}` }, m.pin ? h('span', { class: 'pin' }, '📌') : null, m.text)))];
   }
 
+  // 일정 탭: PC처럼 위의 단추로 '급식'과 '일정(학사일정 + 내 일정)'을 오감
+  let schoolSub = LS.get('schoolSub') || 'cal';
   function renderSchool() {
-    const out = [];
-    if (snap.meals) {
-      const days = [...new Set(snap.meals.map((m) => m.date))].filter((d) => d >= ymd8(new Date())).sort().slice(0, 7);
-      out.push(card('급식', days.length ? days.map((d8) => {
-        const d = new Date(+d8.slice(0, 4), +d8.slice(4, 6) - 1, +d8.slice(6));
-        return h('div', { class: 'meal-day' }, h('h3', null, `${d.getMonth() + 1}/${d.getDate()} (${DAYS[d.getDay()]})`),
-          mealsOn(d8).map((m) => h('p', null, mealsOn(d8).length > 1 ? h('b', null, m.kind + ' ') : null, m.dishes.join(', '))));
-      }) : empty('앞으로의 급식 정보가 없어요')));
+    const t8 = ymd8(new Date());
+    const seg = h('div', { class: 'seg', role: 'tablist' }, [['cal', '학사일정 · 내 일정'], ['meal', '급식']].map(([k, t]) =>
+      h('button', { class: schoolSub === k ? 'on' : '', role: 'tab', onclick: () => { schoolSub = k; LS.set('schoolSub', k); render(); } }, t)));
+    if (schoolSub === 'meal') {
+      if (!snap.meals) return [seg, empty('PC 위젯에서 학교(급식)를 정하면 여기에 나와요')];
+      const days = [...new Set(snap.meals.map((m) => m.date))].filter((d) => d >= t8).sort().slice(0, 7);
+      return [seg, card(null, days.length ? days.map((d8) => h('div', { class: 'meal-day' + (d8 === t8 ? ' is-today' : '') },
+        h('h3', null, d8 === t8 ? `오늘 · ${md(d8)}` : md(d8)),
+        mealsOn(d8).map((m) => mealBlock(m, mealsOn(d8).length > 1)))) : empty('앞으로의 급식 정보가 없어요'))];
     }
-    if (snap.schedule) {
-      const t8 = ymd8(new Date());
-      const ev = snap.schedule.filter((e) => e.date >= t8);
-      out.push(card('학사일정', ev.length ? h('ul', { class: 'plain' }, ev.map((e) => h('li', { class: e.holiday ? 'holiday' : '' }, h('b', null, `${Number(e.date.slice(4, 6))}/${Number(e.date.slice(6))} `), e.name))) : empty('남은 일정이 없어요')));
-    }
-    if (!out.length) out.push(empty('PC 위젯에서 학교(급식·학사일정)를 정하면 여기에 나와요'));
-    return out;
+    const list = [
+      ...(snap.schedule || []).filter((e) => e.date >= t8).map((e) => ({ date: e.date, text: e.name, school: true, holiday: e.holiday })),
+      ...(snap.events || []).map((e) => ({ date: e.date.replace(/-/g, ''), text: e.text })).filter((e) => e.date >= t8),
+    ].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 40);
+    if (!snap.schedule && !snap.events) return [seg, empty('PC 위젯에서 학교(학사일정)를 정하면 여기에 나와요')];
+    // 달마다 묶어서
+    const months = new Map();
+    for (const e of list) { const k = `${Number(e.date.slice(4, 6))}월`; if (!months.has(k)) months.set(k, []); months.get(k).push({ ...e, d: md(e.date) }); }
+    return [seg, ...(list.length ? [...months].map(([m, es]) => card([m], eventList(es))) : [card(null, empty('남은 일정이 없어요'))])];
   }
 
   const RENDER = { today: renderToday, week: renderWeek, todos: renderTodos, progress: renderProgress, memos: renderMemos, school: renderSchool };
-  function render() {
+  function render(force) {
     setTop(); showStale();
     if (!snap) return;
     const a = document.activeElement;
-    if (a && a.classList.contains('add-in') && a.value) return; // 적는 중이면 다시 그리지 않음
+    if (!force && a && a.classList.contains('add-in')) return; // 적는 중이면 다시 그리지 않음
+    if (!RENDER[tab]) tab = 'today';
     view.replaceChildren(...RENDER[tab]().filter(Boolean));
-    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+    document.querySelectorAll('#tabs button').forEach((b) => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'); });
+    // 할 일 탭 배지: 오늘까지 마감인 일
+    const all = todos();
+    const n = all ? all.filter((x) => !x.done && visible(x) && x.due && x.due <= todayStr()).length : 0;
+    const badge = $('#todoBadge');
+    badge.hidden = !n; badge.textContent = n > 9 ? '9+' : String(n);
   }
-  function go(t) { tab = t; LS.set('tab', t); render(); window.scrollTo(0, 0); }
-  document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
+  function go(t, sub) { tab = t; LS.set('tab', t); if (sub) { schoolSub = sub; LS.set('schoolSub', sub); } view.classList.remove('anim'); void view.offsetWidth; view.classList.add('anim'); render(true); window.scrollTo(0, 0); }
+  document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => (b.dataset.tab === tab ? window.scrollTo({ top: 0, behavior: 'smooth' }) : go(b.dataset.tab))));
 
   function screen(...kids) {
     $('#tabs').hidden = true; $('#stale').hidden = true;
@@ -480,11 +557,11 @@
       ['새로고침', () => refresh()],
       ['파일 다시 찾기', () => { LS.set('itemId', null); refresh(); }],
       ['클라이언트 ID 다시 넣기', () => { LS.set('clientId', null); location.reload(); }],
-      [`로그아웃 (${account ? account.username : ''})`, logout],
+      ['로그아웃', logout],
     ];
     const close = () => sheet.remove();
     const sheet = h('div', { class: 'sheet', onclick: (e) => { if (e.target === sheet) close(); } },
-      h('div', { class: 'sheet-box' }, items.map(([t, fn]) => h('button', { onclick: () => { close(); fn(); } }, t)), h('button', { class: 'cancel', onclick: close }, '닫기')));
+      h('div', { class: 'sheet-box' }, account ? h('div', { class: 'who' }, account.username) : null, items.map(([t, fn]) => h('button', { onclick: () => { close(); fn(); } }, t)), h('button', { class: 'cancel', onclick: close }, '닫기')));
     document.body.append(sheet);
   }
   $('#btnRefresh').addEventListener('click', () => refresh());
