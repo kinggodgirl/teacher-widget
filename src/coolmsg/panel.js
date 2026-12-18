@@ -158,9 +158,11 @@
     if (!r.ok) { box.append(el('p', 'cool-empty', r.error)); return; }
     const q = $('#coolSearch').value.trim();
     const added = new Set(state.coolmsgAdded || []);
-    const msgs = r.messages.filter((m) => !q || `${m.sender} ${m.title} ${m.text}`.includes(q));
+    let msgs = r.messages.filter((m) => !q || `${m.sender} ${m.title} ${m.text}`.includes(q));
+    // 할 일·참고·넘김 분류 (coolmsg/sort.js): 지금 고른 갈래만, 급한 순으로
+    if (window.CoolSort) msgs = CoolSort.arrange(msgs, { added, favOnly });
     if (!msgs.length) {
-      box.append(el('p', 'cool-empty', q ? '찾는 쪽지가 없어요.' : favOnly ? '별표한 쪽지가 없어요. 쪽지의 ☆ 를 누르면 여기에 모여요.' : '받은 쪽지가 없어요.'));
+      box.append(el('p', 'cool-empty', q ? '찾는 쪽지가 없어요.' : window.CoolSort?.emptyText(favOnly) || (favOnly ? '별표한 쪽지가 없어요. 쪽지의 ☆ 를 누르면 여기에 모여요.' : '받은 쪽지가 없어요.')));
       return;
     }
     for (const m of msgs) {
@@ -188,6 +190,7 @@
       card.append(head, title, text, btn);
       card.title = '두 번 누르면 자세히 보기';
       card.addEventListener('dblclick', (e) => { if (!e.target.closest('button')) showDetail(m, added.has(m.key)); });
+      window.CoolSort?.decorate(card, m, { added: added.has(m.key), fav, due });
       box.appendChild(card);
     }
   }
@@ -225,6 +228,7 @@
     if (opts.fromTodo) row.append(copy, close); // 할 일에서 연 쪽지: 보기만
     else row.append(star, add, copy, close);
     box.append(row);
+    if (!opts.fromTodo) window.CoolSort?.detail(box, m, closeDetail);
     wrap.append(box);
     wrap.addEventListener('click', (e) => { if (e.target === wrap) closeDetail(); });
     document.body.append(wrap);
@@ -351,6 +355,12 @@
     renderList();
   }
 
-  window.CoolMsg = { decorate, addTodo, teach };
+  window.CoolMsg = {
+    decorate, addTodo, teach,
+    // 쪽지 분류(sort.js)에서 씀
+    rerender: () => renderMessages(lastList), setFavOnly, isFav, toggleFav,
+    quick: (m) => api.coolQuick({ key: m.key, title: m.title, text: m.text, sender: m.sender, date: m.date, dueModel: state.dueModel }),
+    showDetail: (m) => showDetail(m, (state.coolmsgAdded || []).includes(m.key)),
+  };
   build();
 })();

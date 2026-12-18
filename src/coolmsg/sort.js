@@ -1,0 +1,265 @@
+// 쿨메신저 쪽지 분류: 읽고 바로 할 일 · 참고 · 넘김 중 하나로 (GTD 방식)
+// - 안 정한 쪽지만 모아 보는 '받은 쪽지'가 기본 화면. 분류하면 목록에서 빠져요.
+// - 할 일 = 지금처럼 할 일로 추가 (coolmsgAdded), 참고 = ★ 즐겨찾기 (coolmsgFav), 넘김 = 여기서 새로 (coolmsgSort.skip)
+// - 보낸 사람 규칙: '늘 넘김'이면 그 사람 쪽지는 저절로 넘김, '늘 위로'면 받은 쪽지 맨 위에 표시
+// - 마감일이 보이는 쪽지는 급한 정도를 색으로 (지남·오늘 빨강, 3일 안 주황, 7일 안 노랑)
+// data.json: coolmsgSort = { skip: [쪽지 key], keep: [규칙이 있어도 넘기지 않을 key], rules: { 보낸사람: { a: 'skip'|'top', name } } }
+// panel.js 의 renderMessages / showDetail 이 window.CoolSort 를 부릅니다.
+(function () {
+  const $ = (s) => document.querySelector(s);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const C = () => window.CoolMsg;
+
+  const VIEWS = [
+    ['inbox', '받은 쪽지', '아직 분류하지 않은 쪽지'],
+    ['todo', '할 일', '할 일로 보낸 쪽지 (마감 가까운 순)'],
+    ['ref', '참고', '참고로 둔 쪽지 (★)'],
+    ['skip', '넘김', '읽기만 하면 되는 쪽지'],
+    ['all', '전체', '모든 쪽지'],
+  ];
+  let view = localStorage.getItem('coolView') || 'inbox';
+  if (!VIEWS.some((v) => v[0] === view) || view === 'ref') view = 'inbox';
+  let counts = {};
+  let shown = []; // 지금 화면에 보이는 순서 (자세히 창에서 '다음 쪽지'용)
+
+  // ---------- 저장 ----------
+  function data() {
+    const d = state.coolmsgSort || {};
+    state.coolmsgSort = { skip: d.skip || [], keep: d.keep || [], rules: d.rules || {} };
+    return state.coolmsgSort;
+  }
+  const keep = (arr) => arr.slice(-1500);
+  function store() { save('coolmsgSort'); }
+
+  const who = (m) => (m.senderId || m.sender || '').trim();
+  const rule = (m) => data().rules[who(m)]?.a || null;
+  // 이 쪽지가 어느 갈래인지
+  function kind(m, added) {
+    if (added.has(m.key)) return 'todo';
+    if (C().isFav(m)) return 'ref';
+    const d = data();
+    if (d.skip.includes(m.key)) return 'skip';
+    if (rule(m) === 'skip' && !d.keep.includes(m.key)) return 'skip';
+    return 'inbox';
+  }
+  const dueOf = (m) => {
+    const info = DueDate.parseDueInfo(`${m.title}\n${m.text}`, m.date);
+    return info && info.strong ? info.date : null;
+  };
+  const dueRank = (m) => { const d = dueOf(m); return d ? DueDate.dday(d).diff : 9999; };
+
+  // ---------- 목록 고르기·줄 세우기 ----------
+  function arrange(msgs, { added, favOnly }) {
+    if (favOnly) { shown = msgs; paintViews(); return msgs; }
+    counts = { inbox: 0, todo: 0, skip: 0, all: msgs.length };
+    const k = new Map(msgs.map((m) => [m.key, kind(m, added)]));
+    for (const v of k.values()) if (v in counts) counts[v]++;
+    let out;
+    if (view === 'all') {
+      out = [...msgs].sort((a, b) => (k.get(a.key) === 'skip') - (k.get(b.key) === 'skip') || b.key - a.key);
+    } else {
+      out = msgs.filter((m) => k.get(m.key) === view);
+      if (view === 'inbox') out.sort((a, b) => (rule(b) === 'top') - (rule(a) === 'top') || b.key - a.key);
+      if (view === 'todo') out.sort((a, b) => dueRank(a) - dueRank(b) || b.key - a.key);
+    }
+    shown = out;
+    paintViews();
+    return out;
+  }
+  function emptyText(favOnly) {
+    if (favOnly) return '참고로 둔 쪽지가 없어요. 쪽지의 ☆ 를 누르면 여기에 모여요.';
+    return {
+      inbox: '모두 분류했어요 🎉 새 쪽지가 오면 여기에 보여요.',
+      todo: '할 일로 보낸 쪽지가 없어요.',
+      skip: '넘긴 쪽지가 없어요.',
+      all: '받은 쪽지가 없어요.',
+    }[view];
+  }
+
+  // ---------- 쪽지 카드 꾸미기 ----------
+  function urgency(due) {
+    const d = due && DueDate.dday(due);
+    if (!d) return null;
+    if (d.diff <= 0) return 'u-now';
+    if (d.diff <= 3) return 'u-soon';
+    if (d.diff <= 7) return 'u-week';
+    return null;
+  }
+  function decorate(card, m, { added, fav, due }) {
+    const k = kind(m, new Set(added ? [m.key] : []));
+    const r = rule(m);
+    if (k === 'skip') card.classList.add('cs-skipped');
+    if (r === 'top' && k === 'inbox') card.classList.add('cs-top');
+    const u = k !== 'skip' && urgency(due);
+    if (u) card.classList.add(u);
+    const head = card.querySelector('.cm-head');
+    if (r === 'top') head.append(el('span', 'cs-tag top', '늘 위로'));
+    if (k === 'skip' && r === 'skip' && !data().skip.includes(m.key)) head.append(el('span', 'cs-tag', '자동 넘김'));
+    if (view === 'all' && k !== 'inbox') head.append(el('span', `cs-tag k-${k}`, { todo: '할 일', ref: '참고', skip: '넘김' }[k]));
+    // 오른쪽 위 단추: [+ 할 일] [넘김] (참고는 ☆)
+    const acts = el('div', 'cm-acts');
+    const add = card.querySelector('.cm-add');
+    if (add) acts.append(add);
+    if (!fav && !added) {
+      const b = el('button', 'small cs-skip', k === 'skip' ? '↩' : '넘김');
+      b.title = k === 'skip' ? '받은 쪽지로 되돌리기' : '읽기만 하면 끝 (목록에서 빼기)';
+      b.addEventListener('click', () => (k === 'skip' ? unskip(m) : skip(m)));
+      acts.append(b);
+    }
+    card.append(acts);
+  }
+
+  // ---------- 분류하기 ----------
+  function skip(m, { quiet } = {}) {
+    const d = data();
+    if (!d.skip.includes(m.key)) d.skip = keep([...d.skip, m.key]);
+    d.keep = d.keep.filter((x) => x !== m.key);
+    store(); C().rerender();
+    if (!quiet) toast(m);
+  }
+  function unskip(m) {
+    const d = data();
+    d.skip = d.skip.filter((x) => x !== m.key);
+    if (rule(m) === 'skip' && !d.keep.includes(m.key)) d.keep = keep([...d.keep, m.key]);
+    store(); C().rerender();
+  }
+  function setRule(m, a) {
+    const d = data(), k = who(m);
+    if (!k) return;
+    if (a) d.rules[k] = { a, name: m.sender || k }; else delete d.rules[k];
+    store(); C().rerender(); paintRules();
+  }
+
+  // 넘긴 뒤 잠깐: 되돌리기 · 이 사람은 늘 넘김
+  let toastTimer;
+  function toast(m) {
+    $('#csToast')?.remove();
+    clearTimeout(toastTimer);
+    const t = el('div'); t.id = 'csToast';
+    t.append(el('span', '', '넘겼어요.'));
+    const undo = el('button', 'link', '되돌리기');
+    undo.addEventListener('click', () => { t.remove(); unskip(m); });
+    t.append(undo);
+    if (!rule(m) && m.sender) {
+      const always = el('button', 'link', `${m.sender} 쪽지는 늘 넘김`);
+      always.addEventListener('click', () => { t.remove(); setRule(m, 'skip'); });
+      t.append(always);
+    }
+    $('#coolPanel .cs-views').after(t);
+    toastTimer = setTimeout(() => t.remove(), 7000);
+  }
+
+  // ---------- 자세히 창: 분류 단추와 보낸 사람 규칙, 1·2·3 키 ----------
+  function nextOf(m) {
+    const i = shown.findIndex((x) => x.key === m.key);
+    return i >= 0 ? shown[i + 1] || null : null;
+  }
+  function detail(box, m, close) {
+    const added = (state.coolmsgAdded || []).includes(m.key);
+    const k = kind(m, new Set(added ? [m.key] : []));
+    const next = view === 'inbox' ? nextOf(m) : null;
+    const goNext = () => { if (next) setTimeout(() => C().showDetail(next), 0); };
+    const row = el('div', 'cs-detail');
+    row.append(el('span', 'cs-label', '분류'));
+    const b1 = el('button', `small${k === 'todo' ? ' on' : ''}`, '1 할 일');
+    b1.title = '할 일로 보내기 (마감일과 함께)';
+    b1.addEventListener('click', () => { close(); C().quick(m); });
+    const b2 = el('button', `small${k === 'ref' ? ' on' : ''}`, '2 참고');
+    b2.title = '나중에 찾을 수 있게 ★ 참고로 두기';
+    b2.addEventListener('click', () => { if (!C().isFav(m)) C().toggleFav(m); close(); goNext(); });
+    const b3 = el('button', `small${k === 'skip' ? ' on' : ''}`, k === 'skip' ? '3 넘김 풀기' : '3 넘김');
+    b3.title = '읽기만 하면 끝';
+    b3.addEventListener('click', () => { close(); if (k === 'skip') unskip(m); else { skip(m); goNext(); } });
+    row.append(b1, b2, b3);
+    const rr = el('div', 'cs-detail');
+    const r = rule(m);
+    rr.append(el('span', 'cs-label', `${m.sender || '이 사람'} 쪽지는`));
+    for (const [a, label] of [['top', '늘 위로'], ['skip', '늘 넘김'], [null, '규칙 없음']]) {
+      const b = el('button', `small${r === a ? ' on' : ''}`, label);
+      b.addEventListener('click', () => { setRule(m, a); close(); C().showDetail(m); });
+      rr.append(b);
+    }
+    const btns = box.querySelector('.cd-btns');
+    btns.before(row, rr);
+    // 아래 줄의 ☆ · + 할 일 은 위 분류 단추와 같아서 숨김
+    for (const b of btns.children) if (b.classList.contains('cd-fav') || /할 일/.test(b.textContent)) b.classList.add('cs-dup');
+    if (next) {
+      const n = el('button', 'small', '다음 ›');
+      n.title = '받은 쪽지의 다음 쪽지';
+      n.addEventListener('click', () => { close(); goNext(); });
+      btns.append(n);
+    }
+    const onKey = (e) => {
+      if (!document.body.contains(box)) { document.removeEventListener('keydown', onKey); return; }
+      if (e.target.closest?.('input, textarea, [contenteditable="true"]')) return;
+      const b = { 1: b1, 2: b2, 3: b3 }[e.key];
+      if (b) { e.preventDefault(); document.removeEventListener('keydown', onKey); b.click(); }
+    };
+    document.addEventListener('keydown', onKey);
+  }
+
+  // ---------- 갈래 단추 ----------
+  function setView(v) {
+    view = v;
+    if (v !== 'ref') localStorage.setItem('coolView', v);
+    $('#csToast')?.remove();
+    C().setFavOnly(v === 'ref'); // 다시 그림
+  }
+  function paintViews() {
+    const box = $('#coolPanel .cs-views');
+    if (!box) return;
+    const fav = (state.coolmsgFav || []).length;
+    for (const b of box.children) {
+      const v = b.dataset.v;
+      const on = $('#coolFavOnly').classList.contains('on') ? v === 'ref' : v === view;
+      b.classList.toggle('on', on);
+      const n = v === 'ref' ? fav : counts[v];
+      b.querySelector('i').textContent = n ? ` ${n}` : '';
+    }
+  }
+
+  // ---------- 설정: 보낸 사람 규칙 목록 ----------
+  function paintRules() {
+    const list = $('#csRules');
+    if (!list) return;
+    list.innerHTML = '';
+    const rules = Object.entries(data().rules);
+    if (!rules.length) { list.append(el('span', 'cool-help', '아직 없음 (쪽지 자세히 창에서 정해요)')); return; }
+    for (const [k, r] of rules) {
+      const chip = el('span', `cs-rule ${r.a}`, `${r.name} · ${r.a === 'skip' ? '늘 넘김' : '늘 위로'}`);
+      const x = el('button', 'link', '✕');
+      x.title = '규칙 지우기';
+      x.addEventListener('click', () => { delete data().rules[k]; store(); paintRules(); });
+      chip.append(x);
+      list.append(chip);
+    }
+  }
+
+  function build() {
+    const top = $('#coolPanel .cool-top');
+    if (!top || !window.CoolMsg) return;
+    $('#coolFavOnly').hidden = true; // ☆ 단추 대신 '참고' 갈래
+    const bar = el('div', 'cs-views');
+    for (const [v, label, tip] of VIEWS) {
+      const b = el('button', 'small', label);
+      b.dataset.v = v; b.title = tip;
+      b.append(el('i'));
+      b.addEventListener('click', () => setView(v));
+      bar.append(b);
+    }
+    top.after(bar);
+    const sec = $('#coolSettings');
+    if (sec) {
+      const r = el('div', 'row cs-rules-row');
+      r.append(el('span', '', '보낸 사람 규칙'));
+      const list = el('div'); list.id = 'csRules';
+      r.append(list);
+      sec.append(r);
+      $('#btnSettings').addEventListener('click', paintRules);
+    }
+    paintViews();
+  }
+
+  window.CoolSort = { arrange, decorate, detail, emptyText, _kind: kind };
+  build();
+})();
