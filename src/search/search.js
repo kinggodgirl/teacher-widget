@@ -165,7 +165,7 @@
     const gs = visible();
     if (sel >= gs.length) sel = Math.max(0, gs.length - 1);
     const n = gs.reduce((a, g) => a + g.length, 0);
-    meta.textContent = !groups.length ? '' : `${n}개${meta.dataset.limited ? '+' : ''} · 최근 것 먼저${gs.length !== n ? ` · 연도 버전 묶음` : ''}`;
+    meta.textContent = !groups.length ? '' : `${n}개${meta.dataset.limited ? '+' : ''}, 최근 것부터${gs.length !== n ? '. 연도 버전은 한 줄로 묶음' : ''}`;
     list.replaceChildren(...gs.map((g, gi) => row(g, gi)));
     empty.textContent = banner.hidden && !gs.length
       ? (st.final && groups.length ? '"_최종" 파일이 없어요.' : q.value.trim() ? '찾는 파일이 없어요.' : '이 범위에 파일이 없어요.')
@@ -177,7 +177,7 @@
     li.title = cur.path;
     const main = el('div', 'sr-main');
     const sub = el('small', 'sr-where');
-    const where = [cur.archive ? '지난 자료' : '', cur.rel, dateText(cur)].filter(Boolean).join(' · ');
+    const where = [cur.archive ? '지난 자료' : '', cur.rel, dateText(cur)].filter(Boolean).join(', ');
     sub.textContent = where;
     main.append(nameNode(g.length > 1 && cur.yy ? cur.name.replace(/_\d{2}(\.[^.]+)$/, '$1') : cur.name), sub);
     li.append(badge(cur), main);
