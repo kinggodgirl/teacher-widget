@@ -104,6 +104,7 @@ function createTray() {
 }
 
 neis.register(ipcMain, app);
+require('./search/main').init({ app, ipcMain, getWin: () => win, bringFront: () => bringFront() }); // 업무 폴더 맞춤 검색 (Everything)
 updater.register(ipcMain, () => win); // ⚙ 설정의 업데이트 확인 단추
 // 폰으로 보내기: OneDrive 폴더에 JSON 파일 쓰기 (phone-sync.js)
 phone = require('./phone-sync').init({ ipcMain, app, dialog, getData: () => data, getWin: () => win });
