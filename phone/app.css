@@ -312,7 +312,8 @@ main { padding:0 24px 24px; }
 .hero { margin:16px 0 8px; padding:22px 22px 20px; border-radius:22px; background:var(--accent); color:var(--accent-text); align-items:flex-end; row-gap:20px; position:relative; overflow:hidden; }
 .hero.now { background:var(--accent); color:var(--accent-text); }
 .hero::after { content:''; position:absolute; right:-70px; bottom:-90px; width:240px; height:240px; border-radius:50%; background:radial-gradient(closest-side, color-mix(in srgb, var(--glow) 55%, transparent), transparent); pointer-events:none; }
-.hero small { font-size:11px; letter-spacing:.14em; font-weight:500; opacity:.6; }
+.hero small { font-size:13px; font-weight:600; opacity:.7; }
+.hero small em { font-style:normal; font-weight:400; margin-left:6px; }
 .hero b { font-size:28px; font-weight:500; letter-spacing:-0.8px; margin-top:6px; line-height:1.2; }
 .hero b span { display:block; font-size:13px; font-weight:400; opacity:.6; letter-spacing:-0.2px; margin-top:4px; }
 .pill, .hero.now .pill, .hero:not(.now) .pill { position:relative; z-index:1; background:none; color:var(--accent-text); padding:0; border-radius:0; font-size:12px; font-weight:400; opacity:1; text-align:right; line-height:1.1; }
