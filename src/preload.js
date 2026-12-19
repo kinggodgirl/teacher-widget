@@ -61,6 +61,15 @@ contextBridge.exposeInMainWorld('api', {
     check: () => ipcRenderer.invoke('update:check'),
     onStatus: (fn) => ipcRenderer.on('update:status', (_e, v) => fn(v)),
   },
+  search: { // 업무 폴더 맞춤 검색 (search/search.js)
+    config: () => ipcRenderer.invoke('search:config'),
+    run: (req) => ipcRenderer.invoke('search:run', req),
+    subdirs: (scope, sub) => ipcRenderer.invoke('search:subdirs', scope, sub),
+    check: () => ipcRenderer.invoke('search:check'),
+    openConfig: () => ipcRenderer.invoke('search:openConfig'),
+    esHelp: () => ipcRenderer.invoke('search:esHelp'),
+    onOpen: (fn) => ipcRenderer.on('search:open', () => fn()),
+  },
   neis: { // 급식·학사일정 (school.js)
     searchSchool: (name, key) => ipcRenderer.invoke('neis:searchSchool', name, key),
     schedule: (school, from, to, key) => ipcRenderer.invoke('neis:schedule', school, from, to, key),

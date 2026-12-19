@@ -1,0 +1,27 @@
+{
+  "root": "%USERPROFILE%\\OneDrive - 대청중학교",
+  "yearFolderPattern": "10_{year}학년도",
+  "excludeByDefault": ["00_임시보관함", "80_개인", "90_보관"],
+  "alwaysExclude": ["80_개인"],
+  "inboxFolder": "00_임시보관함",
+  "archiveFolder": "90_보관",
+  "docExts": ["hwp", "hwpx", "pdf", "xlsx", "xls", "pptx", "ppt", "docx", "doc", "cell", "show"],
+  "esPath": "",
+  "hotkey": "Control+Alt+F",
+  "limit": 500,
+  "scopes": [
+    { "id": "thisYear",  "label": "올해 업무",    "path": "{yearFolder}" },
+    { "id": "class",     "label": "수업",         "path": "{yearFolder}\\1_수업" },
+    { "id": "homeroom",  "label": "담임",         "path": "{yearFolder}\\2_담임" },
+    { "id": "gradeHead", "label": "학년부장",     "path": "{yearFolder}\\3_학년부장" },
+    { "id": "mathDept",  "label": "수학과",       "path": "{yearFolder}\\4_수학과" },
+    { "id": "club",      "label": "동아리·창체",  "path": "{yearFolder}\\5_동아리·창체" },
+    { "id": "record",    "label": "생기부",       "path": "{yearFolder}\\6_생기부" },
+    { "id": "gifted",    "label": "영재",         "path": "{yearFolder}\\7_영재" },
+    { "id": "etc",       "label": "기타·쿨메세지", "path": "{yearFolder}\\9_기타·쿨메세지" },
+    { "id": "worksheet", "label": "학습지",       "path": "30_학습지", "subLevels": ["학년", "단원"], "groupYears": true },
+    { "id": "project",   "label": "프로젝트",     "path": "20_프로젝트" },
+    { "id": "library",   "label": "자료실",       "path": "40_자료실" },
+    { "id": "all",       "label": "업무 전체",    "path": "" }
+  ]
+}
