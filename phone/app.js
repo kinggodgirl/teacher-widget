@@ -406,7 +406,7 @@
         const k = `${i + 1}-${p}`;
         return h('td', { class: [i + 1 === today ? 'today' : '', tt.changed.includes(k) ? 'chg' : ''].join(' ') }, tt.cells[k] || '');
       })));
-    return [h('section', { class: 'card flush' }, h('table', { class: 'week' }, head, h('tbody', null, rows))), tt.changed.length ? h('p', { class: 'hint' }, `빨간 테두리: 컴시간에서 바뀐 칸 ${tt.changed.length}곳`) : null];
+    return [h('section', { class: 'card flush' }, h('table', { class: 'week' }, head, h('tbody', null, rows))), tt.changed.length ? h('p', { class: 'hint' }, `빨간 점: 컴시간에서 바뀐 칸 ${tt.changed.length}곳`) : null];
   }
 
   function renderTodos() {
