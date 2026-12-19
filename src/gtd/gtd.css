@@ -44,9 +44,11 @@
 
 /* 오늘 화면 */
 .td-gtd { display: flex; align-items: center; gap: var(--sp-2); }
+.td-gtd h4 { border: 0 !important; padding: 0 !important; }
+.td-gtd .td-empty { margin: 2px 0 0; }
 .td-gtd .td-hero-main { flex: 1; min-width: 0; }
 .td-wait { color: var(--ink); font-weight: 600; }
 .row-end { gap: var(--sp-3); }
 .row-end[hidden] { display: none; }
 .gtd-review-link { margin-right: auto; }
-#list li > span[contenteditable] { flex: 1 1 45%; }
+#list li > span[contenteditable] { flex: 1 1 0; min-width: 6em; } /* 마우스를 올려야 보이는 단추가 둘째 줄로 밀려 빈 줄이 생기지 않게 */

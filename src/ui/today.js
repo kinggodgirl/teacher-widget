@@ -64,36 +64,41 @@
     return '';
   }
 
+  // 큰 숫자 하나로 '지금'을 보여 주는 판. 화면에서 유일하게 떠 있는 판입니다.
   function heroCard(rows, now) {
     const m = now.getHours() * 60 + now.getMinutes();
-    if (!schoolDay(now.getDay())) return h('div', { class: 'td-hero calm' }, h('div', { class: 'td-hero-main' }, h('small', null, '오늘은'), h('b', null, '쉬는 날이에요 🌿')));
+    const plan = (r) => (r.fc && r.fc.kind === 'plan' ? h('span', { class: 'td-hero-plan' }, planText(r.fc)) : null);
+    const big = (num, unit) => h('div', { class: 'td-hero-num' }, h('b', null, String(num)), h('small', null, unit));
+    if (!schoolDay(now.getDay())) return h('div', { class: 'td-hero calm' }, h('div', { class: 'td-hero-main' }, h('small', null, '오늘은'), h('b', null, '쉬는 날이에요')));
     const cur = rows.find((r) => r.state === 'now');
     const next = rows.find((r) => r.state === 'later');
     if (cur) {
-      const left = toMin(cur.t[1]) - m;
+      const [s, e] = [toMin(cur.t[0]), toMin(cur.t[1])];
+      const left = e - m;
+      const done = Math.max(0, Math.min(1, (m - s) / Math.max(1, e - s)));
+      const bar = h('div', { class: 'td-hero-bar' }); bar.style.setProperty('--done', `${Math.round(done * 100)}%`);
       return h('div', { class: 'td-hero now' },
-        h('div', { class: 'td-hero-main' }, h('small', null, `지금 수업 · ${cur.p + 1}교시 ~${cur.t[1]}`),
-          h('b', null, clsName(cur), cur.fc && cur.fc.kind === 'plan' ? h('span', null, ` · ${planText(cur.fc)}`) : null)),
-        h('span', { class: 'td-pill' }, `${left}분 남음`));
+        h('div', { class: 'td-hero-main' }, h('small', null, `지금 ${cur.p + 1}교시`, h('em', null, `${cur.t[1]}까지`)),
+          h('b', null, clsName(cur)), plan(cur)),
+        big(left, '분 남음'), bar);
     }
     if (next) {
       const left = toMin(next.t[0]) - m;
-      const when = left >= 60 ? `${Math.floor(left / 60)}시간 ${left % 60 ? `${left % 60}분 ` : ''}뒤` : `${left}분 뒤`;
       return h('div', { class: 'td-hero' },
-        h('div', { class: 'td-hero-main' }, h('small', null, `다음 수업 · ${next.p + 1}교시 ${next.t[0]}`),
-          h('b', null, clsName(next), next.fc && next.fc.kind === 'plan' ? h('span', null, ` · ${planText(next.fc)}`) : null)),
-        h('span', { class: 'td-pill' }, when));
+        h('div', { class: 'td-hero-main' }, h('small', null, `다음 ${next.p + 1}교시`, h('em', null, `${next.t[0]} 시작`)),
+          h('b', null, clsName(next)), plan(next)),
+        left < 100 ? big(left, '분 뒤') : big(next.t[0], '시작'));
     }
     const unmarked = rows.filter((r) => r.cls && r.cls.lessons?.length && r.fc && (r.fc.kind === 'miss' || r.fc.kind === 'past' || r.fc.kind === 'plan')).length;
     return h('div', { class: 'td-hero calm' },
       h('div', { class: 'td-hero-main' }, h('small', null, rows.length ? `오늘 수업 ${rows.length}시간` : '오늘'),
-        h('b', null, rows.length ? '오늘 수업 끝 🎉' : '오늘은 수업이 없어요')),
-      unmarked ? h('span', { class: 'td-pill warn' }, `○△✕ ${unmarked}곳`) : null);
+        h('b', null, rows.length ? '오늘 수업 끝' : '오늘은 수업이 없어요'),
+        unmarked ? h('span', { class: 'td-hero-plan warn' }, `○△✕를 안 적은 수업이 ${unmarked}개 있어요`) : null));
   }
 
   function classCard(rows) {
     const card = h('div', { class: 'td-card' },
-      h('h4', null, '오늘 수업', h('button', { class: 'td-more', onclick: () => goTab('timetable') }, '시간표 ›')));
+      h('h4', null, '오늘 수업', h('button', { class: 'td-more', onclick: () => goTab('timetable') }, '시간표')));
     if (!rows.length) { card.append(h('p', { class: 'td-empty' }, schoolDay(new Date().getDay()) ? '시간표에 오늘 수업이 없어요.' : '수업이 없는 날이에요.')); return card; }
     const PG = window.Progress;
     for (const r of rows) {
@@ -124,17 +129,17 @@
       .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || (b.fav ? 1 : 0) - (a.fav ? 1 : 0));
     const list = (soon.length ? soon : open).slice(0, 5);
     const card = h('div', { class: 'td-card' },
-      h('h4', null, soon.length ? '마감 가까운 할 일' : '할 일', h('button', { class: 'td-more', onclick: () => goTab('checklist') }, `할 일 ${open.length}개 ›`)));
-    if (!list.length) card.append(h('p', { class: 'td-empty' }, '남은 할 일이 없어요 👍'));
+      h('h4', null, soon.length ? '마감 가까운 할 일' : '할 일', h('button', { class: 'td-more', onclick: () => goTab('checklist') }, `전체 ${open.length}개`)));
+    if (!list.length) card.append(h('p', { class: 'td-empty' }, '남은 할 일이 없어요.'));
     for (const it of list) {
       const dd = it.due ? ddText(it.due, today) : null;
       card.append(h('label', { class: 'td-todo' },
         h('input', { type: 'checkbox', onchange: () => { it.done = true; save('checklist'); renderList(); render(); } }),
-        h('span', { class: 'td-todo-t' }, it.fav ? '★ ' : '', G && G.kind(it) === 'wait' ? h('span', { class: 'td-wait' }, `⏳ ${it.who || '기다림'} · `) : null, it.text),
+        h('span', { class: 'td-todo-t' }, it.fav ? '★ ' : '', G && G.kind(it) === 'wait' ? h('span', { class: 'td-wait' }, `${it.who || ''} 기다림 `.trimStart()) : null, it.text),
         dd ? h('span', { class: `td-dd${dd.d <= 0 ? ' hot' : dd.d <= 2 ? ' warm' : ''}` }, dd.text) : null));
     }
     // 빠른 추가: 할 일 탭의 입력 칸을 그대로 써서 마감일 인식도 같게
-    const inp = h('input', { class: 'field td-add', placeholder: '+ 할 일 추가 (예: 금요일까지 출결 마감)', autocomplete: 'off' });
+    const inp = h('input', { class: 'field td-add', placeholder: '할 일 추가 (예: 금요일까지 출결 마감)', autocomplete: 'off' });
     card.append(h('form', { onsubmit: (e) => {
       e.preventDefault();
       const v = inp.value.trim();
@@ -146,12 +151,12 @@
     } }, inp));
     // 수집함에 쌓인 것
     const nIn = G ? G.count('in') : 0;
-    if (nIn) card.append(h('button', { class: 'td-cool', onclick: () => { goTab('checklist'); G.setView('in'); } }, `📥 수집함 ${nIn}개 분류하기`));
+    if (nIn) card.append(h('button', { class: 'td-cool', onclick: () => { goTab('checklist'); G.setView('in'); } }, `수집함 ${nIn}개 분류하기`));
     // 쿨메신저 새 쪽지
     const badge = $('#coolBadge');
     if (badge && !badge.hidden && badge.textContent.trim()) {
       card.append(h('button', { class: 'td-cool', onclick: () => { goTab('checklist'); if ($('#coolPanel')?.hidden) $('#coolOpen')?.click(); } },
-        `📨 새 쿨메신저 쪽지 ${badge.textContent.trim()}개 보기`));
+        `새 쿨메신저 쪽지 ${badge.textContent.trim()}개 보기`));
     }
     return card;
   }
@@ -171,15 +176,16 @@
       return res;
     } catch { return null; }
   }
+  const tag = (t) => h('i', { class: 'td-tag' }, t);
   function schoolCard(now) {
     const card = h('div', { class: 'td-card' },
-      h('h4', null, '급식 · 일정', h('button', { class: 'td-more', onclick: () => goTab('calendar') }, '일정 ›')));
+      h('h4', null, '급식과 일정', h('button', { class: 'td-more', onclick: () => goTab('calendar') }, '일정')));
     const body = h('div', { class: 'td-school' });
     card.append(body);
     const mine = (state.calEvents || []).filter((e) => e.date === iso(now)).map((e) => e.text);
     if (!state.settings.neisSchool) {
-      mine.forEach((t) => body.append(h('div', { class: 'td-line' }, '📌 ', t)));
-      body.append(h('p', { class: 'td-empty' }, '⚙ 설정 › 학교 정보에서 학교를 고르면 급식과 학사일정이 여기 나와요.'));
+      mine.forEach((t) => body.append(h('div', { class: 'td-line' }, tag('내 일정'), t)));
+      body.append(h('p', { class: 'td-empty' }, '설정의 학교 정보에서 학교를 고르면 급식과 학사일정이 여기 나와요.'));
       return card;
     }
     body.append(h('p', { class: 'td-empty' }, '불러오는 중…'));
@@ -193,20 +199,20 @@
       const ms = (meal?.data || []).filter((r) => r.date === ymd(lunchDay));
       const lunch = ms.find((r) => /중식/.test(r.kind)) || ms[0];
       const label = lunchDay === now ? '' : '내일 ';
-      if (lunch) body.append(h('div', { class: 'td-line' }, '🍚 ', label && h('b', null, label), lunch.dishes.map((d) => d.name).join(' · ')));
-      else if (lunchDay.getDay() >= 1 && lunchDay.getDay() <= 5) body.append(h('div', { class: 'td-line muted' }, `🍚 ${label}급식 정보가 없어요`));
-      mine.forEach((t) => body.append(h('div', { class: 'td-line' }, '📌 ', t)));
+      if (lunch) body.append(h('div', { class: 'td-line' }, tag(`${label}급식`), lunch.dishes.map((d) => d.name).join(', ')));
+      else if (lunchDay.getDay() >= 1 && lunchDay.getDay() <= 5) body.append(h('div', { class: 'td-line muted' }, tag(`${label}급식`), '정보가 없어요'));
+      mine.forEach((t) => body.append(h('div', { class: 'td-line' }, tag('내 일정'), t)));
       const evs = (sch?.data || []).filter((r) => r.name && !/토요휴업일/.test(r.name) && !(r.kind === '휴업일' && [0, 6].includes(new Date(+r.date.slice(0, 4), +r.date.slice(4, 6) - 1, +r.date.slice(6)).getDay())));
       const seen = new Set();
       const todayEv = evs.filter((r) => r.date === ymd(now));
       const nextEv = evs.filter((r) => r.date > ymd(now)).filter((r) => (seen.has(r.name) ? false : seen.add(r.name))).slice(0, 2);
-      todayEv.forEach((r) => body.append(h('div', { class: 'td-line' }, '🏫 ', h('b', null, '오늘 '), r.name)));
+      todayEv.forEach((r) => body.append(h('div', { class: 'td-line' }, tag('오늘'), r.name)));
       nextEv.forEach((r) => {
         const d = new Date(+r.date.slice(0, 4), +r.date.slice(4, 6) - 1, +r.date.slice(6));
         const diff = Math.round((d - startOfDay(now)) / 86400000);
-        body.append(h('div', { class: 'td-line muted' }, `🏫 ${d.getMonth() + 1}/${d.getDate()}(${DAYS[d.getDay()]}) ${r.name} `, h('small', null, `D-${diff}`)));
+        body.append(h('div', { class: 'td-line muted' }, tag(`D-${diff}`), `${r.name} `, h('small', null, `${d.getMonth() + 1}/${d.getDate()}(${DAYS[d.getDay()]})`)));
       });
-      if (!body.childNodes.length) body.append(h('p', { class: 'td-empty' }, meal && meal.error ? `⚠ ${meal.error}` : '오늘은 일정이 없어요.'));
+      if (!body.childNodes.length) body.append(h('p', { class: 'td-empty' }, meal && meal.error ? meal.error : '오늘은 일정이 없어요.'));
     })();
     return card;
   }
@@ -216,7 +222,7 @@
     const G = window.Gtd;
     if (!G || !G.reviewDue()) return null;
     return h('div', { class: 'td-card td-gtd' },
-      h('div', { class: 'td-hero-main' }, h('h4', null, '주간 검토할 때예요'), h('p', { class: 'td-empty' }, `수집함 ${G.count('in')} · 기다림 ${G.count('wait')} · 언젠가 ${G.count('some')} · ${G.lastText()}`)),
+      h('div', { class: 'td-hero-main' }, h('h4', null, '주간 검토할 때예요'), h('p', { class: 'td-empty' }, `수집함 ${G.count('in')}개, 기다림 ${G.count('wait')}개, 언젠가 ${G.count('some')}개. ${G.lastText()}`)),
       h('button', { class: 'gtd-b main', onclick: () => G.startReview() }, '시작'));
   }
 
@@ -236,12 +242,12 @@
   if (nowEl) {
     new MutationObserver(() => {
       const t = nowEl.textContent;
-      if (t.includes(' · 다음 ') || !/쉬는 시간|점심시간|수업 전|수업 중/.test(t)) return;
+      if (nowEl.querySelector('.now-cls') || !/쉬는 시간|점심시간|수업 전|수업 중/.test(t)) return;
       const rows = lessonsToday(new Date());
       const cur = rows.find((r) => r.state === 'now');
       const nx = rows.find((r) => r.state === 'later');
-      const add = cur && /수업 중/.test(t) ? ` · ${clsName(cur)}` : nx && !/수업 중/.test(t) ? ` · 다음 ${clsName(nx)}` : '';
-      if (add && !t.endsWith(add)) nowEl.textContent = t + add;
+      const add = cur && /수업 중/.test(t) ? clsName(cur) : nx && !/수업 중/.test(t) ? `다음 ${clsName(nx)}` : '';
+      if (add) nowEl.append(h('span', { class: 'now-cls' }, add));
     }).observe(nowEl, { childList: true, characterData: true, subtree: true });
   }
 

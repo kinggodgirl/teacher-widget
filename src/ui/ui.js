@@ -35,6 +35,16 @@
     return i;
   };
 
+  // 다른 파일이 그린 그림 글자(📨·📝)도 같은 선 아이콘으로 (CSS가 --ico-* 를 씀)
+  document.documentElement.style.setProperty('--ico-message', icoUrl('message'));
+  document.documentElement.style.setProperty('--ico-note', icoUrl('memo'));
+  const coolOpen = $('#coolOpen');
+  if (coolOpen) {
+    const tn = [...coolOpen.childNodes].find((n) => n.nodeType === 3 && n.textContent.includes('📨'));
+    if (tn) tn.textContent = tn.textContent.replace('📨', '').trimStart();
+    coolOpen.prepend(icon('message'));
+  }
+
   // ---------- 위 막대 단추: 그림 글자 대신 선 아이콘 (글자는 그대로 두고 CSS로 감춤) ----------
   $('#btnSettings')?.style.setProperty('--ico', icoUrl('gear'));
   $('#btnHide')?.style.setProperty('--ico', icoUrl('minus'));
@@ -64,7 +74,7 @@
     const mkSeg = (on) => {
       const seg = el('div', 'ui-seg');
       const a = el('button', on === 'calendar' ? 'on' : '', '달력');
-      const b = el('button', on === 'school' ? 'on' : '', '급식 · 학사일정');
+      const b = el('button', on === 'school' ? 'on' : '', '급식과 학사일정');
       a.addEventListener('click', () => { if (on !== 'calendar') { localStorage.setItem('ui.sched', 'calendar'); calBtn.click(); } });
       b.addEventListener('click', () => { if (on !== 'school') { localStorage.setItem('ui.sched', 'school'); schoolBtn.click(); } });
       seg.append(a, b);
@@ -91,7 +101,7 @@
   if (ttRow) {
     const foot = el('div', 'ui-ttfoot');
     const hint = $('#ttHint');
-    const moreBtn = el('button', 'ui-iconbtn'); moreBtn.title = '가져오기 · 저장'; moreBtn.append(icon('more'));
+    const moreBtn = el('button', 'ui-iconbtn'); moreBtn.title = '가져오기와 저장'; moreBtn.append(icon('more'));
     const menu = el('div', 'ui-menu'); menu.hidden = true;
     for (const b of $$('button', ttRow)) { b.classList.remove('small'); b.classList.add('ui-menu-item'); menu.appendChild(b); }
     ttRow.remove();
@@ -104,12 +114,12 @@
 
   // ---------- 설정: 묶음별 ----------
   const GROUPS = [
-    { key: 'look', icon: 'look', title: '모양', desc: '스킨 · 배경 · 캐릭터 · 글꼴', match: ['스킨'] },
-    { key: 'timetable', icon: 'timetable', title: '시간표', desc: '컴시간알리미 · 교시 시간 · 토요일', match: ['컴시간', '교시 시간'] },
-    { key: 'school', icon: 'school', title: '학교 정보', desc: '나이스 급식 · 학사일정 · 알레르기', match: ['학교', '급식'] },
-    { key: 'cool', icon: 'message', title: '쿨메신저 · 할 일', desc: '단축키 · 새 쪽지 알림 · 마감일 배우기', match: ['쿨메신저'] },
-    { key: 'sync', icon: 'sync', title: '연결', desc: '두 PC 자료 합치기 · 폰에서 보기', match: ['폰', 'PC'] },
-    { key: 'widget', icon: 'widget', title: '위젯', desc: '투명도 · 바탕화면 고정 · 업데이트', match: ['위젯', '업데이트'] },
+    { key: 'look', icon: 'look', title: '모양', desc: '스킨, 배경, 캐릭터, 글꼴', match: ['스킨'] },
+    { key: 'timetable', icon: 'timetable', title: '시간표', desc: '컴시간알리미, 교시 시간, 토요일', match: ['컴시간', '교시 시간'] },
+    { key: 'school', icon: 'school', title: '학교 정보', desc: '나이스 급식, 학사일정, 알레르기', match: ['학교', '급식'] },
+    { key: 'cool', icon: 'message', title: '쿨메신저와 할 일', desc: '단축키, 새 쪽지 알림, 마감일 배우기', match: ['쿨메신저'] },
+    { key: 'sync', icon: 'sync', title: '연결', desc: '두 PC 자료 합치기, 폰에서 보기', match: ['폰', 'PC'] },
+    { key: 'widget', icon: 'widget', title: '위젯', desc: '투명도, 바탕화면 고정, 업데이트', match: ['위젯', '업데이트'] },
   ];
   const settings = $('#settings');
   const groupBoxes = new Map();
