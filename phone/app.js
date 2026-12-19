@@ -226,14 +226,14 @@
     const m = now.getHours() * 60 + now.getMinutes();
     for (let i = 0; i < times.length; i++) {
       const [s, e] = times[i].map(toMin);
-      if (m >= s && m < e) return { idx: i, label: `${i + 1}교시 수업 중 · ${times[i][1]} 종료` };
+      if (m >= s && m < e) return { idx: i, label: `${i + 1}교시 수업 중, ${times[i][1]}까지` };
       if (m < s) {
-        if (i === 0) return { idx: -1, next: 0, label: `수업 전 · 1교시 ${times[0][0]} 시작` };
+        if (i === 0) return { idx: -1, next: 0, label: `수업 전, 1교시는 ${times[0][0]}` };
         const gap = s - toMin(times[i - 1][1]);
-        return { idx: -1, next: i, label: `${gap >= 30 ? '점심시간' : '쉬는 시간'} · ${i + 1}교시 ${times[i][0]} 시작` };
+        return { idx: -1, next: i, label: `${gap >= 30 ? '점심시간' : '쉬는 시간'}, ${i + 1}교시는 ${times[i][0]}` };
       }
     }
-    return { idx: -1, label: '오늘 수업 끝 🎉' };
+    return { idx: -1, label: '오늘 수업 끝' };
   }
   const currentLabel = (now) => (snap.timetable ? currentPeriod(now).label : '');
 
@@ -243,7 +243,7 @@
     const at = new Date(snap.generatedAt);
     const mins = Math.round((Date.now() - at) / 60000);
     const ago = mins < 1 ? '방금' : mins < 60 ? `${mins}분 전` : mins < 1440 ? `${Math.round(mins / 60)}시간 전` : `${at.getMonth() + 1}/${at.getDate()}`;
-    el.textContent = `PC에서 ${ago} 저장` + (mins > 180 ? ' · PC 위젯이 켜져야 새 내용이 와요' : '');
+    el.textContent = `PC에서 ${ago} 저장` + (mins > 180 ? '. PC 위젯이 켜져야 새 내용이 와요' : '');
     el.classList.toggle('old', mins > 180);
     el.hidden = false;
   }
@@ -289,7 +289,7 @@
     if (Array.isArray(title)) [title, sub, more] = title;
     return h('section', { class: 'card' },
       title ? h('div', { class: 'card-h' }, h('h2', null, title, sub != null ? h('small', null, sub) : null),
-        more ? h('button', { class: 'link', onclick: more[1] }, more[0] + ' ›') : null) : null, ...kids);
+        more ? h('button', { class: 'link', onclick: more[1] }, more[0]) : null) : null, ...kids);
   }
   const empty = (t) => h('p', { class: 'empty' }, t);
 
@@ -315,17 +315,17 @@
     const tt = snap.timetable;
     if (!tt) return null;
     const cur = currentPeriod(now);
-    if (cur.off) return h('div', { class: 'hero' }, h('div', { class: 'hero-main' }, h('small', null, '오늘은'), h('b', null, '수업이 없는 날이에요 🌿')));
+    if (cur.off) return h('div', { class: 'hero' }, h('div', { class: 'hero-main' }, h('small', null, '오늘은'), h('b', null, '수업이 없는 날이에요')));
     const day = now.getDay();
     const m = now.getHours() * 60 + now.getMinutes();
     const what = (p) => {
       const text = tt.cells[`${day}-${p}`] || '';
       const prog = progressFor(text)[0];
-      return h('b', null, text, prog ? h('span', null, ` · ${nextLesson(prog)}`) : null);
+      return h('b', null, text, prog ? h('span', null, nextLesson(prog)) : null);
     };
     if (cur.idx >= 0 && tt.cells[`${day}-${cur.idx}`]) {
       const t = tt.times[cur.idx];
-      return h('div', { class: 'hero now' }, h('div', { class: 'hero-main' }, h('small', null, `지금 수업 · ${cur.idx + 1}교시 ~${t[1]}`), what(cur.idx)),
+      return h('div', { class: 'hero now' }, h('div', { class: 'hero-main' }, h('small', null, `지금 ${cur.idx + 1}교시`, h('em', null, `${t[1]}까지`)), what(cur.idx)),
         h('span', { class: 'pill' }, h('span', { class: 'num' }, String(toMin(t[1]) - m)), '분 남음'),
         h('div', { class: 'hero-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${Math.round(((m - toMin(t[0])) / Math.max(1, toMin(t[1]) - toMin(t[0]))) * 100)}%` })));
     }
@@ -334,11 +334,11 @@
       const t = tt.times[next];
       const left = toMin(t[0]) - m;
       const when = left >= 60 ? [h('span', { class: 'num' }, `${Math.floor(left / 60)}:${pad(left % 60)}`), ' 뒤'] : [h('span', { class: 'num' }, String(left)), '분 뒤'];
-      return h('div', { class: 'hero' }, h('div', { class: 'hero-main' }, h('small', null, `다음 수업 · ${next + 1}교시 ${t[0]}`), what(next)),
+      return h('div', { class: 'hero' }, h('div', { class: 'hero-main' }, h('small', null, `다음 ${next + 1}교시`, h('em', null, `${t[0]} 시작`)), what(next)),
         h('span', { class: 'pill' }, when));
     }
     const n = tt.times.filter((_, p) => tt.cells[`${day}-${p}`]).length;
-    return h('div', { class: 'hero' }, h('div', { class: 'hero-main' }, h('small', null, n ? `오늘 수업 ${n}시간` : '오늘'), h('b', null, n ? '오늘 수업 끝 🎉' : '오늘은 수업이 없어요')));
+    return h('div', { class: 'hero' }, h('div', { class: 'hero-main' }, h('small', null, n ? `오늘 수업 ${n}시간` : '오늘'), h('b', null, n ? '오늘 수업 끝' : '오늘은 수업이 없어요')));
   }
 
   function renderToday() {
@@ -388,7 +388,7 @@
   function todoList(items) {
     return h('ul', { class: 'todos' }, items.map((x) => h('li', { class: (x.done ? 'done' : '') + (x.wait ? ' pend' : '') },
       h('button', { class: 'chk', disabled: x.id ? null : 'disabled', 'aria-label': x.done ? '완료 풀기' : '완료', onclick: () => toggle(x) }),
-      h('span', { class: 'txt' }, x.fav ? h('span', { class: 'star' }, '★ ') : '', x.gtd === 'wait' ? h('span', { class: 'who' }, `${x.who || '기다림'} · `) : null, x.text,
+      h('span', { class: 'txt' }, x.fav ? h('span', { class: 'star' }, '★ ') : '', x.gtd === 'wait' ? h('span', { class: 'who' }, `${x.who ? x.who + ' ' : ''}기다림 `) : null, x.text,
         x.wait ? h('span', { class: 'tag send' }, 'PC로 보내는 중') : x.gtd === 'in' ? h('span', { class: 'tag' }, '수집함') : null),
       x.due ? dueBadge(x.due) : null)));
   }
@@ -421,7 +421,7 @@
     const fold = (title, n, body) => h('details', { class: 'fold' }, h('summary', null, `${title} ${n}`), body);
     return [
       addBox(),
-      card(['할 일', open.length], open.length ? todoList(open) : empty('할 일이 없어요 🎉')),
+      card(['할 일', open.length], open.length ? todoList(open) : empty('할 일이 없어요.')),
       wait.length ? card(['기다리는 중', wait.length], todoList(wait)) : null,
       some.length ? fold('언젠가', some.length, card(null, todoList(some))) : null,
       done.length ? fold('끝낸 일', done.length, card(null, todoList(done))) : null,
@@ -455,13 +455,13 @@
   let schoolSub = LS.get('schoolSub') || 'cal';
   function renderSchool() {
     const t8 = ymd8(new Date());
-    const seg = h('div', { class: 'seg', role: 'tablist' }, [['cal', '학사일정 · 내 일정'], ['meal', '급식']].map(([k, t]) =>
+    const seg = h('div', { class: 'seg', role: 'tablist' }, [['cal', '학사일정과 내 일정'], ['meal', '급식']].map(([k, t]) =>
       h('button', { class: schoolSub === k ? 'on' : '', role: 'tab', onclick: () => { schoolSub = k; LS.set('schoolSub', k); render(); } }, t)));
     if (schoolSub === 'meal') {
       if (!snap.meals) return [seg, empty('PC 위젯에서 학교(급식)를 정하면 여기에 나와요')];
       const days = [...new Set(snap.meals.map((m) => m.date))].filter((d) => d >= t8).sort().slice(0, 7);
       return [seg, card(null, days.length ? days.map((d8) => h('div', { class: 'meal-day' + (d8 === t8 ? ' is-today' : '') },
-        h('h3', null, d8 === t8 ? `오늘 · ${md(d8)}` : md(d8)),
+        h('h3', null, d8 === t8 ? `오늘 ${md(d8)}` : md(d8)),
         mealsOn(d8).map((m) => mealBlock(m, mealsOn(d8).length > 1)))) : empty('앞으로의 급식 정보가 없어요'))];
     }
     const list = [

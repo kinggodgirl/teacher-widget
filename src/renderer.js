@@ -34,15 +34,15 @@ function currentPeriod(now) {
   const times = state.settings.times;
   for (let i = 0; i < times.length; i++) {
     const [s, e] = times[i].map(toMin);
-    if (m >= s && m < e) return { idx: i, label: `${i + 1}교시 수업 중 · ${times[i][1]} 종료` };
+    if (m >= s && m < e) return { idx: i, label: `${i + 1}교시 수업 중, ${times[i][1]}까지` };
     if (m < s) {
       const prevEnd = i > 0 ? toMin(times[i - 1][1]) : -1;
-      if (i === 0) return { idx: -1, label: `수업 전 · 1교시 ${times[0][0]} 시작` };
+      if (i === 0) return { idx: -1, label: `수업 전, 1교시는 ${times[0][0]}` };
       const gap = s - prevEnd;
-      return { idx: -1, label: `${gap >= 30 ? '점심시간' : '쉬는 시간'} · ${i + 1}교시 ${times[i][0]} 시작` };
+      return { idx: -1, label: `${gap >= 30 ? '점심시간' : '쉬는 시간'}, ${i + 1}교시는 ${times[i][0]}` };
     }
   }
-  return { idx: -1, label: '오늘 수업 끝 🎉' };
+  return { idx: -1, label: '오늘 수업 끝' };
 }
 
 function tick() {
@@ -52,7 +52,8 @@ function tick() {
   const hm = now.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
   const schoolDay = day >= 1 && day <= (state.settings.showSat ? 6 : 5);
   const cur = schoolDay ? currentPeriod(now) : { idx: -1, label: '주말이에요' };
-  $('#now').textContent = `${hm} · ${cur.label}`;
+  const nowEl = $('#now'); const hmEl = document.createElement('b'); hmEl.textContent = hm;
+  nowEl.replaceChildren(hmEl, cur.label);
   document.querySelectorAll('#tt tr[data-p]').forEach((tr) => tr.classList.toggle('current', schoolDay && Number(tr.dataset.p) === cur.idx));
   document.querySelectorAll('#tt [data-d]').forEach((el) => el.classList.toggle('today', Number(el.dataset.d) === day));
 }
@@ -67,7 +68,7 @@ function renderHint() {
     const t = new Date(src.syncedAt);
     const hm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
     const n = (state.ttChanged || []).length;
-    el.textContent = `컴시간 · ${src.teacher} · ${t.getMonth() + 1}/${t.getDate()} ${hm} 확인` + (n ? ` · 바뀐 칸 ${n}곳(빨간 테두리)` : '');
+    el.textContent = `${src.teacher} 선생님 시간표, ${t.getMonth() + 1}/${t.getDate()} ${hm} 컴시간 기준` + (n ? `. 바뀐 칸 ${n}곳은 빨간 테두리` : '');
   } else el.textContent = '수업 칸을 누르면 ○ △ ✕와 수업 메모를 적어요. 빈 칸은 눌러서 입력하고, 글자는 창의 "칸 고치기"로 고쳐요.';
 }
 
