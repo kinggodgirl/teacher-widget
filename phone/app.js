@@ -389,6 +389,7 @@
     return h('ul', { class: 'todos' }, items.map((x) => h('li', { class: (x.done ? 'done' : '') + (x.wait ? ' pend' : '') },
       h('button', { class: 'chk', disabled: x.id ? null : 'disabled', 'aria-label': x.done ? '완료 풀기' : '완료', onclick: () => toggle(x) }),
       h('span', { class: 'txt' }, x.fav ? h('span', { class: 'star' }, '★ ') : '', x.gtd === 'wait' ? h('span', { class: 'who' }, `${x.who ? x.who + ' ' : ''}기다림 `) : null, x.text,
+        x.hr ? h('span', { class: 'tag hr' }, '담임') : null,
         x.wait ? h('span', { class: 'tag send' }, 'PC로 보내는 중') : x.gtd === 'in' ? h('span', { class: 'tag' }, '수집함') : null),
       x.due ? dueBadge(x.due) : null)));
   }
@@ -417,10 +418,12 @@
     const wait = all.filter((x) => !x.done && x.gtd === 'wait').sort(byDue);
     const some = all.filter((x) => !x.done && x.gtd === 'some');
     const done = all.filter((x) => x.done);
+    const hr = all.filter((x) => !x.done && x.hr).sort(byDue); // 조종례 때 전할 일 (PC에서 담임 표시)
     const ev = (snap.events || []).filter((e) => e.date >= todayStr()).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 15);
     const fold = (title, n, body) => h('details', { class: 'fold' }, h('summary', null, `${title} ${n}`), body);
     return [
       addBox(),
+      hr.length ? card(['담임 (조종례)', hr.length], todoList(hr)) : null,
       card(['할 일', open.length], open.length ? todoList(open) : empty('할 일이 없어요.')),
       wait.length ? card(['기다리는 중', wait.length], todoList(wait)) : null,
       some.length ? fold('언젠가', some.length, card(null, todoList(some))) : null,

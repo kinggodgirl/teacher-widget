@@ -52,3 +52,13 @@
 .row-end[hidden] { display: none; }
 .gtd-review-link { margin-right: auto; }
 #list li > span[contenteditable] { flex: 1 1 0; min-width: 6em; } /* 마우스를 올려야 보이는 단추가 둘째 줄로 밀려 빈 줄이 생기지 않게 */
+
+/* 담임 표시 · 완료 보관함 */
+#list li .gtd-hr { flex: none; padding: 1px 7px; border-radius: 10px; background: color-mix(in srgb, var(--warn) 22%, transparent); color: color-mix(in srgb, var(--warn) 55%, var(--text)); font-size: var(--fs-cap); font-weight: 600; }
+.gtd-b.on { background: var(--tint-strong); color: var(--ink); }
+#list li.gtd-day { display: block; padding: var(--sp-3) 0 4px; border-bottom: 0; color: var(--muted); font-size: var(--fs-cap); font-weight: 600; }
+#list li.gtd-day:first-child { padding-top: 0; }
+#list.gtd-archive li:not(.gtd-day) { padding: 6px 0; }
+.gtd-done-link { margin-left: auto; }
+.gtd-review-link + .gtd-done-link { margin-left: 0; }
+#list.gtd-archive li .due { display: none; } /* 끝낸 일엔 마감 배지가 필요 없어요 */
