@@ -63,13 +63,17 @@ function buildSnapshot(data, extra = {}) {
     };
   }
   if (partOn(ps, 'todos')) {
-    snap.todos = (data.checklist || []).filter((x) => x && typeof x.text === 'string').map((x) => ({
+    // 완료 보관함은 계속 쌓이니 폰에는 최근에 끝낸 30개만 보냅니다
+    const all = (data.checklist || []).filter((x) => x && typeof x.text === 'string');
+    const doneKeep = new Set(all.filter((x) => x.done).sort((p, q) => (q.doneAt || 0) - (p.doneAt || 0)).slice(0, 30));
+    snap.todos = all.filter((x) => !x.done || doneKeep.has(x)).map((x) => ({
       ...(typeof x.id === 'number' ? { id: x.id } : {}), // 폰에서 체크할 때 씀 (phone-inbox.js)
       ...(['in', 'wait', 'some'].includes(x.gtd) ? { gtd: x.gtd } : {}),
       ...(x.who ? { who: str(x.who, 40) } : {}),
       text: str(x.text, 500),
       done: !!x.done,
       ...(x.fav ? { fav: true } : {}),
+      ...(x.hr ? { hr: true } : {}),
       ...(typeof x.due === 'string' ? { due: x.due.slice(0, 10) } : {}),
     }));
     snap.events = (data.calEvents || []).filter((e) => e && typeof e.date === 'string')

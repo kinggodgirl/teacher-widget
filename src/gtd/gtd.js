@@ -4,7 +4,10 @@
 // - 기다림(gtd:'wait', who:'누구')은 확인할 날(due)이 되면 '오늘' 화면에 뜹니다.
 // - 언젠가(gtd:'some')는 할 일 목록·오늘 화면에서 빠지고, 주간 검토 때만 훑어요.
 // - 주간 검토: 금요일 낮부터, 또는 지난 검토에서 7일이 지나면 오늘 화면에 카드. 수집함 → 기다림 → 언젠가 → 할 일 순서로 넘기기만.
-// renderer.js 의 renderList 가 Gtd.decorate(li, item) 를 부릅니다. 값: 할 일의 gtd·who, data.json 의 gtdReview { last, first }
+// - 담임(hr:true): 조종례 때 전할 일. '담임' 보기에서 그것만 모아 봅니다. 그 보기에서 적으면 바로 담임 표시.
+// - 완료 보관: 체크한 일은 잠깐 뒤 목록에서 빠져 '완료한 일' 보기로 갑니다(doneAt: 끝낸 시각, 0=예전에 끝내 모름).
+//   별표(★) 일은 자주 하는 일이라 목록에 남고, 다음 날 체크가 저절로 풀립니다.
+// renderer.js 의 renderList 가 Gtd.decorate(li, item) 를 부릅니다. 값: 할 일의 gtd·who·hr·doneAt, data.json 의 gtdReview { last, first }
 (function () {
   const $ = (s) => document.querySelector(s);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -14,6 +17,7 @@
 
   const VIEWS = [
     ['next', '할 일', '지금 할 수 있는 일 (수집함 포함)'],
+    ['hr', '담임', '조종례 때 전할 일만 모아 봅니다'],
     ['in', '수집함', '아직 분류하지 않은 것'],
     ['wait', '기다림', '남에게 넘기고 답을 기다리는 일'],
     ['some', '언젠가', '지금은 안 하지만 잊고 싶지 않은 일'],
@@ -23,8 +27,16 @@
   let asking = null; // '기다림'을 눌러 누구에게인지 묻는 중인 항목 id
 
   const kind = (it) => (it.gtd === 'in' || it.gtd === 'wait' || it.gtd === 'some' ? it.gtd : 'next');
-  const inView = (it, v = view) => (v === 'next' ? kind(it) === 'next' || kind(it) === 'in' : kind(it) === v);
-  const count = (k) => (state.checklist || []).filter((x) => !x.done && kind(x) === k).length;
+  const archived = (it) => !!it.done && !it.fav; // 완료 보관함에 있는 일
+  const just = new Set(); // 방금 체크해서 잠깐 목록에 남겨 둔 항목 (바로 다시 풀 수 있게)
+  function inView(it, v = view) {
+    if (v === 'done') return archived(it);
+    if (archived(it) && !just.has(it)) return false;
+    if (v === 'hr') return !!it.hr;
+    return v === 'next' ? kind(it) === 'next' || kind(it) === 'in' : kind(it) === v;
+  }
+  const count = (k) => (state.checklist || []).filter((x) => !x.done && (k === 'hr' ? x.hr : kind(x) === k)).length;
+  const doneCount = () => (state.checklist || []).filter(archived).length;
   // 오늘 화면에 보일 일인가: 언젠가는 빼고, 기다림은 확인할 날이 됐을 때만
   function actionable(it, today = todayStr()) {
     const k = kind(it);
@@ -46,6 +58,26 @@
   reviewLink.type = 'button';
   reviewLink.addEventListener('click', () => startReview());
   $('#clearDone').before(reviewLink);
+  // 완료 보관함 열기 / 닫기
+  const doneLink = el('button', 'link gtd-done-link', '');
+  doneLink.type = 'button';
+  doneLink.addEventListener('click', () => setView(view === 'done' ? 'next' : 'done'));
+  $('#clearDone').before(doneLink);
+  // '보관함 비우기'는 실수로 눌러도 바로 지우지 않게 한 번 더 누르게 합니다 (지우는 건 renderer.js)
+  let sure = false;
+  $('#clearDone').addEventListener('click', (e) => {
+    if (sure) { sure = false; return; }
+    e.stopImmediatePropagation();
+    sure = true;
+    $('#clearDone').textContent = '한 번 더 누르면 모두 지워요';
+    setTimeout(() => { sure = false; afterRender(); }, 3000);
+  }, true);
+  // '담임' 보기에서 적은 일은 바로 담임 표시 (renderer.js 가 먼저 목록에 넣음)
+  $('#addForm').addEventListener('submit', () => {
+    if (view !== 'hr') return;
+    const it = state.checklist.at(-1);
+    if (it && !it.hr) { it.hr = true; save('checklist'); renderList(); }
+  });
   function drawBar() {
     bar.replaceChildren(...VIEWS.map(([k, name, tip]) => {
       const n = k === 'next' ? 0 : count(k);
@@ -110,13 +142,60 @@
     if (k !== 'wait') add('기다림', '남에게 넘기고 답을 기다립니다', () => { asking = it.id; renderList(); });
     else add('고치기', '누구에게·확인할 날 바꾸기', () => { asking = it.id; renderList(); });
     if (k !== 'some') add('언젠가', '지금은 안 하지만 남겨 둡니다', () => set(it, 'some'));
+    add(it.hr ? '담임 빼기' : '담임', '조종례 때 전할 일로 표시합니다', () => toggleHr(it), it.hr ? 'on' : '');
     if (k === 'in' || k === 'some') add('버림', '목록에서 지웁니다', () => { state.checklist = state.checklist.filter((x) => x !== it); save('checklist'); renderList(); window.Today?.render(); }, 'drop');
     li.append(row);
+  }
+
+  function toggleHr(it) {
+    if (it.hr) delete it.hr; else it.hr = true;
+    opened.delete(it.id);
+    save('checklist'); renderList();
+  }
+
+  // ---------- 완료 보관 ----------
+  let ready = false; // 자료를 다 읽은 뒤에만 끝낸 시각을 적습니다 (예전에 끝낸 일은 0)
+  let dirty = false;
+  // 끝낸 시각 적기·지우기, 별표 일은 다음 날 체크 풀기. 오늘 화면·달력·폰에서 체크한 것도 여기서 잡힙니다.
+  function stamp(it) {
+    if (!ready) return;
+    if (it.done && it.doneAt == null) { it.doneAt = Date.now(); dirty = true; }
+    else if (!it.done && it.doneAt != null) { delete it.doneAt; dirty = true; }
+    if (it.fav && it.done && it.doneAt && ymd(new Date(it.doneAt)) < todayStr()) { it.done = false; delete it.doneAt; dirty = true; }
+  }
+  const items = new Map(); // li → 할 일 (완료 보기에서 날짜순으로 다시 늘어놓을 때)
+  function dayLabel(t) {
+    if (!t) return '예전에 끝낸 일';
+    const d = new Date(t); const n = daysSince(d.toISOString());
+    if (n === 0) return '오늘';
+    if (n === 1) return '어제';
+    return `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})${d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : ''}`;
+  }
+  function arrangeDone() {
+    const rows = [...items].filter(([li]) => !li.hidden).sort((a, b) => (b[1].doneAt || 0) - (a[1].doneAt || 0));
+    let last = null;
+    for (const [li, it] of rows) {
+      const label = dayLabel(it.doneAt);
+      if (label !== last) { list.append(el('li', 'gtd-day', label)); last = label; }
+      list.append(li);
+    }
   }
 
   // ---------- 할 일 줄 꾸미기 ----------
   let after = false;
   function decorate(li, it) {
+    stamp(it);
+    items.set(li, it);
+    const cb = li.querySelector('input[type=checkbox]');
+    if (cb && cb.checked !== !!it.done) { cb.checked = !!it.done; li.classList.toggle('done', !!it.done); } // 별표 일 체크가 방금 풀렸을 때
+    cb?.addEventListener('change', () => {
+      if (cb.checked) {
+        // 바로 사라지면 놀라니 잠깐 줄을 그어 보여 준 뒤 완료 보관함으로
+        it.doneAt = Date.now(); just.add(it);
+        setTimeout(() => { if (just.delete(it)) { renderList(); window.Today?.render(); } }, 1500);
+      } else { delete it.doneAt; just.delete(it); if (view === 'done') setTimeout(renderList, 300); }
+      save('checklist');
+    });
     const k = kind(it);
     if (!inView(it)) li.hidden = true;
     li.classList.add(`gtd-${k}`);
@@ -126,16 +205,21 @@
       w.title = '답을 기다리는 일';
       li.insertBefore(w, li.querySelector('small.from') || li.querySelector('.due') || del);
     }
-    if (view === 'next') {
+    if (it.hr) {
+      const t = el('small', 'gtd-hr', '담임');
+      t.title = '조종례 때 전할 일';
+      li.insertBefore(t, li.querySelector('small.from') || li.querySelector('.due') || del);
+    }
+    if (view === 'next' && !it.done) {
       const more = el('button', `gtd-more${k === 'in' ? ' in' : ''}`, k === 'in' ? '분류' : '⋯');
       more.type = 'button';
-      more.title = k === 'in' ? '수집함에 있는 일이에요. 눌러서 분류' : '기다림 · 언젠가로 옮기기';
+      more.title = k === 'in' ? '수집함에 있는 일이에요. 눌러서 분류' : '기다림, 언젠가, 담임 표시';
       more.addEventListener('click', () => { if (opened.has(it.id)) opened.delete(it.id); else opened.add(it.id); asking = null; renderList(); });
       li.insertBefore(more, del);
     }
-    if (!li.hidden) {
+    if (!li.hidden && !it.done) {
       if (asking === it.id) askWho(li, it);
-      else if (view !== 'next' || opened.has(it.id)) actions(li, it);
+      else if ((view !== 'next' && view !== 'hr') || opened.has(it.id)) actions(li, it);
     }
     if (!after) { after = true; queueMicrotask(() => { after = false; afterRender(); }); }
   }
@@ -144,16 +228,27 @@
     in: '수집함이 비었어요 👍 새로 적은 할 일이 여기 모여요.',
     wait: '기다리는 일이 없어요. 할 일의 ⋯ › 기다림으로 넘긴 일을 적어 두세요.',
     some: '언젠가 할 일이 없어요.',
+    hr: '담임 일이 없어요. 여기서 적거나, 할 일의 ⋯ › 담임을 누르면 모여요.',
+    done: '아직 완료한 일이 없어요. 체크한 일이 여기 날짜별로 모여요.',
   };
   function afterRender() {
+    if (dirty) { dirty = false; save('checklist'); }
+    for (const li of items.keys()) if (!li.isConnected) items.delete(li);
+    if (view === 'done') arrangeDone();
     drawBar();
     const shown = (state.checklist || []).some((x) => inView(x));
     empty.textContent = shown ? '' : EMPTY[view];
     empty.hidden = shown || !EMPTY[view];
     list.classList.toggle('gtd-none', !shown);
-    $('#clearDone').parentElement.hidden = view !== 'next';
+    list.classList.toggle('gtd-archive', view === 'done');
+    $('#clearDone').parentElement.hidden = view !== 'next' && view !== 'done';
+    $('#clearDone').hidden = view !== 'done' || !shown;
+    if (!sure) $('#clearDone').textContent = '보관함 비우기';
+    const n = doneCount();
+    doneLink.textContent = view === 'done' ? '‹ 할 일로' : `완료한 일 ${n}`;
+    doneLink.hidden = view === 'next' && !n;
     reviewLink.textContent = `주간 검토 (${lastText()})`;
-    reviewLink.hidden = step >= 0;
+    reviewLink.hidden = step >= 0 || view === 'done';
     drawReview();
   }
 
@@ -212,13 +307,16 @@
     return d == null ? '아직 한 적 없음' : d === 0 ? '오늘 함' : `마지막 ${d}일 전`;
   }
 
-  window.Gtd = { decorate, kind, actionable, count, setView, reviewDue, startReview, lastText, checkDay };
+  window.Gtd = { decorate, kind, actionable, count, setView, archived, reviewDue, startReview, lastText, checkDay };
 
   (async () => {
     await window.api.load();
     setTimeout(() => {
       // 처음 쓰는 날을 적어 두고, 그날부터 7일 뒤에 첫 검토를 권합니다
       if (!state.gtdReview) { state.gtdReview = { first: new Date().toISOString() }; save('gtdReview'); }
+      // 이 기능 전에 끝낸 일은 언제 끝냈는지 모르니 0 으로 적어 둡니다
+      for (const x of state.checklist || []) if (x.done && x.doneAt == null) { x.doneAt = 0; dirty = true; }
+      ready = true;
       renderList();
     }, 60);
   })();
