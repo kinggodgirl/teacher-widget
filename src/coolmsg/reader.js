@@ -105,11 +105,14 @@ const parseAttachFull = (s) => {
 };
 const parseAttach = (s) => parseAttachFull(s).map((f) => f.name);
 
-// MessageBody: base64 → zlib → UTF-16LE HTML (쿨메신저에서 보이는 서식·표·글꼴 그대로)
+// MessageBody: '{COMP}' + base64 → zlib → UTF-16LE HTML (쿨메신저에서 보이는 서식·표·글꼴 그대로)
+// '{COMP}' 표시를 떼지 않으면 base64 앞에 'COMP' 4글자가 섞여 압축 풀기가 모두 실패하고,
+// 압축된 바이트를 그대로 글자로 바꾼 깨진 화면이 나왔습니다.
 function decodeBody(s) {
-  const raw = String(s || '').trim();
+  let raw = String(s || '').trim();
   if (!raw) return '';
   if (/^\s*</.test(raw)) return raw; // 이미 HTML
+  raw = raw.replace(/^\{[A-Z0-9_]*\}/i, '');
   let buf;
   try { buf = Buffer.from(raw.replace(/\s+/g, ''), 'base64'); } catch { return ''; }
   if (buf.length < 4) return '';
@@ -122,9 +125,20 @@ function decodeBody(s) {
     let out;
     try { out = t(); } catch { continue; }
     const text = bytesToText(out);
-    if (/<[a-z!][^>]*>/i.test(text)) return text;
+    // 압축이 풀리지 않은 바이트는 깨진 글자(U+FFFD)나 제어 문자가 많으므로 HTML로 치지 않음
+    if (/<[a-z!][^>]*>/i.test(text) && !looksBroken(text)) return text;
   }
   return '';
+}
+function looksBroken(text) {
+  const n = Math.min(text.length, 2000);
+  if (!n) return true;
+  let bad = 0;
+  for (let i = 0; i < n; i++) {
+    const c = text.charCodeAt(i);
+    if (c === 0xfffd || (c < 32 && c !== 9 && c !== 10 && c !== 13)) bad++;
+  }
+  return bad > n / 50;
 }
 function bytesToText(b) {
   if (!b || !b.length) return '';
