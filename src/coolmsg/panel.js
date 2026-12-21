@@ -148,24 +148,71 @@
     b.classList.toggle('on', v);
     b.textContent = v ? '★ 즐겨찾기' : '☆';
     b.title = v ? '모든 쪽지 보기' : '별표한 쪽지만 보기';
+    runSearch(); // 검색어가 있으면 지난 쪽지 검색, 없으면 그냥 다시 그림
+  }
+
+  // ---------- 지난 쪽지까지 검색 ----------
+  // 검색칸에 글을 쓰면 최근 60개가 아니라 이 PC에 남은 받은 쪽지 전체에서 찾습니다(갈래와 상관없이).
+  // 별표만 보기일 때는 별표한 쪽지 안에서만 찾습니다.
+  let found = null; // { q, r: coolSearch 결과, more: 더 받는 중 }
+  let searchSeq = 0;
+  let searchTimer = 0;
+  const searching = () => !favOnly && !!$('#coolSearch').value.trim();
+  function runSearch() {
+    clearTimeout(searchTimer);
+    const q = $('#coolSearch').value.trim();
+    if (!q || favOnly) { found = null; renderMessages(lastList); return; }
+    if (found && found.q === q) { renderMessages(lastList); return; }
+    found = { q, r: null };
+    renderMessages(lastList);
+    searchTimer = setTimeout(async () => {
+      const my = ++searchSeq;
+      const r = await api.coolSearch(q, 0);
+      if (my !== searchSeq || !found || found.q !== q) return;
+      found.r = r;
+      renderMessages(lastList);
+    }, 250);
+  }
+  async function searchMore() {
+    if (!found || !found.r || found.more) return;
+    const { q, r } = found;
+    found.more = true;
+    const my = searchSeq;
+    const n = await api.coolSearch(q, r.messages.length);
+    if (my !== searchSeq || !found || found.q !== q) return;
+    found.more = false;
+    if (n.ok) r.messages = r.messages.concat(n.messages);
     renderMessages(lastList);
   }
+  const yearOf = (iso) => (iso ? new Date(iso).getFullYear() : 0);
+  const fmtDay = (iso) => { const d = new Date(iso); return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`; };
 
   function renderMessages(r) {
     const box = $('#coolList');
     box.innerHTML = '';
+    const q = $('#coolSearch').value.trim();
+    const deep = searching();
+    if (deep) {
+      if (!found || found.q !== q || !found.r) { box.append(el('p', 'cool-empty', '지난 쪽지까지 찾는 중…')); return; }
+      r = found.r;
+    }
     if (favOnly) r = { ok: true, seenKey: Infinity, messages: [...favList()].sort((a, b) => b.key - a.key) };
     if (!r) return;
     if (!r.ok) { box.append(el('p', 'cool-empty', r.error)); return; }
-    const q = $('#coolSearch').value.trim();
     const added = new Set(state.coolmsgAdded || []);
-    let msgs = r.messages.filter((m) => !q || `${m.sender} ${m.title} ${m.text}`.includes(q));
-    // 할 일·참고·넘김 분류 (coolmsg/sort.js): 지금 고른 갈래만, 급한 순으로
-    if (window.CoolSort) msgs = CoolSort.arrange(msgs, { added, favOnly });
+    let msgs = deep ? r.messages : r.messages.filter((m) => !q || `${m.sender} ${m.title} ${m.text}`.includes(q));
+    // 할 일·참고·넘김 분류 (coolmsg/sort.js): 지금 고른 갈래만, 급한 순으로. 검색 결과는 갈래 없이 최근 순.
+    if (window.CoolSort) msgs = CoolSort.arrange(msgs, { added, favOnly, search: deep });
+    if (deep) {
+      const from = r.first ? ` (${fmtDay(r.first)}부터 받은 ${r.all.toLocaleString()}개 중)` : '';
+      box.append(el('p', 'cool-found', r.total ? `${r.total.toLocaleString()}개 찾았어요${from}. 최근 것부터.` : `찾는 쪽지가 없어요${from}.`));
+      if (!r.total) return;
+    }
     if (!msgs.length) {
       box.append(el('p', 'cool-empty', q ? '찾는 쪽지가 없어요.' : window.CoolSort?.emptyText(favOnly) || (favOnly ? '별표한 쪽지가 없어요. 쪽지의 ☆ 를 누르면 여기에 모여요.' : '받은 쪽지가 없어요.')));
       return;
     }
+    const thisYear = new Date().getFullYear();
     for (const m of msgs) {
       m.files = m.files || [];
       const card = el('div', 'cool-msg');
@@ -176,10 +223,13 @@
       star.title = fav ? '즐겨찾기 풀기' : '즐겨찾기 (지워지지 않게 보관)';
       star.addEventListener('click', () => toggleFav(m));
       if (fav) card.classList.add('faved');
-      head.append(star, el('b', '', m.sender), el('span', '', ` · ${fmtWhen(m.date)}${m.files.length ? ' · 📎' : ''}`));
+      const when = yearOf(m.date) && yearOf(m.date) !== thisYear ? `${yearOf(m.date)}. ${fmtWhen(m.date)}` : fmtWhen(m.date);
+      head.append(star, el('b', '', m.sender), el('span', '', ` · ${when}${m.files.length ? ' · 📎' : ''}`));
       const body = `${m.title}\n${m.text}`;
       const info = DueDate.parseDueInfo(body, m.date);
-      const due = info && info.strong ? info.date : null;
+      let due = info && info.strong ? info.date : null;
+      // 검색으로 꺼낸 지난 쪽지는 마감이 이미 지난 것투성이라 빨간 표시를 붙이지 않음
+      if (deep && due && DueDate.dday(due).diff < 0) due = null;
       if (due) head.append(el('span', 'cm-due', `📅 ${Number(due.slice(5, 7))}/${Number(due.slice(8))}`));
       else if (TODO_WORDS.test(body)) head.append(el('span', 'cm-due', '할 일?'));
       const title = el('div', 'cm-title', DueDate.suggestTitle(m.title, m.text));
@@ -194,6 +244,11 @@
       window.CoolSort?.decorate(card, m, { added: added.has(m.key), fav, due });
       window.CoolReply?.decorate(card, m); // 쿨메신저에서 안 읽은 쪽지 (reply.js)
       box.appendChild(card);
+    }
+    if (deep && r.messages.length < r.total) {
+      const more = el('button', 'small cool-more', found.more ? '불러오는 중…' : `더 보기 (${(r.total - r.messages.length).toLocaleString()}개 남음)`);
+      more.addEventListener('click', searchMore);
+      box.appendChild(more);
     }
   }
 
@@ -245,7 +300,8 @@
     $('#list').hidden = true; $('#addForm').hidden = true; $('#clearDone').parentElement.hidden = true;
     $('#coolList').innerHTML = '<p class="cool-empty">쪽지를 읽는 중…</p>';
     lastList = await api.coolList();
-    renderMessages(lastList);
+    found = null; // ↻ 새로고침이면 검색도 다시
+    if (searching()) runSearch(); else renderMessages(lastList);
     if (lastList.ok && lastList.maxKey) { api.coolSeen(lastList.maxKey); setBadge(0); }
   }
   function closePanel() {
@@ -339,7 +395,7 @@
     const panel = el('div'); panel.id = 'coolPanel'; panel.hidden = true;
     panel.innerHTML = `
       <div class="cool-top">
-        <input id="coolSearch" class="field" placeholder="쪽지 검색 (보낸 사람, 내용)">
+        <input id="coolSearch" class="field" type="search" placeholder="지난 쪽지까지 검색 (보낸 사람, 내용, 첨부)" title="띄어 쓰면 낱말이 모두 들어 있는 쪽지를 찾아요">
         <button id="coolFavOnly" class="small" title="별표한 쪽지만 보기">☆</button>
         <button id="coolRefresh" class="small" title="새로고침">↻</button>
         <button id="coolClose" class="small">닫기</button>
@@ -349,7 +405,7 @@
     $('#coolOpen').addEventListener('click', () => ($('#coolPanel').hidden ? openPanel() : closePanel()));
     $('#coolClose').addEventListener('click', closePanel);
     $('#coolRefresh').addEventListener('click', openPanel);
-    $('#coolSearch').addEventListener('input', () => renderMessages(lastList));
+    $('#coolSearch').addEventListener('input', runSearch);
     $('#coolFavOnly').addEventListener('click', () => setFavOnly(!favOnly));
     api.onCoolNew(({ count }) => { if (state.settings.coolmsgWatch !== false) setBadge(count); });
     buildSettings();

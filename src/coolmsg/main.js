@@ -77,6 +77,12 @@ function init({ getWin, getData, saveData }) {
     if (r.ok) r.seenKey = getData().coolmsgSeen || 0;
     return r;
   });
+  // 지난 쪽지까지 검색 (받은 쪽지 전체)
+  ipcMain.handle('coolmsg:search', (_e, q, offset) => {
+    const r = reader.search(String(q || '').slice(0, 200), { customDir: customDir(), offset: Math.max(0, Number(offset) || 0) });
+    if (r.ok) r.seenKey = getData().coolmsgSeen || 0;
+    return r;
+  });
   ipcMain.handle('coolmsg:seen', (_e, key) => {
     const d = getData();
     if (Number(key) > (d.coolmsgSeen || 0)) { d.coolmsgSeen = Number(key); saveData(d); }

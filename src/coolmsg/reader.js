@@ -163,6 +163,27 @@ const recentPart = (body) => {
   return (i > 0 ? lines.slice(0, i) : lines).join('\n').trim();
 };
 
+// tbl_recv 한 줄 → 화면에 넘길 쪽지
+function toMessage(r) {
+  const sender = String(r.Sender || '');
+  const m = sender.match(/^\s*(.*?)\s*\(([^()]*)\)\s*$/);
+  const whole = String(r.MessageText || '').replace(/\r/g, '').trim();
+  const text = recentPart(r.MessageText);
+  return {
+    key: Number(r.MessageKey),
+    sender: m ? m[1] : sender.trim(),
+    date: parseDate(r.ReceiveDate),
+    title: String(r.Title || '').trim(),
+    text,
+    full: whole !== text ? whole : undefined, // 전달·답장으로 붙은 앞 글까지 (자세히 보기용)
+    senderId: m ? m[2] : '',
+    files: parseAttach(r.FilePath),
+    fileInfo: parseAttachFull(r.FilePath),
+    // 쿨메신저에서 아직 안 연 쪽지: IsUnRead 가 1이 아니라 645·4389 같은 0 아닌 수로 들어감 (실제 PC에서 확인)
+    unread: Number(r.IsUnRead) !== 0 || undefined,
+  };
+}
+
 function readRecent({ customDir, limit = 40, afterKey = 0 } = {}) {
   const file = findDb(customDir);
   if (!file) {
@@ -183,25 +204,7 @@ function readRecent({ customDir, limit = 40, afterKey = 0 } = {}) {
       const maxKey = db.prepare('SELECT MAX(MessageKey) k FROM tbl_recv').get().k || 0;
       return {
         ok: true, maxKey,
-        messages: rows.map((r) => {
-          const sender = String(r.Sender || '');
-          const m = sender.match(/^\s*(.*?)\s*\(([^()]*)\)\s*$/);
-          const whole = String(r.MessageText || '').replace(/\r/g, '').trim();
-          const text = recentPart(r.MessageText);
-          return {
-            key: Number(r.MessageKey),
-            sender: m ? m[1] : sender.trim(),
-            date: parseDate(r.ReceiveDate),
-            title: String(r.Title || '').trim(),
-            text,
-            full: whole !== text ? whole : undefined, // 전달·답장으로 붙은 앞 글까지 (자세히 보기용)
-            senderId: m ? m[2] : '',
-            files: parseAttach(r.FilePath),
-            fileInfo: parseAttachFull(r.FilePath),
-            // 쿨메신저에서 아직 안 연 쪽지: IsUnRead 가 1이 아니라 645·4389 같은 0 아닌 수로 들어감 (실제 PC에서 확인)
-            unread: Number(r.IsUnRead) !== 0 || undefined,
-          };
-        }),
+        messages: rows.map(toMessage),
       };
     });
   } catch (e) {
@@ -269,4 +272,49 @@ function unreadKeys({ customDir } = {}) {
   } catch { return null; }
 }
 
-module.exports = { readRecent, isUnread, unreadKeys, readOne, findDb, fileStamp, decodeBody, parseAttachFull, _recentPart: recentPart };
+// ---------- 지난 쪽지까지 검색 ----------
+// 받은 쪽지 전체의 글자(보낸 사람·제목·본문·첨부 이름)만 한 번 읽어 메모리에 두고, 파일이 바뀌면 다시 읽습니다.
+// 받은 쪽지 7천 개쯤이면 글자는 몇 MB라 가볍고, 한 번 읽는 데 1초 안팎입니다.
+let index = null; // { file, stamp, rows: [{ m, hay }] } (MessageKey 큰 것부터)
+function loadIndex(file) {
+  const stamp = fileStamp(file);
+  if (index && index.file === file && index.stamp === stamp) return index;
+  const rows = withCopy(file, (db) => {
+    const cols = new Set(db.prepare('PRAGMA table_info(tbl_recv)').all().map((r) => r.name));
+    const pick = (c) => (cols.has(c) ? c : `'' AS ${c}`);
+    const where = cols.has('DeletedDate') ? 'WHERE DeletedDate IS NULL' : '';
+    const out = [];
+    for (const r of db.prepare(
+      `SELECT MessageKey, Sender, ReceiveDate, ${pick('Title')}, ${pick('MessageText')}, ${pick('FilePath')}, ${cols.has('IsUnRead') ? 'IsUnRead' : '0 AS IsUnRead'}
+       FROM tbl_recv ${where} ORDER BY MessageKey DESC`
+    ).iterate()) {
+      const m = toMessage(r);
+      out.push({ m, hay: [m.sender, m.senderId, m.title, m.full || m.text, m.files.join(' ')].join('\n').toLowerCase() });
+    }
+    return out;
+  });
+  index = { file, stamp, rows };
+  return index;
+}
+
+// 띄어 쓴 낱말이 모두 들어 있는 쪽지 (최근 것부터). offset·limit 로 나눠 받음
+function search(q, { customDir, limit = 100, offset = 0 } = {}) {
+  const words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return { ok: true, total: 0, messages: [] };
+  const file = findDb(customDir);
+  if (!file) return { ok: false, error: '쿨메신저 쪽지 파일을 찾지 못했어요.' };
+  try {
+    const { rows } = loadIndex(file);
+    const hits = rows.filter((r) => words.every((w) => r.hay.includes(w)));
+    return {
+      ok: true, total: hits.length, all: rows.length,
+      first: rows.length ? rows[rows.length - 1].m.date : null,
+      messages: hits.slice(offset, offset + limit).map((r) => r.m),
+    };
+  } catch (e) {
+    cachedFile = null; index = null;
+    return { ok: false, error: e.message || String(e) };
+  }
+}
+
+module.exports = { readRecent, search, isUnread, unreadKeys, readOne, findDb, fileStamp, decodeBody, parseAttachFull, _recentPart: recentPart };
