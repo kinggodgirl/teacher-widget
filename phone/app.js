@@ -83,8 +83,17 @@
   }
   async function findItem(tk) {
     // 1) 기억해 둔 파일  2) 정해 둔 경로  3) OneDrive 전체에서 이름으로 찾기
+    // OneDrive가 충돌을 만나면 기억해 둔 파일을 'teacher-widget-phone-컴퓨터이름.json'으로 바꿔 두고
+    // 새 파일을 따로 만듭니다. 그러면 옛 파일만 계속 읽게 되니, 이름이 바뀐 파일은 버리고 다시 찾습니다.
     const id = LS.get('itemId');
-    if (id) { try { return await graph(`/me/drive/items/${encodeURIComponent(id)}`, tk); } catch (e) { if (e.status !== 404) throw e; } }
+    const fileName = filePath().split('/').pop() || 'teacher-widget-phone.json';
+    if (id) {
+      try {
+        const item = await graph(`/me/drive/items/${encodeURIComponent(id)}`, tk);
+        if (item.name === fileName && item.file && !item.deleted) return item;
+      } catch (e) { if (e.status !== 404) throw e; }
+      LS.set('itemId', null); LS.set('parentId', null);
+    }
     const p = filePath().split('/').map(encodeURIComponent).join('/');
     try { return await graph(`/me/drive/root:/${p}`, tk); } catch (e) { if (e.status !== 404) throw e; }
     const found = await graph(`/me/drive/root/search(q='teacher-widget-phone.json')?$select=id,name,lastModifiedDateTime,file`, tk);
