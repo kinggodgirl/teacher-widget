@@ -1,7 +1,8 @@
 // 폰으로 보내기 (메인 프로세스)
 // - 설정에서 고른 폴더(보통 OneDrive 안)에 teacher-widget-phone.json 을 써 둡니다.
 //   OneDrive가 이 파일을 클라우드로 올리면, 폰의 웹 화면(phone/ 폴더, GitHub Pages)이 읽어서 보여 줍니다.
-// - 쿨메신저 쪽지(coolmsg*), 할 일의 원문(src)·파일 경로(links), 스킨 그림 같은 것은 넣지 않습니다.
+// - 쿨메신저 쪽지 목록(coolmsg*), 할 일의 파일 경로(links), 스킨 그림 같은 것은 넣지 않습니다.
+//   다만 쪽지에서 할 일로 넣은 것은 그 쪽지(보낸 사람·제목·받은 때·본문 글)를 할 일에 붙여 보냅니다(폰에서 ✉로 보기).
 // - 데이터가 바뀌면 몇 초 뒤에, 그리고 30분마다(급식·일정 새로 받기) 다시 씁니다.
 // 설정: data.settings.phoneSync = { on, dir, parts: { timetable, todos, progress, memos, meals, schedule } }
 const path = require('path');
@@ -15,6 +16,26 @@ const PARTS = ['timetable', 'todos', 'progress', 'memos', 'meals', 'schedule'];
 const pad = (n) => String(n).padStart(2, '0');
 const ymd = (d) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+
+// 쪽지에서 온 할 일의 원래 쪽지 (PC 할 일 📨 자세히 창과 같은 규칙: coolmsg/panel.js msgFromTodo)
+// src.t = '제목\n본문', src.b = 받은 때, note = 본문(2000자까지), from = 보낸 사람
+function todoMsg(x) {
+  if (!x || !(x.msgKey || x.from)) return null;
+  const st = x.src && typeof x.src.t === 'string' ? x.src.t : '';
+  const nl = st.indexOf('\n');
+  const title = nl >= 0 ? st.slice(0, nl).trim() : '';
+  const fromSrc = (nl >= 0 ? st.slice(nl + 1) : st).trim();
+  const note = typeof x.note === 'string' ? x.note.trim() : '';
+  const body = note.length > fromSrc.length ? note : fromSrc; // 둘 다 잘려 있을 수 있어 긴 쪽
+  if (!body && !title) return null;
+  const at = x.src && x.src.b != null ? String(x.src.b).slice(0, 40) : '';
+  return {
+    ...(x.from ? { from: str(x.from, 60) } : {}),
+    ...(title ? { title: str(title, 200) } : {}),
+    ...(at ? { at } : {}),
+    body: str(body, 8000),
+  };
+}
 
 // 이 컴퓨터의 OneDrive 폴더들 (학교/회사 계정이 먼저)
 function oneDriveRoots(env = process.env) {
@@ -75,6 +96,7 @@ function buildSnapshot(data, extra = {}) {
       ...(x.fav ? { fav: true } : {}),
       ...(x.hr ? { hr: true } : {}),
       ...(typeof x.due === 'string' ? { due: x.due.slice(0, 10) } : {}),
+      ...(todoMsg(x) ? { msg: todoMsg(x) } : {}),
     }));
     snap.events = (data.calEvents || []).filter((e) => e && typeof e.date === 'string')
       .map((e) => ({ date: e.date.slice(0, 10), text: str(e.text, 300) }));
