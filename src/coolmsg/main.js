@@ -84,6 +84,8 @@ function init({ getWin, getData, saveData }) {
 
   // 쪽지 원래 모양 보기·첨부파일 열기 (attach.js)
   require('./attach').init({ getWin, getData, saveData });
+  // 쿨메신저 창을 대신 눌러 읽음 처리·답장창 열기 (remote.js)
+  require('./remote').init({ customDir });
 
   let lastStamp = '';
   function poll() {

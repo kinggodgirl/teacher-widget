@@ -192,6 +192,7 @@
       card.title = '두 번 누르면 자세히 보기';
       card.addEventListener('dblclick', (e) => { if (!e.target.closest('button')) showDetail(m, added.has(m.key)); });
       window.CoolSort?.decorate(card, m, { added: added.has(m.key), fav, due });
+      window.CoolReply?.decorate(card, m); // 쿨메신저에서 안 읽은 쪽지 (reply.js)
       box.appendChild(card);
     }
   }
@@ -235,6 +236,7 @@
     document.body.append(wrap);
     close.focus();
     window.CoolRich?.enhance(box, m); // 쿨메신저 원래 모양·첨부 열기 (rich.js)
+    window.CoolReply?.enhance(box, m, opts); // 쿨메신저 읽음·답장 (reply.js)
   }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.getElementById('coolDetail')) closeDetail(); });
 

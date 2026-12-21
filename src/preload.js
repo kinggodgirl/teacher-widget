@@ -29,6 +29,8 @@ contextBridge.exposeInMainWorld('api', {
   coolPickFilesDir: () => ipcRenderer.invoke('coolmsg:pickFilesDir'),
   coolOpenLink: (url) => ipcRenderer.invoke('coolmsg:openLink', url),
   coolViewer: (key) => ipcRenderer.invoke('coolmsg:openViewer', key),
+  coolMarkRead: (m) => ipcRenderer.invoke('coolmsg:markRead', m), // 쿨메신저 읽음·답장 (coolmsg/remote.js)
+  coolReply: (m, text) => ipcRenderer.invoke('coolmsg:reply', m, text),
   onTodoAdd: (fn) => ipcRenderer.on('todo:add', (_e, item) => fn(item)),
   links: { // 할 일의 관련 파일·링크 (todo-links.js)
     open: (s) => ipcRenderer.invoke('links:open', s),

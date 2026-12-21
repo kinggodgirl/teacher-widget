@@ -1,0 +1,159 @@
+# 쿨메신저 창을 대신 눌러 쪽지 열기(읽음)·답장창에 글 넣기 — coolmsg/remote.js 가 부름
+# 쿨메신저 5.73.80.2 에서 확인한 창 구조 (2026-12-21, 선생님 PC):
+#   메인 창 '#32770' 제목 'COOLMESSENGER', 메시지 관리함 단추 3016
+#   메시지 관리함 '#32770' 제목 '메시지 관리함' 또는 'N개의 안읽은 메시지', 쪽지 목록 SysListView32 3195,
+#     행의 MSAA 설명(accDescription)에 받은 시각이 들어 있음, 회신 단추 3314
+#   답장창 '#32770' 제목 '메시지 전송', 본문은 내장 브라우저(Chrome_RenderWidgetHostHWND), 보내기 3249(절대 누르지 않음)
+# 인자: base64(UTF-8 JSON) { action:'read'|'reply', recvAt:'YYYY/MM/DD hh:mm:ss', title, text }
+# 결과: 마지막 줄에 JSON 한 줄 { ok, error?, pasted? }
+param([Parameter(Mandatory=$true)][string]$Arg)
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+function Done($o) { [Console]::Out.WriteLine((ConvertTo-Json -Compress -InputObject $o)); exit 0 }
+trap { Done @{ ok = $false; error = "$($_.Exception.Message)" } }
+
+$req = ConvertFrom-Json ([System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Arg)))
+if (-not $req.recvAt) { throw '쪽지 받은 시각을 몰라서 쿨메신저에서 찾을 수 없어요.' }
+
+Add-Type -AssemblyName Accessibility,System.Windows.Forms
+if (-not ('TwCool' -as [type])) {
+Add-Type -ReferencedAssemblies Accessibility -TypeDefinition @'
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices; using Accessibility;
+public class TwCool {
+  delegate bool CB(IntPtr h, IntPtr l);
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L,T,R,B; }
+  [StructLayout(LayoutKind.Sequential)] public struct PT { public int X,Y; }
+  [StructLayout(LayoutKind.Sequential)] struct LII { public uint cb, t; }
+  [DllImport("user32.dll")] static extern bool EnumWindows(CB c, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, CB c, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int InternalGetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern int GetDlgCtrlID(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetParent(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h,uint m,IntPtr w,IntPtr l);
+  [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW")] static extern IntPtr SMT(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint t, out IntPtr r);
+  [DllImport("oleacc.dll")] static extern int AccessibleObjectFromWindow(IntPtr h,uint id,ref Guid g,[MarshalAs(UnmanagedType.IUnknown)] out object o);
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+  [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a,uint b,bool on);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(PT p);
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h,uint f);
+  [DllImport("user32.dll")] public static extern bool GetCursorPos(out PT p);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
+  [DllImport("user32.dll")] static extern void mouse_event(uint f,int x,int y,uint d,UIntPtr e);
+  [DllImport("user32.dll")] static extern void keybd_event(byte v,byte s,uint f,UIntPtr e);
+  [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LII l);
+  public static string Cls(IntPtr h){ var s=new StringBuilder(256); GetClassName(h,s,256); return s.ToString(); }
+  public static string Txt(IntPtr h){ var s=new StringBuilder(512); InternalGetWindowText(h,s,512); return s.ToString(); }
+  public static List<IntPtr> Top(uint pid){ var o=new List<IntPtr>(); EnumWindows((h,l)=>{ uint p; GetWindowThreadProcessId(h,out p); if(p==pid) o.Add(h); return true; },IntPtr.Zero); return o; }
+  public static List<IntPtr> Kids(IntPtr w){ var o=new List<IntPtr>(); EnumChildWindows(w,(h,l)=>{ o.Add(h); return true; },IntPtr.Zero); return o; }
+  public static int Q(IntPtr h,uint m,long w,long l){ IntPtr r; SMT(h,m,(IntPtr)w,(IntPtr)l,2,2000,out r); return (int)r.ToInt64(); }
+  static IAccessible Acc(IntPtr h){ var g=new Guid("618736E0-3C3D-11CF-810C-00AA00389B71"); object o; return AccessibleObjectFromWindow(h,0xFFFFFFFC,ref g,out o)==0 ? o as IAccessible : null; }
+  public static string RowDesc(IntPtr h,int i){ try{ return Acc(h).get_accDescription(i)??""; }catch{ return ""; } }
+  public static string RowName(IntPtr h,int i){ try{ return Acc(h).get_accName(i)??""; }catch{ return ""; } }
+  public static void SelectRow(IntPtr h,int i){ Acc(h).accSelect(3,i); }
+  public static uint IdleMs(){ var l=new LII(); l.cb=8; GetLastInputInfo(ref l); return (uint)Environment.TickCount-l.t; }
+  public static IntPtr RootAt(int x,int y){ var p=new PT(); p.X=x; p.Y=y; return GetAncestor(WindowFromPoint(p),2); }
+  public static bool Front(IntPtr h){ if(SetForegroundWindow(h) && GetForegroundWindow()==h) return true; uint d; uint f=GetWindowThreadProcessId(GetForegroundWindow(),out d), me=GetCurrentThreadId(); AttachThreadInput(me,f,true); BringWindowToTop(h); SetForegroundWindow(h); AttachThreadInput(me,f,false); System.Threading.Thread.Sleep(150); return GetForegroundWindow()==h; }
+  public static void Click(int x,int y){ SetCursorPos(x,y); mouse_event(2,0,0,0,UIntPtr.Zero); mouse_event(4,0,0,0,UIntPtr.Zero); }
+  public static void CtrlV(){ keybd_event(0x11,0,0,UIntPtr.Zero); keybd_event(0x56,0,0,UIntPtr.Zero); keybd_event(0x56,0,2,UIntPtr.Zero); keybd_event(0x11,0,2,UIntPtr.Zero); }
+}
+'@
+}
+
+$proc = Get-Process CoolMessenger -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $proc) { throw '쿨메신저가 켜져 있지 않아요. 쿨메신저에 로그인한 뒤 다시 해 주세요.' }
+$cp = [uint32]$proc.Id
+
+function Get-CoolChild([IntPtr]$W,[int]$Id){ [TwCool]::Kids($W) | Where-Object { [TwCool]::GetDlgCtrlID($_) -eq $Id } | Select-Object -First 1 }
+function Get-CoolMain { [TwCool]::Top($cp) | Where-Object { [TwCool]::Cls($_) -eq '#32770' -and [TwCool]::Txt($_) -eq 'COOLMESSENGER' } | Select-Object -First 1 }
+function Get-CoolManager { foreach($h in [TwCool]::Top($cp)){ if([TwCool]::IsWindowVisible($h) -and [TwCool]::Cls($h) -eq '#32770' -and [TwCool]::Txt($h) -match '메시지 관리함|안읽은 메시지' -and (Get-CoolChild $h 3195)){ return $h } } }
+function Get-CoolReply { [TwCool]::Top($cp) | Where-Object { [TwCool]::IsWindowVisible($_) -and [TwCool]::Cls($_) -eq '#32770' -and [TwCool]::Txt($_) -eq '메시지 전송' } }
+function Wait-Cool([scriptblock]$Test,[int]$Ms=5000){ $sw=[Diagnostics.Stopwatch]::StartNew(); while($sw.ElapsedMilliseconds -lt $Ms){ $r=& $Test; if($r){ return $r }; Start-Sleep -Milliseconds 50 } }
+function Invoke-CoolButton([IntPtr]$W,[int]$Id){
+  if ($Id -eq 3249) { throw '보내기 단추는 누르지 않아요.' }
+  $b = Get-CoolChild $W $Id; if (-not $b) { throw "쿨메신저 단추($Id)를 찾지 못했어요. 쿨메신저가 업데이트됐을 수 있어요." }
+  [void][TwCool]::PostMessageW([TwCool]::GetParent($b),0x111,[IntPtr]$Id,$b)   # WM_COMMAND, BN_CLICKED
+}
+$norm = { param($s) ($s -replace '\s+','') }
+
+# ---------- 메시지 관리함 열기 ----------
+$m = Get-CoolManager
+$opened = $false
+if (-not $m) {
+  $main = Get-CoolMain
+  if (-not $main) { throw '쿨메신저 메인 창을 찾지 못했어요. 쿨메신저에 로그인돼 있는지 확인해 주세요.' }
+  Invoke-CoolButton $main 3016
+  $m = Wait-Cool { Get-CoolManager }
+  $opened = $true
+}
+if (-not $m) { throw '쿨메신저 메시지 관리함이 열리지 않았어요.' }
+$list = Get-CoolChild $m 3195
+[void](Wait-Cool { [TwCool]::Q($list,0x1004,0,0) -gt 0 })   # LVM_GETITEMCOUNT
+
+# ---------- 쪽지 찾기: 받은 시각(+제목) 으로 정확히 1건 ----------
+$n = [Math]::Min(1000, [TwCool]::Q($list,0x1004,0,0)); $hit = @()
+for ($i = 1; $i -le $n; $i++) { if ([TwCool]::RowDesc($list,$i).Contains($req.recvAt)) { $hit += $i } }
+if ($hit.Count -gt 1 -and $req.title) {
+  $t = & $norm $req.title
+  $byTitle = @($hit | Where-Object { (& $norm ([TwCool]::RowName($list,$_) + [TwCool]::RowDesc($list,$_))).Contains($t) })
+  if ($byTitle.Count -eq 1) { $hit = $byTitle }
+}
+if ($hit.Count -eq 0) { throw '쿨메신저 메시지 관리함에서 이 쪽지를 찾지 못했어요. 관리함 목록이 걸러져 있거나 받은 쪽지함이 아닌 곳이 열려 있을 수 있어요.' }
+if ($hit.Count -ne 1) { throw "같은 시각에 받은 쪽지가 $($hit.Count)개라 어느 것인지 몰라 멈췄어요." }
+
+# ---------- 열기 (그 행 선택 → 쿨메신저가 읽음 처리) ----------
+$row = $hit[0]
+if (([TwCool]::Q($list,0x100C,-1,2) + 1) -ne $row) { [TwCool]::SelectRow($list,$row); Start-Sleep -Milliseconds 700 }
+if (([TwCool]::Q($list,0x100C,-1,2) + 1) -ne $row) { throw '쿨메신저에서 쪽지를 고르지 못했어요.' }
+
+if ($req.action -eq 'read') {
+  if ($opened) { Start-Sleep -Milliseconds 800; [void][TwCool]::PostMessageW($m,0x10,[IntPtr]::Zero,[IntPtr]::Zero) }   # 우리가 연 관리함은 닫음 (WM_CLOSE)
+  Done @{ ok = $true }
+}
+
+# ---------- 회신 (3314) → 답장창 ----------
+$before = @(Get-CoolReply | ForEach-Object { $_.ToInt64() })
+Invoke-CoolButton $m 3314
+$w = Wait-Cool { Get-CoolReply | Where-Object { $before -notcontains $_.ToInt64() } | Select-Object -First 1 }
+if (-not $w) { throw '쿨메신저 답장창이 열리지 않았어요.' }
+$body = Wait-Cool { [TwCool]::Kids($w) | Where-Object { [TwCool]::Cls($_) -eq 'Chrome_RenderWidgetHostHWND' } | Select-Object -First 1 }
+Start-Sleep -Milliseconds 500
+
+# ---------- 본문 붙여 넣기 (클립보드는 저장했다가 되돌림) ----------
+function Leave-Text([string]$why) {
+  # 붙여 넣지 못하면 글을 클립보드에 남겨 둠: 선생님이 본문에 Ctrl+V
+  try { [System.Windows.Forms.Clipboard]::SetText($req.text) } catch {}
+  [void][TwCool]::Front($w)
+  Done @{ ok = $true; pasted = $false; why = $why }
+}
+if (-not $body) { Leave-Text '본문 칸을 찾지 못함' }
+[void][TwCool]::SetProcessDPIAware()
+# 위젯 단추를 막 누른 참이라 손이 멈출 때까지 잠깐 기다림 (사용 중이면 붙여 넣지 않음)
+[void](Wait-Cool { [TwCool]::IdleMs() -ge 500 } 3000)
+if ([TwCool]::IdleMs() -lt 500) { Leave-Text '마우스·키보드 사용 중' }
+$r = New-Object TwCool+RECT; [void][TwCool]::GetWindowRect($body,[ref]$r); $x = $r.L + 40; $y = $r.T + 15
+if (-not [TwCool]::Front($w)) { Leave-Text '답장창을 앞으로 못 가져옴' }
+if (-not (Wait-Cool { [TwCool]::RootAt($x,$y) -eq $w } 1500)) { Leave-Text '본문 칸이 가려짐' }
+$old = New-Object System.Windows.Forms.DataObject; $src = [System.Windows.Forms.Clipboard]::GetDataObject(); $saved = 0; $lost = 0
+if ($src) { foreach ($f in $src.GetFormats($false)) { try { $d = $src.GetData($f,$false); if ($null -ne $d) { $old.SetData($f,$false,$d); $saved++ } else { $lost++ } } catch { $lost++ } } }
+if ($saved -eq 0 -and $lost -gt 0) { Leave-Text '클립보드를 저장하지 못함' }
+$pt = New-Object TwCool+PT; [void][TwCool]::GetCursorPos([ref]$pt)
+$pasted = $false
+try {
+  [System.Windows.Forms.Clipboard]::SetText($req.text)
+  [TwCool]::Click($x,$y); Start-Sleep -Milliseconds 250
+  if ([TwCool]::GetForegroundWindow() -eq $w) { [TwCool]::CtrlV(); Start-Sleep -Milliseconds 700; $pasted = $true }
+} finally {
+  if ($pasted) { if ($saved -gt 0) { [System.Windows.Forms.Clipboard]::SetDataObject($old,$true) } else { [System.Windows.Forms.Clipboard]::Clear() } }
+  [void][TwCool]::SetCursorPos($pt.X,$pt.Y)
+}
+if (-not $pasted) { Leave-Text '포커스를 잃음' }
+Done @{ ok = $true; pasted = $true }
