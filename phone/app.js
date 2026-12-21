@@ -400,7 +400,30 @@
       h('span', { class: 'txt' }, x.fav ? h('span', { class: 'star' }, '★ ') : '', x.gtd === 'wait' ? h('span', { class: 'who' }, `${x.who ? x.who + ' ' : ''}기다림 `) : null, x.text,
         x.hr ? h('span', { class: 'tag hr' }, '담임') : null,
         x.wait ? h('span', { class: 'tag send' }, 'PC로 보내는 중') : x.gtd === 'in' ? h('span', { class: 'tag' }, '수집함') : null),
+      x.msg ? h('button', { class: 'msg-btn', 'aria-label': '쪽지 원본 보기', onclick: () => showMsg(x) }, '✉') : null,
       x.due ? dueBadge(x.due) : null)));
+  }
+
+  // 쪽지에서 넣은 할 일 → 원래 쪽지 글 (PC가 할 일에 붙여 보낸 msg: from·title·at·body)
+  function fmtAt(s) {
+    const d = new Date(s);
+    if (!s || isNaN(d)) return s || '';
+    return `${d.getMonth() + 1}월 ${d.getDate()}일 (${DAYS[d.getDay()]}) ${d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}`;
+  }
+  function showMsg(x) {
+    const m = x.msg;
+    const close = () => { sheet.remove(); document.removeEventListener('keydown', esc); };
+    const esc = (e) => { if (e.key === 'Escape') close(); };
+    const sheet = h('div', { class: 'sheet', onclick: (e) => { if (e.target === sheet) close(); } },
+      h('div', { class: 'sheet-box msg-sheet', role: 'dialog', 'aria-label': '쪽지 원본' },
+        h('div', { class: 'msg-head' },
+          h('div', { class: 'msg-title' }, m.title || x.text),
+          h('div', { class: 'msg-meta' }, [m.from, fmtAt(m.at)].filter(Boolean).join(' · '))),
+        h('div', { class: 'msg-body' }, m.body || ''),
+        h('p', { class: 'msg-note' }, '글자만 보여요. 표·그림·첨부 파일은 PC 위젯의 📨에서 볼 수 있어요.'),
+        h('button', { class: 'cancel', onclick: close }, '닫기')));
+    document.addEventListener('keydown', esc);
+    document.body.append(sheet);
   }
 
   function renderWeek() {

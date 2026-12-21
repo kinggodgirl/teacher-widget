@@ -265,6 +265,16 @@ code { background: var(--soft); padding: 1px 5px; border-radius: 4px; }
 .sheet-box .cancel { text-align: center; color: var(--muted); }
 
 /* (아래 구역 뒤에도 있음) 글자판이 올라와 있을 때는 아래 탭을 감춰서 입력 칸·마감 단추가 가리지 않게 */
+/* 쪽지 원본 (할 일 ✉) */
+.todos .msg-btn { flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--soft); color: var(--ink); font-size: 16px; line-height: 1; padding: 0; }
+.todos .msg-btn:active { filter: brightness(.92); }
+.msg-sheet { max-height: 85vh; display: flex; flex-direction: column; }
+.msg-head { padding: 4px 12px 10px; border-bottom: 1px solid var(--hair); }
+.msg-title { font-weight: 700; font-size: 17px; word-break: break-word; }
+.msg-meta { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.msg-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px; font-size: 15px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; user-select: text; -webkit-user-select: text; }
+.msg-note { font-size: 12px; color: var(--muted); margin: 0; padding: 6px 12px; }
+
 body:has(.add-in:focus) #tabs { display: none; }
 
 
