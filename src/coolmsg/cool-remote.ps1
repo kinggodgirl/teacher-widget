@@ -2,7 +2,9 @@
 # 쿨메신저 5.73.80.2 에서 확인한 창 구조 (2026-12-21, 선생님 PC):
 #   메인 창 '#32770' 제목 'COOLMESSENGER', 메시지 관리함 단추 3016
 #   메시지 관리함 '#32770' 제목 '메시지 관리함' 또는 'N개의 안읽은 메시지', 쪽지 목록 SysListView32 3195,
-#     행의 MSAA 설명(accDescription)에 받은 시각이 들어 있음, 회신 단추 3314
+#     행의 MSAA 설명(accDescription)에 받은 시각이 들어 있음, 열린 쪽지 제목 Edit 4362, 회신 단추 3314,
+#     받은 쪽지함 전체로 바꾸기 4338→4337, 잠기면 '잠금풀기' 창
+#   관리함이 닫혀 있다가 열리면 맨 위 안 읽은 쪽지를 저절로 엶(읽음 처리) → 다른 안 읽은 쪽지가 있으면 열지 않음
 #   답장창 '#32770' 제목 '메시지 전송', 본문은 내장 브라우저(Chrome_RenderWidgetHostHWND), 보내기 3249(절대 누르지 않음)
 # 인자: base64(UTF-8 JSON) { action:'read'|'reply', recvAt:'YYYY/MM/DD hh:mm:ss', title, text, othersUnread }
 # 결과: 마지막 줄에 JSON 한 줄 { ok, error?, pasted? }
@@ -58,7 +60,11 @@ public class TwCool {
   static IAccessible Acc(IntPtr h){ var g=new Guid("618736E0-3C3D-11CF-810C-00AA00389B71"); object o; return AccessibleObjectFromWindow(h,0xFFFFFFFC,ref g,out o)==0 ? o as IAccessible : null; }
   public static string RowDesc(IntPtr h,int i){ try{ return Acc(h).get_accDescription(i)??""; }catch{ return ""; } }
   public static string RowName(IntPtr h,int i){ try{ return Acc(h).get_accName(i)??""; }catch{ return ""; } }
-  public static void SelectRow(IntPtr h,int i){ Acc(h).accSelect(3,i); }
+  [DllImport("user32.dll")] static extern bool ScreenToClient(IntPtr h,ref PT p);
+  [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="SendMessageTimeoutW")] static extern IntPtr SMTS(IntPtr h, uint m, IntPtr w, StringBuilder l, uint f, uint t, out IntPtr r);
+  public static string EditText(IntPtr h){ var s=new StringBuilder(1024); IntPtr r; SMTS(h,0x0D,(IntPtr)1024,s,2,2000,out r); return s.ToString(); }
+  // 줄 선택(accSelect)만으로는 쪽지가 열리지 않아서 그 줄을 실제로 누름 (WM_LBUTTONDOWN/UP)
+  public static bool ClickRow(IntPtr h,int i){ int l,t,w,hh; Acc(h).accLocation(out l,out t,out w,out hh,i); var p=new PT(); p.X=l+30; p.Y=t+hh/2; ScreenToClient(h,ref p); RECT r; GetWindowRect(h,out r); if(hh<=0||p.Y<20||p.Y>r.B-r.T) return false; var lp=(IntPtr)((p.Y<<16)|(p.X&0xFFFF)); PostMessageW(h,0x201,(IntPtr)1,lp); PostMessageW(h,0x202,IntPtr.Zero,lp); return true; }
   public static uint IdleMs(){ var l=new LII(); l.cb=8; GetLastInputInfo(ref l); return (uint)Environment.TickCount-l.t; }
   public static IntPtr RootAt(int x,int y){ var p=new PT(); p.X=x; p.Y=y; return GetAncestor(WindowFromPoint(p),2); }
   public static bool Front(IntPtr h){ if(SetForegroundWindow(h) && GetForegroundWindow()==h) return true; uint d; uint f=GetWindowThreadProcessId(GetForegroundWindow(),out d), me=GetCurrentThreadId(); AttachThreadInput(me,f,true); BringWindowToTop(h); SetForegroundWindow(h); AttachThreadInput(me,f,false); System.Threading.Thread.Sleep(150); return GetForegroundWindow()==h; }
@@ -84,12 +90,15 @@ function Invoke-CoolButton([IntPtr]$W,[int]$Id){
 }
 $norm = { param($s) ($s -replace '\s+','') }
 
+# ---------- 잠금 확인 ----------
+if ([TwCool]::Top($cp) | Where-Object { [TwCool]::IsWindowVisible($_) -and [TwCool]::Cls($_) -eq '#32770' -and [TwCool]::Txt($_) -eq '잠금풀기' }) { throw '쿨메신저가 잠겨 있어요. 잠금을 풀고 다시 해 주세요.' }
+
 # ---------- 메시지 관리함 열기 ----------
 $m = Get-CoolManager
 $opened = $false
 if (-not $m) {
   # 관리함을 새로 열면 쿨메신저가 맨 위 안 읽은 쪽지를 저절로 열어 버림 → 다른 안 읽은 쪽지가 있으면 열지 않음
-  if ([int]$req.othersUnread -gt 0) { throw "쿨메신저에 안 읽은 쪽지가 $($req.othersUnread)개 더 있어서, 관리함을 열면 그 쪽지까지 읽음이 될 수 있어요. 쿨메신저 메시지 관리함을 먼저 열어 두고 다시 해 주세요." }
+  if ([int]$req.othersUnread -gt 0) { throw "쿨메신저에 안 읽은 쪽지가 $($req.othersUnread)개 더 있어서, 관리함을 열면 그 쪽지까지 읽음이 될 수 있어 멈췄어요. 쿨메신저에서 직접 확인해 주세요. (쿨메신저 메시지 관리함이 열려 있을 때는 고른 쪽지만 열 수 있어요)" }
   $main = Get-CoolMain
   if (-not $main) { throw '쿨메신저 메인 창을 찾지 못했어요. 쿨메신저에 로그인돼 있는지 확인해 주세요.' }
   Invoke-CoolButton $main 3016
@@ -100,25 +109,46 @@ if (-not $m) { throw '쿨메신저 메시지 관리함이 열리지 않았어요
 $list = Get-CoolChild $m 3195
 [void](Wait-Cool { [TwCool]::Q($list,0x1004,0,0) -gt 0 })   # LVM_GETITEMCOUNT
 
-# ---------- 쪽지 찾기: 받은 시각(+제목) 으로 정확히 1건 ----------
-$n = [Math]::Min(1000, [TwCool]::Q($list,0x1004,0,0)); $hit = @()
-for ($i = 1; $i -le $n; $i++) { if ([TwCool]::RowDesc($list,$i).Contains($req.recvAt)) { $hit += $i } }
-if ($hit.Count -gt 1 -and $req.title) {
-  $t = & $norm $req.title
-  $byTitle = @($hit | Where-Object { (& $norm ([TwCool]::RowName($list,$_) + [TwCool]::RowDesc($list,$_))).Contains($t) })
-  if ($byTitle.Count -eq 1) { $hit = $byTitle }
+# ---------- 쪽지 찾기: 받은 쪽지함에서 받은 시각(+제목) 으로 정확히 1건 ----------
+# 첫 열 머리글이 '보낸사람'이면 받은 쪽지함, '받은사람'이면 보낸 쪽지함
+function Test-Received { $hd = [TwCool]::Kids($list) | Select-Object -First 1; $hd -and [TwCool]::RowName($hd,1) -eq '보낸사람' }
+function Find-Rows {
+  $n = [Math]::Min(1000, [TwCool]::Q($list,0x1004,0,0)); $found = @()
+  for ($i = 1; $i -le $n; $i++) { if ([TwCool]::RowDesc($list,$i).Contains($req.recvAt)) { $found += $i } }
+  if ($found.Count -gt 1 -and $req.title) {
+    $t = & $norm $req.title
+    $byTitle = @($found | Where-Object { (& $norm ([TwCool]::RowName($list,$_) + [TwCool]::RowDesc($list,$_))).Contains($t) })
+    if ($byTitle.Count -eq 1) { $found = $byTitle }
+  }
+  ,$found
 }
-if ($hit.Count -eq 0) { throw '쿨메신저 메시지 관리함에서 이 쪽지를 찾지 못했어요. 관리함 목록이 걸러져 있거나 받은 쪽지함이 아닌 곳이 열려 있을 수 있어요.' }
+$hit = @()
+if (Test-Received) { $hit = Find-Rows }
+if ($hit.Count -eq 0) {
+  # 막 연 관리함은 안 읽은 쪽지만 보여 주고, 보낸 쪽지함이 열려 있을 수도 있음 → 받은 쪽지 전체로 바꿔서 다시 찾기
+  Invoke-CoolButton $m 4338; Start-Sleep -Milliseconds 1200
+  Invoke-CoolButton $m 4337; Start-Sleep -Milliseconds 1200
+  $list = Get-CoolChild $m 3195
+  [void](Wait-Cool { [TwCool]::Q($list,0x1004,0,0) -gt 0 })
+  if (-not (Test-Received)) { throw '쿨메신저 받은 쪽지함을 열지 못했어요.' }
+  $hit = Find-Rows
+}
+if ($hit.Count -eq 0) { throw '쿨메신저 메시지 관리함에서 이 쪽지를 찾지 못했어요. 관리함 목록이 걸러져 있을 수 있어요.' }
 if ($hit.Count -ne 1) { throw "같은 시각에 받은 쪽지가 $($hit.Count)개라 어느 것인지 몰라 멈췄어요." }
 
-# ---------- 열기 (그 행 선택 → 쿨메신저가 읽음 처리) ----------
+# ---------- 열기: 그 줄을 눌러 쿨메신저가 열게 함 (→ 읽음 처리) ----------
+# 이미 선택된 줄이어도 꼭 누름. 열린 쪽지 제목이 그 줄과 맞는지 확인해야 엉뚱한 쪽지에 답장하지 않음
 $row = $hit[0]
-if (([TwCool]::Q($list,0x100C,-1,2) + 1) -ne $row) { [TwCool]::SelectRow($list,$row); Start-Sleep -Milliseconds 700 }
-if (([TwCool]::Q($list,0x100C,-1,2) + 1) -ne $row) { throw '쿨메신저에서 쪽지를 고르지 못했어요.' }
-if (-not [TwCool]::RowDesc($list,$row).Contains($req.recvAt)) { throw '그 사이 쿨메신저 목록이 바뀌어 멈췄어요. 다시 해 주세요.' }   # 새 쪽지로 행이 밀렸을 때 다른 쪽지를 열지 않게
+[void][TwCool]::Q($list,0x1013,$row-1,0)   # LVM_ENSUREVISIBLE
+if (-not [TwCool]::RowDesc($list,$row).Contains($req.recvAt)) { throw '그 사이 쿨메신저 목록이 바뀌어 멈췄어요. 다시 해 주세요.' }
+if (-not [TwCool]::ClickRow($list,$row)) { throw '쿨메신저 메시지 관리함이 최소화돼 있으면 펼친 뒤 다시 해 주세요.' }
+Start-Sleep -Milliseconds 400
+$titleBox = Get-CoolChild $m 4362
+$shown = Wait-Cool { $x = [TwCool]::EditText($titleBox).Trim(); ([TwCool]::Q($list,0x100C,-1,2) + 1) -eq $row -and $x -and [TwCool]::RowDesc($list,$row).Contains($x) } 2500
+if (-not $shown -or -not [TwCool]::RowDesc($list,$row).Contains($req.recvAt)) { throw '고른 쪽지가 열렸는지 확인되지 않아 멈췄어요.' }
 
 if ($req.action -eq 'read') {
-  if ($opened) { Start-Sleep -Milliseconds 800; [void][TwCool]::PostMessageW($m,0x10,[IntPtr]::Zero,[IntPtr]::Zero) }   # 우리가 연 관리함은 닫음 (WM_CLOSE)
+  # 관리함은 닫지 않고 둠: 다시 열 때 맨 위 안 읽은 쪽지가 저절로 읽음이 되는 걸 피하려고
   Done @{ ok = $true }
 }
 
