@@ -1,0 +1,8 @@
+/* 쿨메신저 읽음·답장 (coolmsg/reply.js) */
+.cr-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #e5484d; margin-right: 5px; flex: none; }
+.cool-msg.unread .cm-title { font-weight: 700; }
+.cr-reply { display: flex; gap: 6px; align-items: stretch; margin-top: 8px; }
+.cr-text { flex: 1; resize: vertical; min-height: 52px; font: inherit; font-size: 12px; padding: 6px 8px; }
+.cr-send { white-space: nowrap; align-self: flex-end; }
+.cr-note { font-size: 11px; color: var(--muted); min-height: 14px; margin-top: 4px; }
+.cr-note .link { margin-left: 4px; }
