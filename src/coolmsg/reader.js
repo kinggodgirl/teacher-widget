@@ -255,4 +255,18 @@ function isUnread(key, { customDir } = {}) {
   } catch { return null; }
 }
 
-module.exports = { readRecent, isUnread, readOne, findDb, fileStamp, decodeBody, parseAttachFull, _recentPart: recentPart };
+// 쿨메신저에서 아직 안 읽은 쪽지 번호들 (지운 쪽지 빼고)
+function unreadKeys({ customDir } = {}) {
+  const file = findDb(customDir);
+  if (!file) return [];
+  try {
+    return withCopy(file, (db) => {
+      const cols = new Set(db.prepare('PRAGMA table_info(tbl_recv)').all().map((r) => r.name));
+      if (!cols.has('IsUnRead')) return [];
+      const where = cols.has('DeletedDate') ? 'AND DeletedDate IS NULL' : '';
+      return db.prepare(`SELECT MessageKey k FROM tbl_recv WHERE IsUnRead <> 0 ${where}`).all().map((r) => Number(r.k));
+    });
+  } catch { return null; }
+}
+
+module.exports = { readRecent, isUnread, unreadKeys, readOne, findDb, fileStamp, decodeBody, parseAttachFull, _recentPart: recentPart };

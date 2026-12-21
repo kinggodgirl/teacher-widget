@@ -23,5 +23,6 @@ assert.strictEqual(reader.isUnread(2, { customDir: dir }), true);
 assert.strictEqual(reader.isUnread(1, { customDir: dir }), false);
 assert.strictEqual(reader.isUnread(99, { customDir: dir }), null);
 assert.strictEqual(reader.readOne(2, { customDir: dir }).receiveRaw.slice(0, 19), '2026/12/21 10:26:52');
+assert.deepStrictEqual(reader.unreadKeys({ customDir: dir }), [2]);
 fs.rmSync(dir, { recursive: true, force: true });
 console.log('coolmsg-unread ok');

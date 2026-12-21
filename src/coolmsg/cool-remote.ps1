@@ -4,7 +4,7 @@
 #   메시지 관리함 '#32770' 제목 '메시지 관리함' 또는 'N개의 안읽은 메시지', 쪽지 목록 SysListView32 3195,
 #     행의 MSAA 설명(accDescription)에 받은 시각이 들어 있음, 회신 단추 3314
 #   답장창 '#32770' 제목 '메시지 전송', 본문은 내장 브라우저(Chrome_RenderWidgetHostHWND), 보내기 3249(절대 누르지 않음)
-# 인자: base64(UTF-8 JSON) { action:'read'|'reply', recvAt:'YYYY/MM/DD hh:mm:ss', title, text }
+# 인자: base64(UTF-8 JSON) { action:'read'|'reply', recvAt:'YYYY/MM/DD hh:mm:ss', title, text, othersUnread }
 # 결과: 마지막 줄에 JSON 한 줄 { ok, error?, pasted? }
 param([Parameter(Mandatory=$true)][string]$Arg)
 $ErrorActionPreference = 'Stop'
@@ -88,6 +88,8 @@ $norm = { param($s) ($s -replace '\s+','') }
 $m = Get-CoolManager
 $opened = $false
 if (-not $m) {
+  # 관리함을 새로 열면 쿨메신저가 맨 위 안 읽은 쪽지를 저절로 열어 버림 → 다른 안 읽은 쪽지가 있으면 열지 않음
+  if ([int]$req.othersUnread -gt 0) { throw "쿨메신저에 안 읽은 쪽지가 $($req.othersUnread)개 더 있어서, 관리함을 열면 그 쪽지까지 읽음이 될 수 있어요. 쿨메신저 메시지 관리함을 먼저 열어 두고 다시 해 주세요." }
   $main = Get-CoolMain
   if (-not $main) { throw '쿨메신저 메인 창을 찾지 못했어요. 쿨메신저에 로그인돼 있는지 확인해 주세요.' }
   Invoke-CoolButton $main 3016
@@ -113,6 +115,7 @@ if ($hit.Count -ne 1) { throw "같은 시각에 받은 쪽지가 $($hit.Count)�
 $row = $hit[0]
 if (([TwCool]::Q($list,0x100C,-1,2) + 1) -ne $row) { [TwCool]::SelectRow($list,$row); Start-Sleep -Milliseconds 700 }
 if (([TwCool]::Q($list,0x100C,-1,2) + 1) -ne $row) { throw '쿨메신저에서 쪽지를 고르지 못했어요.' }
+if (-not [TwCool]::RowDesc($list,$row).Contains($req.recvAt)) { throw '그 사이 쿨메신저 목록이 바뀌어 멈췄어요. 다시 해 주세요.' }   # 새 쪽지로 행이 밀렸을 때 다른 쪽지를 열지 않게
 
 if ($req.action -eq 'read') {
   if ($opened) { Start-Sleep -Milliseconds 800; [void][TwCool]::PostMessageW($m,0x10,[IntPtr]::Zero,[IntPtr]::Zero) }   # 우리가 연 관리함은 닫음 (WM_CLOSE)
@@ -121,6 +124,7 @@ if ($req.action -eq 'read') {
 
 # ---------- 회신 (3314) → 답장창 ----------
 $before = @(Get-CoolReply | ForEach-Object { $_.ToInt64() })
+if (-not [TwCool]::RowDesc($list,$row).Contains($req.recvAt)) { throw '그 사이 쿨메신저 목록이 바뀌어 멈췄어요. 다시 해 주세요.' }   # 새 쪽지로 행이 밀렸을 때 다른 쪽지를 열지 않게
 Invoke-CoolButton $m 3314
 $w = Wait-Cool { Get-CoolReply | Where-Object { $before -notcontains $_.ToInt64() } | Select-Object -First 1 }
 if (-not $w) { throw '쿨메신저 답장창이 열리지 않았어요.' }

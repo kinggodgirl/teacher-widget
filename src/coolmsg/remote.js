@@ -59,7 +59,8 @@ function init({ customDir }) {
     if (!r.ok) return r;
     const recvAt = String(r.receiveRaw || '').slice(0, 19);
     if (!/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}$/.test(recvAt)) return { ok: false, error: '쪽지 받은 시각을 읽지 못했어요.' };
-    return { ok: true, find: { recvAt, title: r.title } };
+    const othersUnread = reader.unreadKeys({ customDir: customDir() }).filter((k) => k !== Number(key)).length;
+    return { ok: true, find: { recvAt, title: r.title, othersUnread } };
   };
 
   ipcMain.handle('coolmsg:markRead', (_e, m) => queue(async () => {
