@@ -47,4 +47,42 @@ function locate(dirs, name, size) {
   return hit || full.find((p) => path.basename(p).toLowerCase() === safe.toLowerCase()) || full[0] || null;
 }
 
-module.exports = { coolDownPath, locate };
+// ---------- 달별 폴더로 나눠 담기 ----------
+// 선생님 폴더 구조: <저장 폴더>\10_12월\{기본,중요,참조} (3월이 01, 다음 해 2월이 12)
+const SLOTS = [
+  { icon: '📁', name: '기본' },
+  { icon: '❗', name: '중요' },
+  { icon: '📖', name: '참조' },
+];
+const MONTH_RE = /^\d+[_ .-]*(\d{1,2})월$/;
+const subdirs = (dir) => { try { return fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name); } catch { return []; } };
+
+// 그 달 폴더 이름: 이미 있으면 그것, 없으면 같은 규칙으로 지음
+function monthDirName(base, month) {
+  const have = subdirs(base).find((n) => { const m = n.match(MONTH_RE); return m && Number(m[1]) === month; });
+  return have || `${String(((month + 9) % 12) + 1).padStart(2, '0')}_${month}월`;
+}
+
+// 달별 폴더와 그 바로 아래 폴더들 (나눠 담은 뒤 원본을 지워도 쪽지에서 찾아 열 수 있게)
+function monthDirs(base) {
+  if (!base) return [];
+  return subdirs(base).filter((n) => MONTH_RE.test(n))
+    .flatMap((n) => [path.join(base, n), ...subdirs(path.join(base, n)).map((s) => path.join(base, n, s))]);
+}
+
+// src 를 base 의 그 달 폴더 아래 slot 폴더로 복사. 덮어쓰지 않음: 이름과 크기가 같으면 이미 있는 것으로 보고,
+// 이름만 같으면 '이름 (2).hwp' 로 넣음
+function copyToSlot(src, base, date, slot) {
+  const dir = path.join(base, monthDirName(base, date.getMonth() + 1), slot.name);
+  fs.mkdirSync(dir, { recursive: true });
+  const name = path.basename(src); const ext = path.extname(name); const stem = name.slice(0, name.length - ext.length);
+  const size = sizeOf(src);
+  for (let i = 1; i < 100; i++) {
+    const to = path.join(dir, i === 1 ? name : `${stem} (${i})${ext}`);
+    if (sizeOf(to) === size) return { path: to, already: true };
+    try { fs.copyFileSync(src, to, fs.constants.COPYFILE_EXCL); return { path: to, already: false }; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+  }
+  throw new Error('같은 이름의 파일이 너무 많아요.');
+}
+
+module.exports = { coolDownPath, locate, SLOTS, monthDirName, monthDirs, copyToSlot };
