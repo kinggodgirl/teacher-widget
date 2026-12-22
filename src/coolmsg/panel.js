@@ -39,6 +39,7 @@
     if (item.msgKey) {
       state.coolmsgAdded = [...(state.coolmsgAdded || []), item.msgKey].slice(-300);
       save('coolmsgAdded');
+      window.CoolSort?.dropDone(item.msgKey); // 완료로 뒀던 쪽지를 다시 할 일로
     }
     renderList();
     showTab('checklist');
@@ -197,12 +198,15 @@
       r = found.r;
     }
     if (favOnly) r = { ok: true, seenKey: Infinity, messages: [...favList()].sort((a, b) => b.key - a.key) };
+    const kept = !deep && !favOnly && window.CoolSort?.stored(); // 완료 갈래 (검색 중이면 전체에서 찾은 결과를 보여 줌)
+    if (kept) r = { ok: true, seenKey: Infinity, messages: kept };
     if (!r) return;
     if (!r.ok) { box.append(el('p', 'cool-empty', r.error)); return; }
     const added = new Set(state.coolmsgAdded || []);
-    let msgs = deep ? r.messages : r.messages.filter((m) => !q || `${m.sender} ${m.title} ${m.text}`.includes(q));
-    // 할 일·참고·넘김 분류 (coolmsg/sort.js): 지금 고른 갈래만, 급한 순으로. 검색 결과는 갈래 없이 최근 순.
-    if (window.CoolSort) msgs = CoolSort.arrange(msgs, { added, favOnly, search: deep });
+    const hit = (m) => !q || `${m.sender} ${m.title} ${m.text}`.includes(q);
+    let msgs = deep ? r.messages : r.messages.filter(hit);
+    // 할 일·참고·넘김·완료 분류 (coolmsg/sort.js): 지금 고른 갈래만, 급한 순으로. 검색 결과는 갈래 없이 최근 순.
+    if (window.CoolSort) msgs = CoolSort.arrange(msgs, { added, favOnly, search: deep, recent: (lastList?.messages || []).filter(hit) });
     if (deep) {
       const from = r.first ? ` (${fmtDay(r.first)}부터 받은 ${r.all.toLocaleString()}개 중)` : '';
       box.append(el('p', 'cool-found', r.total ? `${r.total.toLocaleString()}개 찾았어요${from}. 최근 것부터.` : `찾는 쪽지가 없어요${from}.`));
@@ -212,6 +216,9 @@
       box.append(el('p', 'cool-empty', q ? '찾는 쪽지가 없어요.' : window.CoolSort?.emptyText(favOnly) || (favOnly ? '별표한 쪽지가 없어요. 쪽지의 ☆ 를 누르면 여기에 모여요.' : '받은 쪽지가 없어요.')));
       return;
     }
+    // 완료는 많이 쌓이므로 최근 것만 그리고, 나머지는 검색으로 찾음
+    const older = kept ? msgs.length - 100 : 0;
+    if (older > 0) msgs = msgs.slice(0, 100);
     const thisYear = new Date().getFullYear();
     for (const m of msgs) {
       m.files = m.files || [];
@@ -250,6 +257,7 @@
       more.addEventListener('click', searchMore);
       box.appendChild(more);
     }
+    if (older > 0) box.append(el('p', 'cool-empty', `이전에 끝낸 쪽지 ${older}개는 위 검색 칸에서 찾을 수 있어요.`));
   }
 
   // ---------- 쪽지 자세히 보기 (목록에서 두 번 누르기) ----------
