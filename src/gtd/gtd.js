@@ -10,9 +10,7 @@
 // renderer.js 의 renderList 가 Gtd.decorate(li, item) 를 부릅니다. 값: 할 일의 gtd·who·hr·doneAt, data.json 의 gtdReview { last, first }
 (function () {
   const $ = (s) => document.querySelector(s);
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const pad = (n) => String(n).padStart(2, '0');
-  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const { el, iso: ymd } = window.TW;
   const todayStr = () => ymd(new Date());
 
   const VIEWS = [

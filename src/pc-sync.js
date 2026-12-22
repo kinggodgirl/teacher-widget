@@ -12,6 +12,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const crypto = require('crypto');
+const { writeAtomic } = require('./store');
 
 const SUBDIR = 'pc-sync';
 const TOMB_DAYS = 90; // 지운 기록은 90일 지나면 잊음
@@ -181,9 +182,14 @@ function init({ ipcMain, app, dialog, getData, saveData, getWin }) {
     return meta;
   }
   function saveMeta() {
-    const tmp = metaFile() + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(meta), 'utf8');
-    fs.renameSync(tmp, metaFile());
+    try { writeAtomic(metaFile(), JSON.stringify(meta)); } catch (e) { console.error('합치기 기록을 쓰지 못함:', e.message); } // 다음에 바뀔 때 다시 씀
+  }
+  // 자료 파일이 새것이거나 백업으로 되살린 것일 때 (main.js): 없어진 항목을 '지운 것'으로 다른 PC에 퍼뜨리지 않게
+  // 항목별 기록을 버리고 처음 켠 것처럼 합칩니다. 다른 PC에 있던 것은 다시 받아 옵니다.
+  function resetMeta() {
+    if (!fs.existsSync(metaFile())) return;
+    meta = { id: loadMeta().id, items: {}, tomb: {}, started: false };
+    saveMeta();
   }
 
   // 이 PC에서 바뀐 것 찾아 시각 붙이기
@@ -253,14 +259,20 @@ function init({ ipcMain, app, dialog, getData, saveData, getWin }) {
       for (const k of Object.keys(r.set)) { const i = total.del.indexOf(k); if (i >= 0) total.del.splice(i, 1); }
       seenFiles[f] = mt;
     }
-    saveMeta();
     const n = Object.keys(total.set).length + total.del.length;
-    if (!n) return;
+    if (!n) { saveMeta(); return; }
+    applyToScreen(total, n);
+  }
+
+  // 합친 것을 자료에 넣고 화면을 다시 엶
+  function applyToScreen(total, n) {
     const data = getData();
     apply(data, total);
     // 화면 다시 열기 전까지 옛 화면이 보내는 저장은 무시 (지운 것으로 잘못 기록되지 않게)
     applying = true;
+    // 자료를 먼저, 기록은 나중에: 거꾸로 하면 그 사이에 꺼졌을 때 받은 항목을 이 PC에서 지운 것으로 오해함
     saveData(data);
+    saveMeta();
     last.merged = n; last.mergedAt = Date.now();
     const w = getWin();
     if (w && !w.isDestroyed()) {
@@ -286,20 +298,8 @@ function init({ ipcMain, app, dialog, getData, saveData, getWin }) {
     for (const [k, it] of Object.entries(src.items || {})) m.items[k] = { h: hash(it.v), t: it.t };
     // 지운 것으로 퍼지지 않게, 이 PC에만 있던 것은 기록 없이 지움
     for (const k of del) delete m.tomb[k];
-    saveMeta();
-    const data = getData();
-    apply(data, { set, del });
-    applying = true;
-    saveData(data);
-    last.merged = Object.keys(set).length + del.length; last.mergedAt = Date.now();
     seenFiles = {};
-    const w = getWin();
-    if (w && !w.isDestroyed()) {
-      w.webContents.once('did-finish-load', () => setTimeout(() => { applying = false; sendStatus(); }, 1500));
-      w.webContents.reload();
-      setTimeout(() => { applying = false; }, 15000);
-    } else applying = false;
-    writeSoon();
+    applyToScreen({ set, del }, Object.keys(set).length + del.length);
     return { ok: true, from: src.name || '다른 PC' };
   }
 
@@ -349,7 +349,7 @@ function init({ ipcMain, app, dialog, getData, saveData, getWin }) {
   });
   ipcMain.handle('pcsync:open', () => { if (cfg().dir) require('electron').shell.openPath(cfg().dir); });
 
-  return { changed, start, onRendererSave, ensureIds, check, writeMine };
+  return { changed, start, onRendererSave, ensureIds, resetMeta, check, writeMine };
 }
 
 module.exports = { init, collect, stamp, merge, apply, exportDoc, ensureIds, hash };

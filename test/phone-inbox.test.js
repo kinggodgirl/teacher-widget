@@ -3,7 +3,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { parseOp, readInbox, removeFiles, SUBDIR } = require('../src/phone-inbox');
+const { init, parseOp, readInbox, removeFiles, SUBDIR } = require('../src/phone-inbox');
 
 const id = 1766055000000123;
 assert.deepStrictEqual(parseOp(JSON.stringify({ type: 'teacher-widget-op', op: 'add', id, text: '  견적 전화 ', due: '2026-12-21', at: '2026-12-18T11:00:00Z' })),
@@ -38,5 +38,15 @@ assert.deepStrictEqual(got.map((f) => f.name), ['a.json', 'b.json', 'c.json']);
 assert.strictEqual(got[2].op, null);
 removeFiles(dir, ['a.json', '../note.txt', 'note.txt']);
 assert.deepStrictEqual(fs.readdirSync(path.join(dir, SUBDIR)).sort(), ['b.json', 'c.json', 'note.txt']);
+
+// 화면이 반영했어도 자료 파일에 쓰기 전에는 받은 파일을 지우지 않음 (그 사이 꺼지면 사라지므로)
+let written = false;
+const handlers = {};
+init({ ipcMain: { handle: (k, f) => { handlers[k] = f; } }, getData: () => ({ settings: { phoneSync: { on: true, dir } } }), getWin: () => null, flush: () => written });
+handlers['phoneInbox:applied'](null, ['b.json']);
+assert.ok(fs.existsSync(path.join(dir, SUBDIR, 'b.json')));
+written = true;
+handlers['phoneInbox:applied'](null, ['b.json']);
+assert.ok(!fs.existsSync(path.join(dir, SUBDIR, 'b.json')));
 fs.rmSync(dir, { recursive: true, force: true });
 console.log('all ok');

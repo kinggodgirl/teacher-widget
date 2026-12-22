@@ -9,7 +9,7 @@
 // panel.js 의 renderMessages / showDetail 이 window.CoolSort 를 부릅니다.
 (function () {
   const $ = (s) => document.querySelector(s);
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const { el } = window.TW;
   const C = () => window.CoolMsg;
 
   const VIEWS = [

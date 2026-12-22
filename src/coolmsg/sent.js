@@ -4,7 +4,7 @@
 // 읽기: main.js 의 coolmsg:sent (reader.js readSent)
 (function () {
   const $ = (s) => document.querySelector(s);
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const { el } = window.TW;
   const panel = $('#coolPanel'); const bar = panel?.querySelector('.cs-views');
   if (!bar || !window.api.coolSent) return;
   let last = null;

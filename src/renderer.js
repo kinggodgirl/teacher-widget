@@ -16,8 +16,7 @@ let state = {
 
 const $ = (s) => document.querySelector(s);
 const save = (key) => window.api.save({ [key]: state[key] });
-const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
-const toMin = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
+const { debounce, toMin, hhmm } = window.TW;
 
 // ---------- 탭 ----------
 function showTab(name) {
@@ -127,8 +126,7 @@ function applyImported(res) {
     else if (t && t.length === 1) times[i] = [t[0], (times[i] || [t[0], t[0]])[1]];
     else if (!times[i]) {
       const prev = toMin(times[i - 1][1]) + 10;
-      const fmt = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-      times[i] = [fmt(prev), fmt(prev + 45)];
+      times[i] = [hhmm(prev), hhmm(prev + 45)];
     }
   }
   times.length = Math.max(res.periods, 1);
@@ -231,8 +229,7 @@ const saveSettings = () => save('settings');
 $('#addPeriod').addEventListener('click', () => {
   const last = state.settings.times.at(-1) || ['09:00', '09:00'];
   const s = toMin(last[1]) + 10, e = s + 45;
-  const fmt = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-  state.settings.times.push([fmt(s), fmt(e)]);
+  state.settings.times.push([hhmm(s), hhmm(e)]);
   saveSettings(); renderSettings(); renderTimetable();
 });
 $('#removePeriod').addEventListener('click', () => {

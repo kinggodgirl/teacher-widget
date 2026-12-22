@@ -7,7 +7,7 @@
   const api = window.api;
   const MAX = 20;
   const opened = new Set(); // 목록을 펼친 할 일 id (다시 그려도 펼친 채로)
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const { el } = window.TW;
   const clean = (s) => String(s || '').trim().replace(/^["']|["']$/g, '').trim();
   const isWeb = (s) => /^https?:\/\//i.test(s);
   const looksLikeLink = (s) => isWeb(s) || /^file:\/\//i.test(s) || /^[a-zA-Z]:[\\/]/.test(s) || /^\\\\[^\\]/.test(s);

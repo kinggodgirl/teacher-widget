@@ -3,6 +3,7 @@
 const { BrowserWindow, ipcMain, globalShortcut, screen } = require('electron');
 const path = require('path');
 const reader = require('./reader');
+const dbCopy = require('./db-copy');
 const { captureText } = require('./capture');
 
 const DEFAULT_HOTKEY = 'Control+Alt+T';
@@ -119,10 +120,11 @@ function init({ getWin, getData, saveData }) {
   return {
     start() {
       registerHotkey(hotkeySetting());
+      dbCopy.cleanOldCopies();
       setTimeout(poll, 5000);
       setInterval(poll, POLL_MS);
     },
-    stop() { globalShortcut.unregisterAll(); },
+    stop() { globalShortcut.unregisterAll(); dbCopy.dropCopy(); },
     poll,
   };
 }

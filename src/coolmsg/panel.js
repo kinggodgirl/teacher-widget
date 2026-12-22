@@ -6,7 +6,7 @@
 // renderer.js 의 state / save / renderList 를 씁니다.
 (function () {
   const $ = (s) => document.querySelector(s);
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const { el } = window.TW;
   const api = window.api;
 
   // ---------- 마감일 배우기 (가중치는 data.json 의 dueModel) ----------

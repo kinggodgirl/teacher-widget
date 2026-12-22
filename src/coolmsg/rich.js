@@ -1,7 +1,7 @@
 // 쪽지 자세히 보기를 쿨메신저 원래 모양으로 + 첨부파일 바로 열기 (위젯 화면 쪽)
 // panel.js 의 showDetail 이 CoolRich.enhance(box, m) 를 부릅니다. 실패하면 예전 글자 보기 그대로 둡니다.
 (function () {
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const { el } = window.TW;
   const api = window.api;
   const fmtSize = (n) => (!n ? '' : n >= 1048576 ? `${(n / 1048576).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`);
   const norm = (s) => String(s || '').replace(/\s+/g, '').slice(0, 40);

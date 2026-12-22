@@ -5,23 +5,10 @@
 // - 이번 주 그 요일 날짜로 기록합니다 (예: 오늘이 목요일이면 화요일 칸은 이번 주 화요일).
 (() => {
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
-  const pad = (n) => String(n).padStart(2, '0');
-  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const { h, iso: ymd } = window.TW;
   const PG = () => window.Progress;
   const cellText = (key) => (typeof state !== 'undefined' && state.timetable && state.timetable[key]) || '';
 
-  function h(tag, props, ...kids) {
-    const el = document.createElement(tag);
-    for (const [k, v] of Object.entries(props || {})) {
-      if (v == null || v === false) continue;
-      if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-      else if (k === 'class') el.className = v;
-      else if (k in el) el[k] = v;
-      else el.setAttribute(k, v);
-    }
-    for (const c of kids.flat()) if (c != null && c !== false) el.append(c);
-    return el;
-  }
 
   // 이번 주 d요일 날짜
   function dateOfDay(d) {
