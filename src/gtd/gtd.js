@@ -235,6 +235,7 @@
     if (dirty) { dirty = false; save('checklist'); }
     for (const li of items.keys()) if (!li.isConnected) items.delete(li);
     if (view === 'done') arrangeDone();
+    window.TodoGroups?.arrange(view, items); // 지난 일·오늘·이번 주 … 묶음 (todo-groups.js)
     drawBar();
     const shown = (state.checklist || []).some((x) => inView(x));
     empty.textContent = shown ? '' : EMPTY[view];

@@ -3,6 +3,7 @@
 // 그래서 쪽지 파일(IsUnRead)을 고치지 않고, 쿨메신저 창에서 그 쪽지를 열게 합니다(cool-remote.ps1).
 // - 읽음: 쪽지를 열어 읽음이 된 걸 확인한 뒤 쪽지 창을 닫음
 // - 답장: 쪽지를 열고 '메시지 회신'을 눌러 답장창 본문에 글을 붙여 넣음. 보내기는 절대 누르지 않음(선생님이 누름).
+// - 첨부 받기: 쪽지를 열고 첨부 칸을 두 번 눌러 쿨메신저가 받게 함(→ 읽음 처리됨). 같은 이름이 있으면 덮어쓰지 않고 멈춤.
 const { ipcMain } = require('electron');
 const { execFile } = require('child_process');
 const fs = require('fs');
@@ -22,7 +23,7 @@ function script() {
   return dst;
 }
 
-function runPs(action, msg) {
+function runPs(action, msg, timeout = 45000) {
   return new Promise((resolve) => {
     if (process.platform !== 'win32') return resolve({ ok: false, error: '쿨메신저 조작은 Windows 에서만 돼요.' });
     let file;
@@ -30,7 +31,7 @@ function runPs(action, msg) {
     const arg = Buffer.from(JSON.stringify({ action, ...msg }), 'utf8').toString('base64');
     execFile('powershell.exe',
       ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-STA', '-File', file, arg],
-      { windowsHide: true, timeout: 45000, maxBuffer: 1024 * 1024, encoding: 'utf8' },
+      { windowsHide: true, timeout, maxBuffer: 1024 * 1024, encoding: 'utf8' },
       (err, stdout, stderr) => {
         const line = String(stdout || '').split(/\r?\n/).map((s) => s.trim().replace(/^\uFEFF/, '')).filter((s) => s.startsWith('{')).pop();
         if (line) { try { return resolve(JSON.parse(line)); } catch {} }
@@ -51,6 +52,8 @@ const clean = (m) => ({
   date: String((m && m.date) || ''),
 });
 
+let download = async () => ({ ok: false, error: '아직 준비되지 않았어요.' });
+
 function init({ customDir }) {
   const unread = (key) => reader.isUnread(key, { customDir: customDir() });
   // 쿨메신저 관리함에서 찾을 단서: 파일에 적힌 그대로의 받은 시각 앞 19자('2026/12/21 12:29:00')와 제목
@@ -62,6 +65,13 @@ function init({ customDir }) {
     const othersUnread = reader.unreadKeys({ customDir: customDir() }).filter((k) => k !== Number(key)).length;
     return { ok: true, find: { recvAt, title: r.title, othersUnread } };
   };
+
+  // attach.js 가 부름. f: { name, size }, fileCount: 그 쪽지의 첨부 개수
+  download = (key, f, fileCount) => queue(async () => {
+    const raw = locate(key);
+    if (!raw.ok) return raw;
+    return runPs('download', { ...raw.find, file: f.name, size: f.size || 0, fileCount }, 6 * 60 * 1000);
+  });
 
   ipcMain.handle('coolmsg:markRead', (_e, m) => queue(async () => {
     const msg = clean(m);
@@ -88,4 +98,4 @@ function init({ customDir }) {
   }));
 }
 
-module.exports = { init };
+module.exports = { init, download: (...a) => download(...a) };

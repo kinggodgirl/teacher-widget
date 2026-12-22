@@ -126,8 +126,8 @@
     // 언젠가는 빼고, 기다림은 확인할 날이 됐을 때만 (gtd/gtd.js)
     const open = (state.checklist || []).filter((x) => !x.done && (!G || G.actionable(x, todayIso)));
     const soon = open.filter((x) => x.fav || (x.due && ddText(x.due, today).d <= 7))
-      .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || (b.fav ? 1 : 0) - (a.fav ? 1 : 0));
-    const list = (soon.length ? soon : open).slice(0, 5);
+      .sort(TodoOrder.compare); // 할 일 탭과 같은 순서
+    const list = (soon.length ? soon : open.sort(TodoOrder.compare)).slice(0, 5);
     const card = h('div', { class: 'td-card' },
       h('h4', null, soon.length ? '마감 가까운 할 일' : '할 일', h('button', { class: 'td-more', onclick: () => goTab('checklist') }, `전체 ${open.length}개`)));
     if (!list.length) card.append(h('p', { class: 'td-empty' }, '남은 할 일이 없어요.'));

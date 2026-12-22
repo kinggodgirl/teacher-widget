@@ -1,4 +1,4 @@
-# 쿨메신저 창을 대신 눌러 쪽지 열기(읽음)·답장창에 글 넣기 — coolmsg/remote.js 가 부름
+# 쿨메신저 창을 대신 눌러 쪽지 열기(읽음)·답장창에 글 넣기·첨부파일 받기 — coolmsg/remote.js 가 부름
 # 쿨메신저 5.73.80.2 에서 확인한 창 구조 (2026-12-21, 선생님 PC):
 #   메인 창 '#32770' 제목 'COOLMESSENGER', 메시지 관리함 단추 3016
 #   메시지 관리함 '#32770' 제목 '메시지 관리함' 또는 'N개의 안읽은 메시지', 쪽지 목록 SysListView32 3195,
@@ -6,7 +6,9 @@
 #     받은 쪽지함 전체로 바꾸기 4338→4337, 잠기면 '잠금풀기' 창
 #   관리함이 닫혀 있다가 열리면 맨 위 안 읽은 쪽지를 저절로 엶(읽음 처리) → 다른 안 읽은 쪽지가 있으면 열지 않음
 #   답장창 '#32770' 제목 '메시지 전송', 본문은 내장 브라우저(Chrome_RenderWidgetHostHWND), 보내기 3249(절대 누르지 않음)
-# 인자: base64(UTF-8 JSON) { action:'read'|'reply', recvAt:'YYYY/MM/DD hh:mm:ss', title, text, othersUnread }
+#   첨부 칸(2026-12-22 확인): 관리함 안 #32770 바로 아래 'Afx:…' 칸, 글자 '이름 (12 KB)'. 두 번 누름 신호로 받기 시작(한 번은 반응 없음)
+#     받기 창 제목 '파일 다운로드 중'→'파일 다운로드 완료'(저절로 닫힘), 같은 이름이 있으면 '같은 이름을 가진 파일이 이미…' 창(3379 받기취소)
+# 인자: base64(UTF-8 JSON) { action:'read'|'reply'|'download', recvAt:'YYYY/MM/DD hh:mm:ss', title, text, othersUnread, file, size, fileCount }
 # 결과: 마지막 줄에 JSON 한 줄 { ok, error?, pasted? }
 param([Parameter(Mandatory=$true)][string]$Arg)
 $ErrorActionPreference = 'Stop'
@@ -150,6 +152,52 @@ if (-not $shown -or -not [TwCool]::RowDesc($list,$row).Contains($req.recvAt)) { 
 if ($req.action -eq 'read') {
   # 관리함은 닫지 않고 둠: 다시 열 때 맨 위 안 읽은 쪽지가 저절로 읽음이 되는 걸 피하려고
   Done @{ ok = $true }
+}
+
+# ---------- 첨부파일 받기 ----------
+if ($req.action -eq 'download') {
+  $name = [string]$req.file; $size = [long]$req.size
+  if (-not $name -or $name -ne [IO.Path]::GetFileName($name)) { throw '첨부파일 이름을 읽지 못했어요.' }
+  # 저장 폴더는 쿨메신저 설정에서 바뀔 수 있어 받을 때마다 새로 읽음
+  $down = (Get-ItemProperty 'HKCU:\Software\Jiransoft\CoolMsg50\Option\GetFile' -ErrorAction SilentlyContinue).DownPath
+  if (-not $down -or -not (Test-Path -LiteralPath $down)) { throw '쿨메신저에 설정된 저장 폴더를 찾지 못했어요. 쿨메신저 환경설정에서 받는 폴더를 확인해 주세요.' }
+  $target = Join-Path $down $name
+  if (Test-Path -LiteralPath $target) {
+    if (-not $size -or (Get-Item -LiteralPath $target).Length -eq $size) { Done @{ ok = $true; path = $target } }
+    throw "저장 폴더에 이름은 같고 크기가 다른 파일이 있어서 덮어쓰지 않고 멈췄어요. 쿨메신저에서 직접 받아 주세요."
+  }
+  function Get-CoolDialog([string]$Like){ [TwCool]::Top($cp) | Where-Object { [TwCool]::IsWindowVisible($_) -and [TwCool]::Cls($_) -eq '#32770' -and [TwCool]::Txt($_) -like $Like } | Select-Object -First 1 }
+  if ((Get-CoolDialog '같은 이름을 가진 파일이*') -or (Get-CoolDialog '파일 다운로드*')) { throw '쿨메신저에서 다른 파일을 받는 중이에요. 끝난 뒤 다시 해 주세요.' }
+  function Get-CoolChips { [TwCool]::Kids($m) | Where-Object { [TwCool]::IsWindowVisible($_) -and [TwCool]::Cls($_) -like 'Afx:*' -and [TwCool]::Cls([TwCool]::GetParent($_)) -eq '#32770' -and [TwCool]::Txt($_) -match '\([\d.,]+ ?([KMG]?B|Bytes?)\)$' } }
+  $chip = @(Wait-Cool { Get-CoolChips | Where-Object { [TwCool]::Txt($_).StartsWith($name + ' (') } } 3000)
+  # 긴 이름이 줄여서 보일 수 있음: 첨부가 하나뿐인 쪽지면 하나뿐인 첨부 칸을 씀
+  if ($chip.Count -eq 0 -and [int]$req.fileCount -eq 1) { $chip = @(Get-CoolChips) }
+  if ($chip.Count -ne 1) { throw '쿨메신저 쪽지 창에서 이 첨부파일을 찾지 못했어요. 쿨메신저에서 직접 받아 주세요.' }
+  if (-not [TwCool]::RowDesc($list,$row).Contains($req.recvAt)) { throw '그 사이 쿨메신저 목록이 바뀌어 멈췄어요. 다시 해 주세요.' }
+  $lp = [IntPtr]((11 -shl 16) -bor 40)
+  [void][TwCool]::PostMessageW($chip[0],0x203,[IntPtr]1,$lp)   # WM_LBUTTONDBLCLK
+  [void][TwCool]::PostMessageW($chip[0],0x202,[IntPtr]::Zero,$lp)
+  $sw = [Diagnostics.Stopwatch]::StartNew(); $begun = $false
+  while ($sw.Elapsed.TotalMinutes -lt 5) {
+    $dup = Get-CoolDialog '같은 이름을 가진 파일이*'
+    if ($dup) {
+      Invoke-CoolButton $dup 3379   # 받기취소 (다시받기 11102 는 덮어쓸 수 있어 누르지 않음)
+      throw '저장 폴더에 같은 이름의 파일이 있어서 덮어쓰지 않고 멈췄어요. 쿨메신저에서 직접 받아 주세요.'
+    }
+    $busy = [bool](Get-CoolDialog '파일 다운로드 중*'); if ($busy) { $begun = $true }
+    if (Test-Path -LiteralPath $target) {
+      $begun = $true
+      $len = (Get-Item -LiteralPath $target).Length
+      if (-not $busy -and $len -gt 0 -and (-not $size -or $len -eq $size)) {
+        # 크기를 먼저 잡아 두고 내용을 채우는 중일 수 있어, 잠깐 뒤에도 받기 창이 없을 때만 끝난 것으로 봄
+        Start-Sleep -Milliseconds 500
+        if (-not (Get-CoolDialog '파일 다운로드 중*') -and (Test-Path -LiteralPath $target) -and (Get-Item -LiteralPath $target).Length -eq $len) { Done @{ ok = $true; path = $target } }
+      }
+    }
+    if (-not $begun -and $sw.ElapsedMilliseconds -gt 15000) { throw '쿨메신저가 파일 받기를 시작하지 않았어요. 쿨메신저에서 직접 받아 주세요.' }
+    Start-Sleep -Milliseconds 100
+  }
+  throw '파일이 커서 아직 받는 중일 수 있어요. 쿨메신저 받기 창을 확인해 주세요.'
 }
 
 # ---------- 회신 (3314) → 답장창 ----------

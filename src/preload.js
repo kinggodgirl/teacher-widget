@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('api', {
   listFonts: (refresh) => ipcRenderer.invoke('fonts:list', refresh), // 설치된 글꼴 (fonts.js)
   // 쿨메신저 → 할 일 (src/coolmsg/)
   coolList: () => ipcRenderer.invoke('coolmsg:list'),
+  coolSearch: (q, offset) => ipcRenderer.invoke('coolmsg:search', q, offset), // 지난 쪽지까지 검색
   coolSeen: (key) => ipcRenderer.invoke('coolmsg:seen', key),
   coolQuick: (payload) => ipcRenderer.invoke('coolmsg:quick', payload),
   coolGetHotkey: () => ipcRenderer.invoke('coolmsg:getHotkey'),
@@ -25,6 +26,7 @@ contextBridge.exposeInMainWorld('api', {
   onCoolNew: (fn) => ipcRenderer.on('coolmsg:new', (_e, v) => fn(v)),
   coolDetail: (key) => ipcRenderer.invoke('coolmsg:detail', key), // 원래 모양·첨부 (coolmsg/attach.js)
   coolOpenFile: (key, i) => ipcRenderer.invoke('coolmsg:openFile', key, i),
+  coolFileTo: (key, i, slot) => ipcRenderer.invoke('coolmsg:fileTo', key, i, slot), // 달별 기본·중요·참조 폴더에 넣기
   coolRevealFile: (key, i) => ipcRenderer.invoke('coolmsg:revealFile', key, i),
   coolPickFilesDir: () => ipcRenderer.invoke('coolmsg:pickFilesDir'),
   coolOpenLink: (url) => ipcRenderer.invoke('coolmsg:openLink', url),

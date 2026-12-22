@@ -14,18 +14,47 @@
     return senderOk && titleOk;
   }
 
+  const OPEN_TIP = '눌러서 열기 · 오른쪽 단추: 폴더에서 보기';
   function fileChip(key, f, i, note) {
     const b = el('button', `cd-file${f.found ? '' : ' miss'}`);
     b.append(el('span', '', `📎 ${f.name}`));
     if (f.size) b.append(el('small', '', ` ${fmtSize(f.size)}`));
-    b.title = f.found ? '눌러서 열기 · 오른쪽 단추: 폴더에서 보기' : '아직 이 컴퓨터에 없는 파일이에요. 쿨메신저에서 한 번 받으면 여기서도 열려요.';
+    b.title = f.found ? OPEN_TIP : '아직 안 받은 파일이에요. 누르면 쿨메신저로 받아서 열어요.';
     b.addEventListener('click', async () => {
-      note.textContent = '';
-      const r = await api.coolOpenFile(key, i);
-      if (r && !r.ok) showNote(note, key, r);
+      if (b.disabled) return;
+      const miss = b.classList.contains('miss');
+      note.textContent = miss ? '쿨메신저로 받는 중…' : '';
+      b.disabled = true;
+      try {
+        const r = await api.coolOpenFile(key, i);
+        if (r && !r.ok) return showNote(note, key, r);
+        if (miss) { b.classList.remove('miss'); b.title = OPEN_TIP; note.textContent = '받아서 열었어요.'; }
+        if (r && r.warn) note.textContent = r.warn;
+      } finally { b.disabled = false; }
     });
     b.addEventListener('contextmenu', async (e) => { e.preventDefault(); const r = await api.coolRevealFile(key, i); if (r && !r.ok) showNote(note, key, r); });
     return b;
+  }
+  // 📎 옆 이모지 단추: 누른 폴더에 넣기 (아직 안 받은 파일이면 받아서)
+  function slotButtons(key, i, slots, chip, note) {
+    const btns = slots.map((s, j) => {
+      const b = el('button', 'cd-slot', s.icon);
+      b.title = `${s.name} 폴더에 넣기`;
+      b.setAttribute('aria-label', b.title);
+      b.addEventListener('click', async () => {
+        const miss = chip.classList.contains('miss');
+        note.textContent = miss ? '쿨메신저로 받는 중…' : '넣는 중…';
+        const all = [chip, ...btns]; all.forEach((x) => { x.disabled = true; });
+        try {
+          const r = await api.coolFileTo(key, i, j);
+          if (!r || !r.ok) return showNote(note, key, r || {});
+          chip.classList.remove('miss'); chip.title = OPEN_TIP; b.classList.add('done');
+          note.textContent = `${s.icon} ${r.where}에 ${r.already ? '이미 있어요' : '넣었어요'}.${r.warn ? ` ${r.warn}` : ''}`;
+        } finally { all.forEach((x) => { x.disabled = false; }); }
+      });
+      return b;
+    });
+    return btns;
   }
   function showNote(note, key, r) {
     note.textContent = r.error || '열지 못했어요.';
@@ -68,8 +97,13 @@
     if (d.files.length) {
       const wrap = el('div', 'cd-files rich');
       const note = el('div', 'cd-file-note');
-      d.files.forEach((f, i) => wrap.append(fileChip(d.key, f, i, note)));
-      if (d.files.some((f) => !f.found)) note.textContent = '흐린 파일은 아직 쿨메신저에서 받지 않은 파일이에요.';
+      d.files.forEach((f, i) => {
+        const chip = fileChip(d.key, f, i, note);
+        const one = el('span', 'cd-one');
+        one.append(chip, ...slotButtons(d.key, i, d.slots || [], chip, note));
+        wrap.append(one);
+      });
+      if (d.files.some((f) => !f.found)) note.textContent = '흐린 파일은 아직 안 받은 파일이에요. 누르면 쿨메신저로 받아서 열어요.';
       const frag = document.createDocumentFragment();
       frag.append(wrap, note);
       if (old) old.replaceWith(frag);
