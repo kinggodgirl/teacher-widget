@@ -24,6 +24,9 @@
 }
 .cm-add { position: absolute; top: 5px; right: 6px; padding: 2px 8px; font-size: 12px; }
 .cm-add.added { color: var(--muted); }
+/* 지난 쪽지 검색 */
+.cool-found { margin: 0; font-size: 11px; color: var(--muted); }
+.cool-more { align-self: center; padding: 3px 12px; }
 
 /* 할 일 옆 마감 표시 */
 #list li .from { color: var(--muted); font-size: 10px; white-space: nowrap; }

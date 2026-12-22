@@ -21,6 +21,7 @@
   if (!VIEWS.some((v) => v[0] === view) || view === 'ref') view = 'inbox';
   let counts = {};
   let shown = []; // 지금 화면에 보이는 순서 (자세히 창에서 '다음 쪽지'용)
+  let searchMode = false; // 지난 쪽지 검색 결과를 보는 중
 
   // ---------- 저장 ----------
   function data() {
@@ -49,8 +50,11 @@
   const dueRank = (m) => { const d = dueOf(m); return d ? DueDate.dday(d).diff : 9999; };
 
   // ---------- 목록 고르기·줄 세우기 ----------
-  function arrange(msgs, { added, favOnly }) {
+  function arrange(msgs, { added, favOnly, search }) {
     if (favOnly) { shown = msgs; paintViews(); return msgs; }
+    // 지난 쪽지 검색 결과: 갈래와 상관없이 최근 순 그대로 (갈래 표시는 카드에 붙임)
+    if (search) { searchMode = true; shown = msgs; paintViews(); return msgs; }
+    searchMode = false;
     counts = { inbox: 0, todo: 0, skip: 0, all: msgs.length };
     const k = new Map(msgs.map((m) => [m.key, kind(m, added)]));
     for (const v of k.values()) if (v in counts) counts[v]++;
@@ -95,7 +99,7 @@
     const head = card.querySelector('.cm-head');
     if (r === 'top') head.append(el('span', 'cs-tag top', '늘 위로'));
     if (k === 'skip' && r === 'skip' && !data().skip.includes(m.key)) head.append(el('span', 'cs-tag', '자동 넘김'));
-    if (view === 'all' && k !== 'inbox') head.append(el('span', `cs-tag k-${k}`, { todo: '할 일', ref: '참고', skip: '넘김' }[k]));
+    if ((view === 'all' || searchMode) && k !== 'inbox') head.append(el('span', `cs-tag k-${k}`, { todo: '할 일', ref: '참고', skip: '넘김' }[k]));
     // 오른쪽 위 단추: [+ 할 일] [넘김] (참고는 ☆)
     const acts = el('div', 'cm-acts');
     const add = card.querySelector('.cm-add');
@@ -157,7 +161,7 @@
   function detail(box, m, close) {
     const added = (state.coolmsgAdded || []).includes(m.key);
     const k = kind(m, new Set(added ? [m.key] : []));
-    const next = view === 'inbox' ? nextOf(m) : null;
+    const next = view === 'inbox' && !searchMode ? nextOf(m) : null;
     const goNext = () => { if (next) setTimeout(() => C().showDetail(next), 0); };
     const row = el('div', 'cs-detail');
     row.append(el('span', 'cs-label', '분류'));
@@ -202,6 +206,8 @@
   function setView(v) {
     view = v;
     if (v !== 'ref') localStorage.setItem('coolView', v);
+    const s = $('#coolSearch');
+    if (s && s.value) s.value = ''; // 갈래를 누르면 지난 쪽지 검색은 끝내고 그 갈래로
     $('#csToast')?.remove();
     C().setFavOnly(v === 'ref'); // 다시 그림
   }
@@ -211,7 +217,7 @@
     const fav = (state.coolmsgFav || []).length;
     for (const b of box.children) {
       const v = b.dataset.v;
-      const on = $('#coolFavOnly').classList.contains('on') ? v === 'ref' : v === view;
+      const on = $('#coolFavOnly').classList.contains('on') ? v === 'ref' : !searchMode && v === view;
       b.classList.toggle('on', on);
       const n = v === 'ref' ? fav : counts[v];
       b.querySelector('i').textContent = n ? ` ${n}` : '';
