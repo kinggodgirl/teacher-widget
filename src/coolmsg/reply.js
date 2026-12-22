@@ -49,7 +49,7 @@
       } finally { send.disabled = false; }
     };
     send.addEventListener('click', go);
-    ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); go(); } if (e.key !== 'Escape') e.stopPropagation(); // 1·2·3 분류 단축키가 글쓰기를 가로채지 않게
+    ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); go(); } if (e.key !== 'Escape') e.stopPropagation(); // 1·2·3·4 분류 단축키가 글쓰기를 가로채지 않게
     });
     wrap.append(ta, send);
     const row = box.querySelector('.cd-btns');
