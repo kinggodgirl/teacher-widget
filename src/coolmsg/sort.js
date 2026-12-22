@@ -32,7 +32,7 @@
     state.coolmsgSort = { skip: d.skip || [], keep: d.keep || [], rules: d.rules || {} };
     return state.coolmsgSort;
   }
-  const keep = (arr) => arr.slice(-1500);
+  const keep = (arr) => arr.slice(-5000);
   function store() { save('coolmsgSort'); }
 
   // 완료한 쪽지 (내용째)
@@ -206,7 +206,7 @@
     row.append(el('span', 'cs-label', '분류'));
     const b1 = el('button', `small${k === 'todo' ? ' on' : ''}`, '1 할 일');
     b1.title = '할 일로 보내기 (마감일과 함께)';
-    b1.addEventListener('click', () => { close(); C().quick(m); });
+    b1.addEventListener('click', () => { close(); waiting = next ? { key: m.key, next } : null; C().quick(m); });
     const b2 = el('button', `small${k === 'ref' ? ' on' : ''}`, '2 참고');
     b2.title = '나중에 찾을 수 있게 ★ 참고로 두기';
     b2.addEventListener('click', () => { dropDone(m.key); if (!C().isFav(m)) C().toggleFav(m); else C().rerender(); close(); goNext(); });
@@ -248,6 +248,29 @@
     };
     document.addEventListener('keydown', onKey);
   }
+
+  // 자세히 창에서 할 일로 보낸 쪽지: 추가 창에서 추가를 누르면 다음 쪽지를 이어서 엶 (panel.js addTodo)
+  let waiting = null; // { key, next }
+  function afterAdd(key) {
+    const w = waiting;
+    if (!w || w.key !== Number(key)) return;
+    waiting = null;
+    if (view === 'inbox' && !searchMode && !$('#coolPanel').hidden) C().showDetail(w.next);
+  }
+
+  // ---------- 60개 밖으로 밀린 쪽지 ----------
+  // 최근 60개는 그대로, 그보다 오래된 것은 아직 분류 안 한 쪽지만 남깁니다.
+  // state.coolmsgFrom = 분류 안 한 가장 오래된 쪽지 번호. 다음에는 여기서부터 읽습니다.
+  // 처음에는 그때 보이던 60개부터 세므로, 옛날 쪽지가 한꺼번에 쏟아지지 않습니다.
+  const addedSet = () => new Set(state.coolmsgAdded || []);
+  function trim(r) {
+    const added = addedSet();
+    const old = r.messages.slice(60).filter((m) => kind(m, added) === 'inbox');
+    r.messages = [...r.messages.slice(0, 60), ...old];
+    const last = r.messages[r.messages.length - 1];
+    if (last && state.coolmsgFrom !== last.key) { state.coolmsgFrom = last.key; save('coolmsgFrom'); }
+  }
+  function inboxCount(msgs) { const added = addedSet(); return msgs.filter((m) => kind(m, added) === 'inbox').length; }
 
   // ---------- 갈래 단추 ----------
   function setView(v) {
@@ -316,6 +339,6 @@
   // 완료 갈래를 볼 때는 최근 쪽지 대신 보관해 둔 쪽지를 보여 줌 (panel.js)
   const stored = () => (view === 'done' ? doneList() : null);
 
-  window.CoolSort = { arrange, decorate, detail, emptyText, stored, dropDone, _kind: kind };
+  window.CoolSort = { trim, inboxCount, afterAdd, stopNext: () => { waiting = null; }, arrange, decorate, detail, emptyText, stored, dropDone, _kind: kind };
   build();
 })();

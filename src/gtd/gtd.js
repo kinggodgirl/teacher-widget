@@ -195,6 +195,7 @@
         setTimeout(() => { if (just.delete(it)) { renderList(); window.Today?.render(); } }, 1500);
       } else { delete it.doneAt; just.delete(it); if (view === 'done') setTimeout(renderList, 300); }
       save('checklist');
+      window.DoneReply?.offer(it); // 쪽지로 받은 일이면 답장하기
     });
     const k = kind(it);
     if (!inView(it)) li.hidden = true;

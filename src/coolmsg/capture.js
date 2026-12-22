@@ -9,6 +9,7 @@ if (process.platform === 'win32') {
     user32 = {
       keybd_event: lib.func('void __stdcall keybd_event(uint8 bVk, uint8 bScan, uint32 dwFlags, uintptr dwExtraInfo)'),
       GetAsyncKeyState: lib.func('int16 __stdcall GetAsyncKeyState(int vKey)'),
+      GetClipboardSequenceNumber: lib.func('uint32 __stdcall GetClipboardSequenceNumber()'),
     };
   } catch (e) { console.error('키 입력 기능을 불러오지 못했습니다:', e); }
 }
@@ -27,26 +28,23 @@ async function waitModifiersUp(timeout = 1200) {
   return false;
 }
 
-// 반환: { text, fromSelection } — 고른 글이 있으면 그 글, 없으면 원래 클립보드 글
+// 반환: 고른 글. 아무것도 고르지 않았으면 '' (예전에 복사해 둔 글은 쓰지 않고, 클립보드도 건드리지 않음)
 async function captureText() {
-  const before = clipboard.readText();
-  if (!user32) return { text: before, fromSelection: false };
+  if (!user32) return '';
   await waitModifiersUp();
-  // 같은 글을 다시 복사해도 알아챌 수 있도록 표시를 남겨 둠
-  const marker = `⁣tw-${Date.now()}`;
-  clipboard.writeText(marker);
+  // 복사가 일어나면 클립보드 번호가 바뀝니다. 같은 글을 다시 복사해도 알아챌 수 있어요.
+  const before = user32.GetClipboardSequenceNumber();
   user32.keybd_event(VK.CONTROL, 0, 0, 0);
   user32.keybd_event(VK.C, 0, 0, 0);
   user32.keybd_event(VK.C, 0, KEYUP, 0);
   user32.keybd_event(VK.CONTROL, 0, KEYUP, 0);
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 10; i++) {
     await sleep(40);
-    const now = clipboard.readText();
-    if (now !== marker) return { text: now, fromSelection: true };
+    if (user32.GetClipboardSequenceNumber() === before) continue;
+    await sleep(30); // 프로그램이 글을 다 넣을 때까지 잠깐
+    return clipboard.readText();
   }
-  // 아무것도 고르지 않았으면 원래 클립보드를 되돌려 놓고 그 글을 씀
-  clipboard.writeText(before);
-  return { text: before, fromSelection: false };
+  return '';
 }
 
 module.exports = { captureText };
