@@ -312,6 +312,23 @@
     if (searching()) runSearch(); else renderMessages(lastList);
     if (lastList.ok && lastList.maxKey) { api.coolSeen(lastList.maxKey); setBadge(0); }
   }
+  // 새 쪽지가 왔을 때 열려 있는 목록만 조용히 다시 그림 (보던 자리 그대로)
+  async function refreshOpen() {
+    if ($('#coolPanel').hidden) return;
+    const r = await api.coolList();
+    if (!r.ok || $('#coolPanel').hidden) return;
+    lastList = r;
+    const pane = $('#checklist').closest('main'), top = pane.scrollTop;
+    renderMessages(lastList);
+    pane.scrollTop = top;
+  }
+  // 새 쪽지 알림을 눌렀을 때: 목록을 열고 그 쪽지를 바로 보여 줌 (key 0: 여러 개라 목록만)
+  async function openKey(key) {
+    showTab('checklist');
+    await openPanel();
+    const m = key && lastList.ok && lastList.messages.find((x) => x.key === key);
+    if (m) showDetail(m, (state.coolmsgAdded || []).includes(m.key));
+  }
   function closePanel() {
     $('#coolPanel').hidden = true;
     $('#list').hidden = false; $('#addForm').hidden = false; $('#clearDone').parentElement.hidden = false;
@@ -350,6 +367,7 @@
         <button id="coolHotkeyOff" class="link">끄기</button></div>
       <p class="cool-help">쿨메신저에서 글을 드래그로 고르고 단축키를 누르면 할 일로 들어가요. 글을 위젯 위로 끌어다 놓아도 됩니다.</p>
       <label class="row"><input type="checkbox" id="coolWatch"> 새 쪽지가 오면 📨 버튼에 개수 표시</label>
+      <label class="row"><input type="checkbox" id="coolNotify"> 새 쪽지가 오면 Windows 알림 띄우기 (보낸 사람과 제목)</label>
       <label class="row">쪽지 폴더 <input id="coolDir" class="field" style="flex:1;width:auto;padding:4px 8px" placeholder="비워 두면 자동으로 찾아요"></label>
       <div class="row">마감일 배운 것 <span id="dueLearned" class="cool-help"></span>
         <button id="dueReset" class="link" title="배운 것을 지우고 처음 규칙으로">처음으로</button></div>`;
@@ -380,6 +398,7 @@
       const r = await api.coolSetHotkey(''); state.settings.coolmsgHotkey = 'off'; show(r.current);
     });
     $('#coolWatch').addEventListener('change', (e) => { state.settings.coolmsgWatch = e.target.checked; save('settings'); if (!e.target.checked) setBadge(0); });
+    $('#coolNotify').addEventListener('change', (e) => { state.settings.coolmsgNotify = e.target.checked; save('settings'); });
     $('#dueReset').addEventListener('click', () => {
       if (!state.dueModel) return;
       delete state.dueModel; window.api.save({ dueModel: null }); fillSettings();
@@ -388,6 +407,7 @@
   }
   function fillSettings() {
     $('#coolWatch').checked = state.settings.coolmsgWatch !== false;
+    $('#coolNotify').checked = state.settings.coolmsgNotify !== false;
     $('#coolDir').value = state.settings.coolmsgDir || '';
     const n = state.dueModel?.n || 0;
     const top = DueDate.learnedWords(state.dueModel, 5).filter((x) => x.w > 0).map((x) => `'${x.word}'`);
@@ -415,7 +435,9 @@
     $('#coolRefresh').addEventListener('click', openPanel);
     $('#coolSearch').addEventListener('input', runSearch);
     $('#coolFavOnly').addEventListener('click', () => setFavOnly(!favOnly));
-    api.onCoolNew(({ count }) => { if (state.settings.coolmsgWatch !== false) setBadge(count); });
+    api.onCoolNew(({ count }) => { if (state.settings.coolmsgWatch !== false) setBadge(count); refreshOpen(); });
+    api.onCoolOpen(openKey);
+    api.onCoolRead(refreshOpen);
     buildSettings();
     $('#btnSettings').addEventListener('click', fillSettings);
     // 이미 그려진 목록에 마감 표시 붙이기

@@ -272,6 +272,13 @@ function unreadKeys({ customDir } = {}) {
   } catch { return null; }
 }
 
+// 보낸 쪽지 개수 (바로 보내기 뒤 정말 보내졌는지 확인용). 알 수 없으면 null
+function countSent({ customDir } = {}) {
+  const file = findDb(customDir);
+  if (!file) return null;
+  try { return withCopy(file, (db) => Number(db.prepare('SELECT COUNT(*) n FROM tbl_send').get().n)); } catch { return null; }
+}
+
 // ---------- 지난 쪽지까지 검색 ----------
 // 받은 쪽지 전체의 글자(보낸 사람·제목·본문·첨부 이름)만 한 번 읽어 메모리에 두고, 파일이 바뀌면 다시 읽습니다.
 // 받은 쪽지 7천 개쯤이면 글자는 몇 MB라 가볍고, 한 번 읽는 데 1초 안팎입니다.
@@ -317,4 +324,4 @@ function search(q, { customDir, limit = 100, offset = 0 } = {}) {
   }
 }
 
-module.exports = { readRecent, search, isUnread, unreadKeys, readOne, findDb, fileStamp, decodeBody, parseAttachFull, _recentPart: recentPart };
+module.exports = { readRecent, search, isUnread, unreadKeys, countSent, readOne, findDb, fileStamp, decodeBody, parseAttachFull, _recentPart: recentPart };
