@@ -1,0 +1,23 @@
+/* 할 일 묶음 제목 · 끌기 손잡이 (todo-groups.js). 간격·글자는 ui/ui.css 규칙을 따릅니다. */
+#list li.tg-head { align-items: center; gap: 6px; min-height: 24px; padding: var(--sp-3) 0 4px; color: var(--muted); font-size: var(--fs-cap); }
+#list li.tg-head:first-child { padding-top: var(--sp-2); }
+#list li.tg-head b { font-weight: 700; }
+#list li.tg-head i { font-style: normal; }
+#list li.tg-today b { color: var(--ink); }
+#list li.tg-over b { color: var(--danger); }
+#list li.tg-head .tg-act { margin-left: auto; padding: 2px 8px; font-size: var(--fs-cap); }
+
+#list li { position: relative; }
+/* 줄 왼쪽 바깥 여백에 놓아 글 자리가 밀리지 않게 */
+#list li .tg-grip {
+  position: absolute; left: -14px; top: 0; bottom: 0; width: 14px; padding: 0; border: 0; background: none;
+  cursor: grab; touch-action: none; opacity: 0;
+}
+#list li .tg-grip::before {
+  content: ''; position: absolute; left: 4px; top: 13px; width: 6px; height: 12px; color: var(--muted);
+  background: radial-gradient(circle, currentColor 1px, transparent 1.3px) 0 0 / 3px 4px;
+}
+#list li:hover .tg-grip, #list li .tg-grip:focus-visible { opacity: 1; }
+#list li.tg-drag { background: var(--tint); }
+#list li.tg-drag .tg-grip { opacity: 1; }
+body.tg-dragging, body.tg-dragging * { cursor: grabbing !important; user-select: none; }

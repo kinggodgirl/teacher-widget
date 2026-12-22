@@ -95,6 +95,7 @@ function buildSnapshot(data, extra = {}) {
       done: !!x.done,
       ...(x.fav ? { fav: true } : {}),
       ...(x.hr ? { hr: true } : {}),
+      ...(Number.isFinite(x.ord) ? { ord: x.ord } : {}), // PC에서 끌어서 바꾼 순서
       ...(typeof x.due === 'string' ? { due: x.due.slice(0, 10) } : {}),
       ...(todoMsg(x) ? { msg: todoMsg(x) } : {}),
     }));

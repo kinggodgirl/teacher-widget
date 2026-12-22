@@ -156,8 +156,8 @@ $('#ttExport').addEventListener('click', () => window.api.exportTimetable(state.
 function renderList() {
   const ul = $('#list');
   ul.innerHTML = '';
-  // 별표(즐겨찾기) 할 일이 맨 위에 (todo-fav.js)
-  const items = [...state.checklist].sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0));
+  // ★ → 마감 빠른 순 → 적은 순서 (todo-order.js). 묶음 제목과 끌기는 todo-groups.js
+  const items = [...state.checklist].sort(TodoOrder.compare);
   items.forEach((item) => {
     const li = document.createElement('li');
     li.classList.toggle('done', item.done);
