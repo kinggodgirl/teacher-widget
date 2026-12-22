@@ -1,11 +1,12 @@
 // 쿨메신저 쪽지의 원래 모양 보기 + 첨부파일 열기 (메인 프로세스)
 // - 본문 HTML(MessageBody)은 스크립트 등을 걷어 낸 뒤 화면에 넘깁니다. 화면에서도 스크립트 없는 iframe 에 넣습니다.
-// - 첨부파일은 쿨메신저가 받아 둔 '문서\CoolMessenger Files\Received Files' 에서 이름(+크기)으로 찾습니다.
+// - 첨부파일은 쿨메신저에 설정된 저장 폴더와 예전 기본 폴더 '문서\CoolMessenger Files\Received Files' 에서 이름(+크기)으로 찾습니다(recv-files.js).
 //   쿨메신저는 첨부를 한 번 열어야 이 폴더에 내려받으므로, 못 찾으면 "쿨메신저에서 먼저 받아 주세요"라고 알립니다.
 const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const reader = require('./reader');
+const { coolDownPath, locate } = require('./recv-files');
 
 // ---------- 본문 HTML 다듬기 ----------
 function sanitize(html) {
@@ -38,6 +39,7 @@ const textToHtml = (t) => String(t || '').replace(/[&<>]/g, (c) => ({ '&': '&amp
 function recvDirCandidates(customDir) {
   const out = [];
   if (customDir) out.push(customDir);
+  const set = coolDownPath(); if (set) out.push(set); // 쿨메신저 설정에서 정한 저장 폴더
   const docs = [];
   try { docs.push(app.getPath('documents')); } catch {} // OneDrive 로 옮긴 '문서'도 여기로 잡힘
   if (process.env.USERPROFILE) docs.push(path.join(process.env.USERPROFILE, 'Documents'));
@@ -48,42 +50,24 @@ function recvDirCandidates(customDir) {
   return [...new Set(out)];
 }
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
-function recvDir(customDir) { return recvDirCandidates(customDir).find(isDir) || null; }
-
-const sizeOf = (p) => { try { return fs.statSync(p).size; } catch { return -1; } };
-// 같은 이름이 또 오면 쿨메신저가 '이름 (1).hwp' 처럼 붙일 수 있어 그것도 봄. 크기가 맞는 것을 먼저.
-function locate(dir, name, size) {
-  if (!dir || !name) return null;
-  const safe = path.basename(String(name)); // 폴더 밖으로 나가는 이름 막기
-  const ext = path.extname(safe); const stem = safe.slice(0, safe.length - ext.length);
-  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const re = new RegExp(`^${esc(stem)}( ?[([]\\d+[)\\]])?${esc(ext)}$`, 'i');
-  let names = [];
-  try { names = fs.readdirSync(dir).filter((f) => re.test(f)); } catch { return null; }
-  if (!names.length) return null;
-  const full = names.map((f) => path.join(dir, f));
-  if (size) {
-    const hit = full.find((p) => sizeOf(p) === size);
-    if (hit) return hit;
-  }
-  return full.find((p) => path.basename(p).toLowerCase() === safe.toLowerCase()) || full[0];
-}
+const recvDirs = (customDir) => recvDirCandidates(customDir).filter(isDir);
 
 function init({ getWin, getData, saveData }) {
   const settings = () => getData().settings || {};
   const memoDir = () => settings().coolmsgDir || undefined;
-  const filesDir = () => recvDir(settings().coolmsgFilesDir);
+  const filesDirs = () => recvDirs(settings().coolmsgFilesDir);
+  const filesDir = () => filesDirs()[0] || null;
 
   function detail(key) {
     const r = reader.readOne(key, { customDir: memoDir() });
     if (!r.ok) return r;
-    const dir = filesDir();
+    const dirs = filesDirs();
     const files = r.files.map((f) => {
-      const p = locate(dir, f.name, f.size);
+      const p = locate(dirs, f.name, f.size);
       return { name: f.name, size: f.size, found: !!p };
     });
     return { ok: true, key: r.key, title: r.title, sender: r.sender, date: r.date, rich: !!r.html,
-      doc: frameDoc(r.html || textToHtml(r.text)), files, filesDir: dir };
+      doc: frameDoc(r.html || textToHtml(r.text)), files, filesDir: dirs[0] || null };
   }
 
   // 쪽지 번호 + 첨부 순서로만 엽니다 (화면이 임의의 경로를 열 수 없게)
@@ -92,9 +76,9 @@ function init({ getWin, getData, saveData }) {
     if (!r.ok) return { error: r.error };
     const f = r.files[Number(idx)];
     if (!f) return { error: '첨부파일 정보를 찾지 못했어요.' };
-    const dir = filesDir();
-    if (!dir) return { error: '쿨메신저 받은 파일 폴더를 찾지 못했어요. 폴더를 직접 골라 주세요.', needDir: true };
-    const p = locate(dir, f.name, f.size);
+    const dirs = filesDirs();
+    if (!dirs.length) return { error: '쿨메신저 받은 파일 폴더를 찾지 못했어요. 폴더를 직접 골라 주세요.', needDir: true };
+    const p = locate(dirs, f.name, f.size);
     if (!p) return { error: `'${f.name}' 파일이 아직 이 컴퓨터에 없어요. 쿨메신저에서 이 첨부파일을 한 번 받으면 여기서도 열려요.`, missing: true };
     return { path: p };
   }
@@ -188,4 +172,4 @@ ${d.files.length ? `<div class="files">${files}<a class="f dir" href="twfile:dir
   });
 }
 
-module.exports = { init, sanitize, frameDoc, locate, recvDirCandidates };
+module.exports = { init, sanitize, frameDoc, recvDirCandidates };
