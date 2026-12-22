@@ -16,6 +16,16 @@ assert.strictEqual(parseOp('{"type":"teacher-widget-op","op":"rm","id":1}'), nul
 assert.strictEqual(parseOp('{"type":"teacher-widget-op","op":"done","id":"abc"}'), null);
 assert.strictEqual(parseOp('not json'), null);
 
+const op = (o) => parseOp(JSON.stringify({ type: 'teacher-widget-op', id: 7, ...o }));
+assert.deepStrictEqual(op({ op: 'mark', slot: '2026-12-22#2', mark: 'O' }), { op: 'mark', id: 7, slot: '2026-12-22#2', mark: 'O', at: '' });
+assert.strictEqual(op({ op: 'mark', slot: '2026-12-22#2', mark: 'Z' }), null);
+assert.strictEqual(op({ op: 'mark', slot: '../x', mark: 'O' }), null);
+assert.deepStrictEqual(op({ op: 'note', slot: '2026-12-22#2', text: ' 숙제 ' }), { op: 'note', id: 7, slot: '2026-12-22#2', text: '숙제', at: '' });
+assert.deepStrictEqual(op({ op: 'sort', to: 'wait', who: '교무', due: '2026-12-25' }), { op: 'sort', id: 7, to: 'wait', who: '교무', due: '2026-12-25', at: '' });
+assert.deepStrictEqual(op({ op: 'sort', to: 'some', who: 'x' }), { op: 'sort', id: 7, to: 'some', at: '' });
+assert.strictEqual(op({ op: 'sort', to: 'rm' }), null);
+assert.deepStrictEqual(op({ op: 'hr', hr: false }), { op: 'hr', id: 7, hr: false, at: '' });
+
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-inbox-'));
 assert.deepStrictEqual(readInbox(dir), []); // 폴더 없음
 fs.mkdirSync(path.join(dir, SUBDIR));

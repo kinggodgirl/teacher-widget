@@ -279,3 +279,20 @@ input[type=checkbox] { accent-color: var(--main); }
 .td-tag { flex: none; width: 44px; font-style: normal; font-size: var(--fs-cap); font-weight: 700; color: var(--muted); padding-top: 1px; }
 .td-line.muted { color: var(--muted); }
 .td-line small { margin-left: auto; font-size: var(--fs-cap); color: var(--muted); white-space: nowrap; }
+
+/* 지난 시간 메모, 쪽지로 받은 일 체크 뒤 답장하기, 보낸 쪽지 (today.js · coolmsg/after-done.js · coolmsg/sent.js) */
+.td-hero-note { margin-top: 2px; font-size: var(--fs-sm); line-height: 1.4; color: var(--text); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.td-hero-note i { font-style: normal; font-weight: 600; color: var(--muted); margin-right: 6px; }
+#doneReply {
+  position: fixed; left: var(--sp-3); right: var(--sp-3); bottom: var(--sp-3); z-index: 40; display: flex; align-items: center; gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3); border-radius: var(--r-card); background: var(--bg); border: 1px solid var(--hair); box-shadow: var(--lift); font-size: var(--fs-sm);
+}
+#doneReply span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#doneReply .main { background: var(--main); border-color: var(--main); color: var(--main-text, #fff); font-weight: 600; }
+#coolSent { display: none; }
+#coolPanel.sent-on #coolSent { display: flex; flex-direction: column; gap: 6px; }
+#coolPanel.sent-on #coolList { display: none; }
+#coolPanel.sent-on .cs-views button:not(.cs-sent) { background: none; border-color: var(--hair); color: var(--text); font-weight: 400; }
+#coolPanel.sent-on .cs-views .cs-sent { background: var(--main); border-color: var(--main); color: var(--main-text, #fff); font-weight: 700; }
+#coolSent .cm-head { padding-right: 96px; }
+.cm-wait { margin-top: 4px; font-size: var(--fs-cap); color: var(--muted); }

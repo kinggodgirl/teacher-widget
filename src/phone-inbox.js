@@ -3,6 +3,8 @@
 // (폰은 이 폴더에 새 파일만 만들고, PC는 읽은 파일을 지우기만 하니 서로 덮어쓸 일이 없습니다.)
 // 이 파일은 1분마다 그 폴더를 읽어 화면(renderer)에 넘기고, 화면이 반영했다고 알려 오면 파일을 지웁니다.
 // 파일 내용: { type: 'teacher-widget-op', op: 'add', id, text, due?, at } | { type, op: 'done', id, done, at }
+//   { op: 'mark', id: 반 번호, slot: '2026-12-22#2', mark: 'O'|'T'|'X'|'' } 수업 뒤 ○△✕ | { op: 'note', id: 반 번호, slot, text } 수업 메모
+//   { op: 'sort', id, to: 'next'|'done'|'wait'|'some'|'drop', who?, due? } 수집함 분류 | { op: 'hr', id, hr } 담임 표시
 // 같은 OneDrive를 쓰는 두 PC가 같은 파일을 함께 읽어도, 할 일 번호(id)를 폰이 정해 보내므로 두 PC 합치기에서 하나로 합쳐집니다.
 const path = require('path');
 const fs = require('fs');
@@ -25,6 +27,18 @@ function parseOp(raw) {
     return { op: 'add', id, text, ...(due ? { due } : {}), at };
   }
   if (o.op === 'done') return { op: 'done', id, done: o.done !== false, at };
+  if (o.op === 'mark' || o.op === 'note') {
+    if (typeof o.slot !== 'string' || !/^\d{4}-\d{2}-\d{2}#\d{1,2}$/.test(o.slot)) return null;
+    if (o.op === 'note') return typeof o.text === 'string' ? { op: 'note', id, slot: o.slot, text: o.text.trim().slice(0, 1000), at } : null;
+    return ['O', 'T', 'X', ''].includes(o.mark) ? { op: 'mark', id, slot: o.slot, mark: o.mark, at } : null;
+  }
+  if (o.op === 'sort') {
+    if (!['next', 'done', 'wait', 'some', 'drop'].includes(o.to)) return null;
+    const due = typeof o.due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.due) ? o.due : undefined;
+    const who = typeof o.who === 'string' ? o.who.trim().slice(0, 40) : '';
+    return { op: 'sort', id, to: o.to, ...(o.to === 'wait' ? { ...(who ? { who } : {}), ...(due ? { due } : {}) } : {}), at };
+  }
+  if (o.op === 'hr') return { op: 'hr', id, hr: o.hr !== false, at };
   return null;
 }
 

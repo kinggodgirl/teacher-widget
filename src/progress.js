@@ -184,6 +184,11 @@
     }
     persist(); render();
   }
+  // 정한 표시로 맞추기 (폰에서 온 것). 두 PC가 같은 것을 받아도 다시 눌러 지워지는 일이 없게 '바꾸기'가 아니라 '정하기'
+  function setMark(c, slot, day, kind) {
+    if (markOf(c, slot) === kind) return;
+    if (kind) mark(c, slot, day, kind); else clearMark(c, slot);
+  }
   const MARKS = [['O', '○', '예정한 차시를 끝냈어요'], ['T', '△', '하다 말았어요 · 다음 시간에 이어서'], ['X', '✕', '진도를 못 나갔어요 (행사·자습·결강 등)']];
   function markBar(c, slot, day, cb) {
     const cur = markOf(c, slot);
@@ -571,7 +576,7 @@
   function removeLesson(c, l) { c.lessons = c.lessons.filter((x) => x !== l); persist(); render(); }
   window.Progress = {
     classes: () => P.classes, matchCell, splitSeg, nextIdx, addClass, completeAt, writeAt, undoLesson, removeLesson,
-    skipSlot, unskip, isSkipped: skipped, mark, markOf, clearMark, markBar, noteAt, setNote, lastNote, slotLabel,
+    skipSlot, unskip, isSkipped: skipped, mark, setMark, markOf, clearMark, markBar, noteAt, setNote, lastNote, slotLabel,
     openClass: (c) => { open = c.id; editing = null; render(); },
     todayRows, // 오늘 수업과 차시 예정 ('오늘' 화면 ui/today.js)
     refresh: render,

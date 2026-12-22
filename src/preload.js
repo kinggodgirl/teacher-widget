@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('api', {
   // 쿨메신저 → 할 일 (src/coolmsg/)
   coolList: () => ipcRenderer.invoke('coolmsg:list'),
   coolSearch: (q, offset) => ipcRenderer.invoke('coolmsg:search', q, offset), // 지난 쪽지까지 검색
+  coolSent: () => ipcRenderer.invoke('coolmsg:sent'), // 보낸 쪽지 (coolmsg/sent.js)
   coolSeen: (key) => ipcRenderer.invoke('coolmsg:seen', key),
   coolQuick: (payload) => ipcRenderer.invoke('coolmsg:quick', payload),
   coolGetHotkey: () => ipcRenderer.invoke('coolmsg:getHotkey'),

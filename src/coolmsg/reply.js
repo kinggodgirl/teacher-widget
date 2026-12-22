@@ -24,9 +24,21 @@
   }
   const pick = (m) => ({ key: m.key, title: m.title || '', sender: m.sender || '', senderId: m.senderId || '', date: m.date || '' });
 
-  function enhance(box, m, opts = {}) {
-    if (opts.fromTodo || !m.key || m.verify) return;
+  async function enhance(box, m, opts = {}) {
+    if (!m.key) return;
     const note = el('div', 'cr-note');
+    if (m.verify) {
+      // 할 일에서 연 쪽지: 다른 PC에서 온 할 일이면 쪽지 번호가 다를 수 있어, 이 PC의 쪽지와 맞을 때만 답장 칸을 둠
+      let d = null;
+      try { d = await api.coolDetail(m.key); } catch {}
+      if (!box.isConnected) return;
+      if (!d || !d.ok || !window.CoolRich?.sameMsg(m, d)) {
+        note.textContent = '이 PC의 쿨메신저에 없는 쪽지예요. 답장은 이 쪽지를 받은 PC에서 할 수 있어요.';
+        box.querySelector('.cd-btns')?.before(note);
+        return;
+      }
+      m = { ...m, title: d.title, date: d.date || m.date };
+    }
     const wrap = el('div', 'cr-reply');
     const ta = el('textarea', 'field cr-text');
     ta.placeholder = '답장 쓰기 — 쿨메신저 답장창에 넣어 드려요. 보내기는 쿨메신저에서 눌러 주세요.';
@@ -54,6 +66,7 @@
     wrap.append(ta, send);
     const row = box.querySelector('.cd-btns');
     if (row) row.before(wrap, note); else box.append(wrap, note);
+    if (opts.reply) ta.focus();
     if (m.unread) {
       if (syncOn()) markRead(m, note);
       else {

@@ -61,13 +61,28 @@ function cloudPath(dir, roots = oneDriveRoots()) {
 const partOn = (ps, k) => !ps || !ps.parts || ps.parts[k] !== false;
 const str = (v, max = 2000) => (typeof v === 'string' ? v.slice(0, max) : '');
 
+// 반마다 최근 수업의 ○△✕(이번 주와 지난주)와 수업 메모(최근 6개). 칸 이름은 progress.js 와 같은 '2026-12-22#2'
+function classSlots(c, now = new Date()) {
+  const from = `${addDays(now, -14).getFullYear()}-${pad(addDays(now, -14).getMonth() + 1)}-${pad(addDays(now, -14).getDate())}`;
+  const ok = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}#\d{1,2}$/.test(s);
+  const marks = {};
+  for (const s of c.skip || []) if (ok(s) && s >= from) marks[s] = { k: 'X' };
+  c.lessons.forEach((l, i) => {
+    for (const s of l.part || []) if (ok(s) && s >= from) marks[s] = { k: 'T', i };
+    if (l.done && ok(l.slot) && l.slot >= from) marks[l.slot] = { k: 'O', i };
+  });
+  const notes = {};
+  for (const s of Object.keys(c.notes || {}).filter(ok).sort().slice(-6)) notes[s] = str(c.notes[s], 1000);
+  return { marks, notes };
+}
+
 // data.json → 폰에 보낼 내용 (필요한 것만 골라 담기)
 function buildSnapshot(data, extra = {}) {
   const s = data.settings || {};
   const ps = s.phoneSync || {};
   const snap = {
     type: 'teacher-widget-phone',
-    version: 2, // 2: 할 일에 id·gtd·who (폰에서 적기)
+    version: 3, // 2: 할 일에 id·gtd·who (폰에서 적기), 3: 반에 id·marks·notes (폰에서 ○△✕·메모·분류)
     generatedAt: new Date().toISOString(),
     appVersion: extra.appVersion || '',
     teacher: str(s.teacherName, 40),
@@ -106,7 +121,7 @@ function buildSnapshot(data, extra = {}) {
     snap.progress = ((data.progress && data.progress.classes) || []).filter((c) => c && Array.isArray(c.lessons)).map((c) => {
       const lessons = c.lessons.map((l) => ({ t: str(l.t, 200), done: !!l.done, ...(l.date ? { date: str(l.date, 10) } : {}) }));
       const next = lessons.findIndex((l) => !l.done);
-      return { name: str(c.name, 40), subject: str(c.subject, 40), lessons, next };
+      return { ...(Number.isSafeInteger(c.id) && c.id > 0 ? { id: c.id } : {}), name: str(c.name, 40), subject: str(c.subject, 40), lessons, next, ...classSlots(c) };
     });
   }
   if (partOn(ps, 'memos')) {

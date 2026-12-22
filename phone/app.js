@@ -118,7 +118,9 @@
 
   // ---------- 폰에서 적기: phone-inbox/ 에 파일 하나씩 올리기 ----------
   // 보낼 것·보낸 것은 PC가 반영해서 새 파일이 올 때까지 이 폰에 기억해 두고 화면에 먼저 보여 줍니다.
-  // pending: [{ op:'add'|'done', id, text?, due?, done?, at, sent }]
+  // pending: [{ op:'add'|'done'|'mark'|'note'|'sort'|'hr', id, …, at, sent }] (모양은 src/phone-inbox.js parseOp)
+  const OP_FIELDS = { add: ['text', 'due'], done: ['done'], mark: ['slot', 'mark'], note: ['slot', 'text'], sort: ['to', 'who', 'due'], hr: ['hr'] };
+  const sameOp = (a, b) => a.op === b.op && a.id === b.id && (a.slot || '') === (b.slot || '');
   const pending = () => { try { return JSON.parse(LS.get('pending') || '[]'); } catch { return []; } };
   const setPending = (v) => LS.set('pending', v.length ? JSON.stringify(v) : null);
   const newId = () => Date.now() * 1000 + Math.floor(Math.random() * 1000); // PC 할 일 번호로 그대로 씀
@@ -127,8 +129,8 @@
     let parent = LS.get('parentId');
     if (!parent) { const item = await findItem(tk); parent = item.parentReference && item.parentReference.id; if (parent) LS.set('parentId', parent); }
     if (!parent) throw new Error('nofolder');
-    const name = `${op.at.replace(/[^0-9]/g, '').slice(0, 14)}-${op.op}-${op.id}.json`;
-    const body = JSON.stringify({ type: 'teacher-widget-op', op: op.op, id: op.id, ...(op.op === 'add' ? { text: op.text, ...(op.due ? { due: op.due } : {}) } : { done: op.done }), at: op.at });
+    const name = `${op.at.replace(/[^0-9]/g, '').slice(0, 14)}-${op.op}-${op.id}${op.slot ? '-' + op.slot.replace(/[^0-9]/g, '') : ''}.json`;
+    const body = JSON.stringify({ type: 'teacher-widget-op', op: op.op, id: op.id, ...Object.fromEntries(OP_FIELDS[op.op].filter((k) => op[k] !== undefined).map((k) => [k, op[k]])), at: op.at });
     const r = await fetch(`${GRAPH}/me/drive/items/${encodeURIComponent(parent)}:/phone-inbox/${name}:/content?@microsoft.graph.conflictBehavior=replace`, {
       method: 'PUT', headers: { Authorization: `Bearer ${tk}`, 'Content-Type': 'application/json' }, body,
     });
@@ -144,7 +146,7 @@
     try {
       for (const op of pending().filter((x) => !x.sent)) {
         await upload(op);
-        setPending(pending().map((x) => (x.id === op.id && x.op === op.op ? { ...x, sent: true } : x)));
+        setPending(pending().map((x) => (sameOp(x, op) && x.at === op.at ? { ...x, sent: true } : x)));
       }
       setSendErr('');
     } catch (e) {
@@ -155,7 +157,7 @@
   const setSendErr = (m) => { sendErr = m; };
   function queue(op) {
     const at = new Date().toISOString();
-    setPending([...pending().filter((x) => !(x.op === op.op && x.id === op.id && !x.sent)), { ...op, at, sent: false }]);
+    setPending([...pending().filter((x) => !sameOp(x, op)), { ...op, at, sent: false }]);
     render(true);
     flush();
   }
@@ -167,6 +169,15 @@
     setPending(pending().filter((p) => {
       const t = byId.get(p.id);
       if (p.op === 'add') return !t;
+      // PC가 받아 갔으면 지움. 그 뒤 PC에서 다르게 고쳤을 수도 있으니, 보내고 10분 넘게 지난 파일이면 PC 것을 믿음
+      const late = p.sent && at > new Date(p.at).getTime() + 10 * 60000;
+      if (p.op === 'mark' || p.op === 'note') {
+        const c = (snap.progress || []).find((x) => x.id === p.id);
+        if (!c || late) return !late;
+        return p.op === 'mark' ? ((c.marks || {})[p.slot]?.k || '') !== p.mark : ((c.notes || {})[p.slot] || '') !== p.text;
+      }
+      if (p.op === 'sort') return !late && !!t && !(p.to === 'done' ? t.done : (t.gtd || 'next') === p.to);
+      if (p.op === 'hr') return !late && !!t && !!t.hr !== p.hr;
       if (p.op === 'done') return !(t ? t.done === p.done : p.sent && at > new Date(p.at).getTime());
       return false;
     }));
@@ -178,6 +189,22 @@
     const done = new Map(pend.filter((p) => p.op === 'done').map((p) => [p.id, p.done]));
     const list = snap.todos.map((x) => (x.id && done.has(x.id) ? { ...x, done: done.get(x.id), wait: true } : x));
     for (const p of pend) if (p.op === 'add') list.push({ id: p.id, text: p.text, due: p.due, done: done.get(p.id) || false, gtd: 'in', wait: true });
+    // 폰에서 한 분류·담임 표시를 먼저 보여 줌
+    for (const p of pend) {
+      if (p.op !== 'sort' && p.op !== 'hr') continue;
+      const i = list.findIndex((x) => x.id === p.id);
+      if (i < 0) continue;
+      if (p.op === 'hr') list[i] = { ...list[i], hr: p.hr, wait: true };
+      else if (p.to === 'drop') list.splice(i, 1);
+      else {
+        const x = { ...list[i], wait: true };
+        delete x.gtd; delete x.who;
+        if (p.to === 'wait') { x.gtd = 'wait'; x.who = p.who; x.due = p.due; }
+        if (p.to === 'some') x.gtd = 'some';
+        if (p.to === 'done') x.done = true;
+        list[i] = x;
+      }
+    }
     return list;
   }
   // 할 일 순서: ★ → 마감 빠른 순 → 적은 순서(PC에서 끌어 옮겼으면 ord). PC src/todo-order.js 의 compare 와 같은 규칙
@@ -220,6 +247,78 @@
   function toggle(x) {
     if (!x.id) return;
     queue({ op: 'done', id: x.id, done: !x.done });
+  }
+
+  // ---------- 수업 뒤 ○△✕ 와 수업 메모 ----------
+  // PC가 반 번호(id)를 보내 줄 때만 (위젯 1.27.0부터)
+  const MARKS = [['O', '○', '끝냈어요'], ['T', '△', '하다 말았어요'], ['X', '✕', '못 나갔어요']];
+  const pend1 = (op, c, slot) => pending().find((p) => p.op === op && p.id === c.id && p.slot === slot);
+  function markAt(c, slot) { const p = pend1('mark', c, slot); return p ? { k: p.mark, wait: true } : (c.marks || {})[slot] || { k: '' }; }
+  function noteAt(c, slot) { const p = pend1('note', c, slot); return p ? p.text : (c.notes || {})[slot] || ''; }
+  function lastNote(c, slot) {
+    const slots = new Set([...Object.keys(c.notes || {}), ...pending().filter((p) => p.op === 'note' && p.id === c.id).map((p) => p.slot)]);
+    const s = [...slots].filter((x) => x < slot && noteAt(c, x)).sort().pop();
+    return s ? { slot: s, text: noteAt(c, s) } : null;
+  }
+  const slotName = (s) => { const [d, p] = s.split('#'); return `${Number(d.slice(5, 7))}/${Number(d.slice(8))} ${Number(p) + 1}교시`; };
+  function lessonTools(c, slot) {
+    if (!c.id) return null;
+    const cur = markAt(c, slot).k;
+    const note = noteAt(c, slot);
+    return h('div', { class: 'marks' },
+      c.lessons.length ? MARKS.map(([k, ch, tip]) => h('button', { class: cur === k ? 'on' : '', 'aria-pressed': cur === k ? 'true' : 'false', 'aria-label': `${c.name} ${tip}`,
+        onclick: () => queue({ op: 'mark', id: c.id, slot, mark: cur === k ? '' : k }) }, ch)) : null,
+      h('button', { class: 'note' + (note ? ' has' : ''), onclick: () => noteSheet(c, slot) }, note || '메모'));
+  }
+  function sheetOf(label, ...kids) {
+    const close = () => { sheet.remove(); document.removeEventListener('keydown', esc); };
+    const esc = (e) => { if (e.key === 'Escape') close(); };
+    const sheet = h('div', { class: 'sheet', onclick: (e) => { if (e.target === sheet) close(); } },
+      h('div', { class: 'sheet-box', role: 'dialog', 'aria-label': label }, ...kids));
+    document.addEventListener('keydown', esc);
+    document.body.append(sheet);
+    return close;
+  }
+  function noteSheet(c, slot) {
+    const ta = h('textarea', { class: 'sheet-in', rows: '4', maxlength: '1000', placeholder: '예: 활동지 3번까지, 숙제 냄' });
+    ta.value = noteAt(c, slot);
+    const close = sheetOf('수업 메모',
+      h('div', { class: 'sheet-t' }, `${c.name} 수업 메모`, h('small', null, slotName(slot))), ta,
+      h('button', { class: 'go', onclick: () => { const v = ta.value.trim(); close(); if (v !== noteAt(c, slot)) queue({ op: 'note', id: c.id, slot, text: v }); } }, '저장'),
+      h('button', { class: 'cancel', onclick: () => close() }, '닫기'));
+    ta.focus();
+  }
+
+  // ---------- 수집함 분류 ----------
+  function sortSheet(x) {
+    let close = () => {};
+    const send = (op, msg) => { close(); queue({ id: x.id, ...op }); toast(msg); };
+    const row = (t, sub, fn) => h('button', { onclick: fn }, t, h('small', null, sub));
+    let sure = false;
+    const drop = row('버림', '목록에서 지워요', () => { if (sure) return send({ op: 'sort', to: 'drop' }, '버렸어요'); sure = true; drop.firstChild.textContent = '한 번 더 누르면 지워요'; });
+    drop.classList.add('drop');
+    close = sheetOf('분류', h('div', { class: 'sheet-t' }, x.text),
+      row('다음 행동', '할 일 목록에 둬요', () => send({ op: 'sort', to: 'next' }, '할 일로 정했어요')),
+      row('바로 완료', '지금 끝냈어요', () => send({ op: 'sort', to: 'done' }, '완료했어요')),
+      row('기다림', '남에게 넘기고 답을 기다려요', () => { close(); waitSheet(x); }),
+      row('언젠가', '지금은 안 하지만 남겨 둬요', () => send({ op: 'sort', to: 'some' }, '언젠가로 옮겼어요')),
+      row(x.hr ? '담임 빼기' : '담임', x.hr ? '조종례 목록에서 빼요' : '조종례 때 전할 일로 표시해요', () => send({ op: 'hr', hr: !x.hr }, x.hr ? '담임 표시를 뺐어요' : '담임으로 표시했어요')),
+      drop, h('button', { class: 'cancel', onclick: () => close() }, '닫기'));
+  }
+  // 확인할 날 기본은 사흘 뒤, 주말이면 월요일 (PC gtd.js checkDay 와 같게)
+  function waitSheet(x) {
+    const d = addDays(new Date(), 3);
+    if (d.getDay() === 6) d.setDate(d.getDate() + 2);
+    if (d.getDay() === 0) d.setDate(d.getDate() + 1);
+    const who = h('input', { class: 'sheet-in', type: 'text', maxlength: '40', placeholder: '누구에게 넘겼나요? (예: 교무부장)', autocomplete: 'off' });
+    who.value = x.who || (x.msg && x.msg.from) || '';
+    const day = h('input', { class: 'sheet-in', type: 'date', 'aria-label': '확인할 날' });
+    day.value = ymd(d);
+    const close = sheetOf('기다림', h('div', { class: 'sheet-t' }, x.text), who,
+      h('label', { class: 'sheet-l' }, '확인할 날', day),
+      h('button', { class: 'go', onclick: () => { close(); queue({ op: 'sort', id: x.id, to: 'wait', ...(who.value.trim() ? { who: who.value.trim() } : {}), ...(day.value ? { due: day.value } : {}) }); toast('기다림으로 옮겼어요'); } }, '기다림으로'),
+      h('button', { class: 'cancel', onclick: () => close() }, '닫기'));
+    who.focus();
   }
 
   // ---------- 화면 ----------
@@ -367,11 +466,21 @@
           const text = tt.cells[`${day}-${p}`];
           if (!text) return;
           const prog = progressFor(text);
+          const slot = `${ymd(now)}#${p}`;
+          const started = toMin(t[0]) <= now.getHours() * 60 + now.getMinutes();
+          const line = (c) => {
+            const m = (c.marks || {})[slot];
+            const did = m && m.i != null && c.lessons[m.i] && markAt(c, slot).k === m.k ? `${m.k === 'O' ? '○' : '△'} ${m.i + 1}차시 ${c.lessons[m.i].t}` : nextLesson(c);
+            const prev = !markAt(c, slot).k && lastNote(c, slot);
+            return [h('small', { class: 'prog' }, `${c.name}: ${did}`),
+              prev ? h('small', { class: 'prev-note' }, h('i', null, `지난 시간 ${slotName(prev.slot)}`), prev.text) : null,
+              started ? lessonTools(c, slot) : null];
+          };
           rows.push(h('li', { class: p === cur.idx ? 'now' : toMin(t[1]) <= now.getHours() * 60 + now.getMinutes() ? 'past' : '' },
             h('span', { class: 'p' }, `${p + 1}교시`, h('small', null, t[0])),
             h('div', { class: 'what' },
               h('b', { class: tt.changed.includes(`${day}-${p}`) ? 'chg' : '' }, text),
-              prog.map((c) => h('small', { class: 'prog' }, `${c.name}: ${nextLesson(c)}`)))));
+              prog.flatMap(line))));
         });
       }
       if (!cur.off) out.push(card(['오늘 수업', null, ['시간표', () => go('week')]], rows.length ? h('ul', { class: 'today-tt' }, rows) : empty('오늘 수업이 없어요')));
@@ -379,9 +488,11 @@
     const all = todos();
     if (all) {
       const t = todayStr();
-      const due = all.filter((x) => !x.done && visible(x) && (x.fav || x.wait || (x.due && x.due <= addDaysStr(t, 3))))
+      const due = all.filter((x) => !x.done && visible(x) && !(x.hr && (!x.due || x.due <= t)) && (x.fav || x.wait || (x.due && x.due <= addDaysStr(t, 3))))
         .sort(byOrder);
       const n = all.filter((x) => !x.done && visible(x)).length;
+      const hr = all.filter((x) => x.hr && !x.done && visible(x) && (!x.due || x.due <= t)).sort(byOrder);
+      if (hr.length) out.push(card(['조종례 때 전할 일', hr.length], todoList(hr)));
       out.push(card(['마감 가까운 할 일', null, [`할 일 ${n}개`, () => go('todos')]], due.length ? todoList(due) : empty('사흘 안에 마감인 일이 없어요'), addBox(true)));
     }
     const ev = eventsOn(now);
@@ -403,7 +514,7 @@
       h('button', { class: 'chk', disabled: x.id ? null : 'disabled', 'aria-label': x.done ? '완료 풀기' : '완료', onclick: () => toggle(x) }),
       h('span', { class: 'txt' }, x.fav ? h('span', { class: 'star' }, '★ ') : '', x.gtd === 'wait' ? h('span', { class: 'who' }, `${x.who ? x.who + ' ' : ''}기다림 `) : null, x.text,
         x.hr ? h('span', { class: 'tag hr' }, '담임') : null,
-        x.wait ? h('span', { class: 'tag send' }, 'PC로 보내는 중') : x.gtd === 'in' ? h('span', { class: 'tag' }, '수집함') : null),
+        x.wait ? h('span', { class: 'tag send' }, 'PC로 보내는 중') : x.gtd === 'in' && x.id && !x.done ? h('button', { class: 'tag sort', onclick: () => sortSheet(x) }, '분류') : null),
       x.msg ? h('button', { class: 'msg-btn', 'aria-label': '쪽지 원본 보기', onclick: () => showMsg(x) }, '✉') : null,
       x.due ? dueBadge(x.due) : null)));
   }
