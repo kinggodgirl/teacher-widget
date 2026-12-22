@@ -3,7 +3,8 @@ let payload = null;
 // 마감일 단추 (../due-quick.js): 글에서 찾은 날짜, 없으면 오늘
 let due = DueQuick.today();
 const showDue = () => { $('#dueText').textContent = due ? `📅 ${DueQuick.label(due)}까지` : '마감 없음'; };
-const dueRow = DueQuick.build({ value: due, onPick: (v) => { due = v; showDue(); $('#text').focus(); } });
+let picked = false; // 마감 단추를 직접 눌렀으면 글 속 날짜보다 우선
+const dueRow = DueQuick.build({ value: due, onPick: (v) => { picked = true; due = v; showDue(); $('#text').focus(); } });
 $('#dueBox').append(dueRow);
 showDue();
 window.quick.onInit((p) => {
@@ -13,10 +14,17 @@ window.quick.onInit((p) => {
   DueDate.useModel(p.dueModel || null); // 위젯이 배운 가중치로 고르기
   due = DueDate.parseDue(`${p.title || ''}\n${lines}`, p.date) || DueQuick.today();
   dueRow.set(due); showDue();
+  document.querySelector('.head b').textContent = lines ? '할 일로 추가' : '할 일 적기';
   $('#src').textContent = p.sender ? `· ${p.sender}` : '';
   $('#full').textContent = lines;
   $('#fullBox').style.display = lines && lines !== $('#text').value ? '' : 'none';
   $('#text').focus(); $('#text').select();
+});
+// 직접 적을 때: '금요일까지'처럼 쓰면 그 날짜로 (위젯의 할 일 칸과 같게)
+$('#text').addEventListener('input', () => {
+  if (picked || String(payload?.text || '').trim()) return;
+  due = DueDate.parseDue($('#text').value) || DueQuick.today();
+  dueRow.set(due); showDue();
 });
 $('#cancel').addEventListener('click', () => window.quick.close());
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.quick.close(); });
@@ -31,6 +39,6 @@ $('#f').addEventListener('submit', (e) => {
     note: full && full !== text ? full.slice(0, 2000) : undefined,
     msgKey: payload?.key,
     // 날짜를 찾은 원문: 위젯이 이걸로 배우고(날짜를 고쳤다면), 나중에 📅로 고칠 때도 씀
-    learn: { t: `${payload?.title || ''}\n${full}`, b: payload?.date },
+    learn: full ? { t: `${payload?.title || ''}\n${full}`, b: payload?.date } : DueDate.parseDue(text) ? { t: text, b: payload?.date } : undefined,
   });
 });

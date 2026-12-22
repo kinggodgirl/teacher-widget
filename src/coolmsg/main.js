@@ -45,10 +45,10 @@ function init({ getWin, getData, saveData }) {
   ipcMain.handle('quick:close', () => { if (quickWin && !quickWin.isDestroyed()) quickWin.close(); });
   ipcMain.handle('coolmsg:quick', (_e, payload) => openQuick(payload || {}));
 
-  // ---------- 전역 단축키: 고른 글 → 할 일 ----------
+  // ---------- 전역 단축키: 할 일 적기 ----------
+  // 고른 글이 있으면 그 글을 채워서, 없으면 빈 칸으로 엽니다.
   async function onHotkey() {
-    const { text } = await captureText();
-    const t = String(text || '').trim();
+    const t = String(await captureText() || '').trim();
     openQuick({ text: t.slice(0, 4000), date: new Date().toISOString(), dueModel: getData().dueModel || null });
   }
   function registerHotkey(acc) {
@@ -74,10 +74,14 @@ function init({ getWin, getData, saveData }) {
 
   // ---------- 쪽지 목록 / 새 쪽지 ----------
   ipcMain.handle('coolmsg:list', () => {
-    const r = reader.readRecent({ customDir: customDir(), limit: 60 });
-    if (r.ok) r.seenKey = getData().coolmsgSeen || 0;
+    const d = getData();
+    // 최근 60개 + 그보다 오래됐어도 coolmsgFrom(아직 분류 안 한 가장 오래된 쪽지)부터. 남길 것은 sort.js 의 trim 이 고릅니다.
+    const r = reader.readRecent({ customDir: customDir(), limit: 60, sinceKey: Number(d.coolmsgFrom) || 0 });
+    if (r.ok) r.seenKey = d.coolmsgSeen || 0;
     return r;
   });
+  // 보낸 쪽지 (sent.js: 답을 기다리는 일로 만들기)
+  ipcMain.handle('coolmsg:sent', () => reader.readSent({ customDir: customDir(), limit: 60 }));
   // 지난 쪽지까지 검색 (받은 쪽지 전체)
   ipcMain.handle('coolmsg:search', (_e, q, offset) => {
     const r = reader.search(String(q || '').slice(0, 200), { customDir: customDir(), offset: Math.max(0, Number(offset) || 0) });

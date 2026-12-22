@@ -1,0 +1,69 @@
+// 보낸 쪽지에서 '답을 기다리는 일' 만들기
+// 쪽지 갈래 줄 끝의 '보낸 쪽지'를 누르면 최근에 보낸 쪽지가 나오고, '기다림'을 누르면
+// 받는 사람과 확인할 날(사흘 뒤, 주말이면 월요일)이 채워진 기다림 할 일이 됩니다. 할 일의 sentKey 로 이미 넣었는지 압니다.
+// 읽기: main.js 의 coolmsg:sent (reader.js readSent)
+(function () {
+  const $ = (s) => document.querySelector(s);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const panel = $('#coolPanel'); const bar = panel?.querySelector('.cs-views');
+  if (!bar || !window.api.coolSent) return;
+  let last = null;
+  const btn = el('button', 'small cs-sent', '보낸 쪽지');
+  btn.dataset.v = 'sent'; btn.title = '내가 보낸 쪽지. 답을 기다리는 일로 만들 수 있어요';
+  btn.append(el('i'));
+  bar.append(btn);
+  const box = el('div'); box.id = 'coolSent';
+  panel.append(box);
+
+  const on = () => panel.classList.contains('sent-on');
+  async function open() {
+    panel.classList.add('sent-on');
+    $('#csToast')?.remove();
+    box.replaceChildren(el('p', 'cool-empty', '쪽지를 읽는 중…'));
+    last = await window.api.coolSent();
+    draw();
+  }
+  btn.addEventListener('click', open);
+  bar.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b !== btn) panel.classList.remove('sent-on'); });
+  $('#coolRefresh').addEventListener('click', () => { if (on()) open(); });
+  $('#coolSearch').addEventListener('input', () => { if (on()) draw(); });
+
+  const whoText = (m) => (!m.to.length ? '받는 사람 모름' : m.to.length > 1 ? `${m.to[0]} 외 ${m.to.length - 1}명` : m.to[0]);
+  const todoOf = (m) => (state.checklist || []).find((x) => x.sentKey === m.key);
+  function changed() { save('checklist'); renderList(); window.Today?.render(); draw(); }
+  function wait(m) {
+    const note = (m.full || m.text || '').slice(0, 2000);
+    state.checklist.push({
+      id: Date.now(), text: (DueDate.suggestTitle(m.title, m.text) || m.title || '보낸 쪽지').slice(0, 300), done: false,
+      gtd: 'wait', who: whoText(m).slice(0, 40), due: Gtd.checkDay(), ...(note ? { note } : {}), sentKey: m.key,
+    });
+    changed();
+  }
+  function draw() {
+    if (!last) return;
+    if (!last.ok) { box.replaceChildren(el('p', 'cool-empty', last.error)); return; }
+    const q = $('#coolSearch').value.trim().toLowerCase();
+    const list = last.messages.filter((m) => !q || `${m.to.join(' ')} ${m.title} ${m.full || m.text}`.toLowerCase().includes(q));
+    if (!list.length) { box.replaceChildren(el('p', 'cool-empty', q ? '최근에 보낸 60개 중에는 없어요.' : '보낸 쪽지가 없어요.')); return; }
+    box.replaceChildren(...list.map((m) => {
+      const card = el('div', 'cool-msg');
+      const head = el('div', 'cm-head');
+      const d = m.date && new Date(m.date);
+      const who = el('b', '', `${whoText(m)}에게`); who.title = m.to.join(', ');
+      head.append(who, el('span', '', d ? ` ${d.getMonth() + 1}/${d.getDate()} ${d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}` : ''));
+      const text = el('div', 'cm-text', m.text); text.title = m.full || m.text;
+      const acts = el('div', 'cm-acts');
+      const it = todoOf(m);
+      const b = el('button', 'small', it ? '기다림 빼기' : '기다림');
+      b.title = it ? '방금 만든 기다림 할 일을 지웁니다' : '답을 기다리는 일로 넣기';
+      if (it && (it.done || kindOf(it) !== 'wait')) { b.textContent = it.done ? '답 받음' : '할 일에 있음'; b.disabled = true; }
+      b.addEventListener('click', () => { if (it) { state.checklist = state.checklist.filter((x) => x !== it); changed(); } else wait(m); });
+      acts.append(b);
+      card.append(head, el('div', 'cm-title', m.title || DueDate.suggestTitle('', m.text)), text);
+      if (it && !b.disabled && it.due) card.append(el('div', 'cm-wait', `기다림에 넣었어요. ${DueQuick.label(it.due)}에 오늘 화면에 떠요.`));
+      card.append(acts);
+      return card;
+    }));
+  }
+  const kindOf = (it) => Gtd.kind(it);
+})();

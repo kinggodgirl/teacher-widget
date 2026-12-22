@@ -184,7 +184,8 @@ function toMessage(r) {
   };
 }
 
-function readRecent({ customDir, limit = 40, afterKey = 0 } = {}) {
+// sinceKey: 이 번호부터는 limit 를 넘어도 함께 읽음 (분류 안 한 쪽지가 밀려 사라지지 않게). 많아도 3,000개까지
+function readRecent({ customDir, limit = 40, afterKey = 0, sinceKey = 0 } = {}) {
   const file = findDb(customDir);
   if (!file) {
     return { ok: false, error: '쿨메신저 쪽지 파일을 찾지 못했어요. 이 컴퓨터에서 쿨메신저에 로그인한 적이 있는지 확인해 주세요.' };
@@ -197,10 +198,13 @@ function readRecent({ customDir, limit = 40, afterKey = 0 } = {}) {
       }
       const pick = (c) => (cols.has(c) ? c : `'' AS ${c}`);
       const where = cols.has('DeletedDate') ? 'AND DeletedDate IS NULL' : '';
-      const rows = db.prepare(
+      const read = (cond, n, ...args) => db.prepare(
         `SELECT MessageKey, Sender, ReceiveDate, ${pick('Title')}, MessageText, ${pick('FilePath')}, ${cols.has('IsUnRead') ? 'IsUnRead' : '0 AS IsUnRead'}
-         FROM tbl_recv WHERE MessageKey > ? ${where} ORDER BY MessageKey DESC LIMIT ?`
-      ).all(afterKey, limit);
+         FROM tbl_recv WHERE ${cond} ${where} ORDER BY MessageKey DESC LIMIT ?`
+      ).all(...args, n);
+      const rows = read('MessageKey > ?', limit, afterKey);
+      const last = rows.length ? Number(rows[rows.length - 1].MessageKey) : 0;
+      if (sinceKey && last > sinceKey) rows.push(...read('MessageKey >= ? AND MessageKey < ?', 3000, sinceKey, last));
       const maxKey = db.prepare('SELECT MAX(MessageKey) k FROM tbl_recv').get().k || 0;
       return {
         ok: true, maxKey,
@@ -209,6 +213,58 @@ function readRecent({ customDir, limit = 40, afterKey = 0 } = {}) {
     });
   } catch (e) {
     cachedFile = null;
+    return { ok: false, error: e.message || String(e) };
+  }
+}
+
+// ---------- 보낸 쪽지 (tbl_send) ----------
+// 열 이름은 버전마다 다를 수 있어 후보 중 있는 것을 골라 씁니다. 받는 사람은 '이름(id)' 여러 명이 이어진 글로 보고 나눕니다.
+const SEND_COLS = {
+  key: ['MessageKey', 'SendKey'],
+  to: ['Receiver', 'Receivers', 'ReceiverList', 'Recipient', 'RecvList', 'RecvUser', 'ReceiverName'],
+  date: ['SendDate', 'SendTime', 'ReceiveDate', 'RegDate'],
+  title: ['Title', 'Subject'],
+  text: ['MessageText', 'Message', 'Contents'],
+  files: ['FilePath'],
+};
+function parseReceivers(s) {
+  const out = [];
+  for (const part of String(s || '').split(/[;,|\r\n]+/)) {
+    const p = part.trim();
+    if (!p) continue;
+    const m = p.match(/^(.*?)\s*\(([^()]*)\)$/);
+    out.push(m ? { name: m[1].trim() || m[2], id: m[2] } : { name: p, id: '' });
+  }
+  return out;
+}
+function readSent({ customDir, limit = 60, afterKey = 0 } = {}) {
+  const file = findDb(customDir);
+  if (!file) return { ok: false, error: '쿨메신저 쪽지 파일을 찾지 못했어요.' };
+  try {
+    return withCopy(file, (db) => {
+      const cols = db.prepare('PRAGMA table_info(tbl_send)').all().map((r) => r.name);
+      const pick = {};
+      for (const [k, names] of Object.entries(SEND_COLS)) pick[k] = names.map((n) => cols.find((c) => c.toLowerCase() === n.toLowerCase())).find(Boolean);
+      for (const k of ['key', 'to', 'date', 'text']) {
+        if (!pick[k]) throw new Error(`보낸 쪽지를 읽는 방법을 모르겠어요. (${k} 없음, 있는 칸: ${cols.join(', ') || '없음'})`);
+      }
+      const sel = Object.entries(pick).map(([k, c]) => (c ? `"${c}" AS "${k}"` : `'' AS "${k}"`)).join(', ');
+      const del = cols.includes('DeletedDate') ? 'AND DeletedDate IS NULL' : '';
+      const rows = db.prepare(`SELECT ${sel} FROM tbl_send WHERE "${pick.key}" > ? ${del} ORDER BY "${pick.key}" DESC LIMIT ?`).all(afterKey, limit);
+      return {
+        ok: true,
+        messages: rows.map((r) => {
+          const who = parseReceivers(r.to);
+          const whole = String(r.text || '').replace(/\r/g, '').trim();
+          const text = recentPart(r.text);
+          return {
+            key: Number(r.key), to: who.map((x) => x.name), toIds: who.map((x) => x.id), date: parseDate(r.date),
+            title: String(r.title || '').trim(), text, full: whole !== text ? whole : undefined, files: parseAttach(r.files),
+          };
+        }),
+      };
+    });
+  } catch (e) {
     return { ok: false, error: e.message || String(e) };
   }
 }
@@ -324,4 +380,4 @@ function search(q, { customDir, limit = 100, offset = 0 } = {}) {
   }
 }
 
-module.exports = { readRecent, search, isUnread, unreadKeys, countSent, readOne, findDb, fileStamp, decodeBody, parseAttachFull, _recentPart: recentPart };
+module.exports = { readRecent, readSent, parseReceivers, search, isUnread, unreadKeys, countSent, readOne, findDb, fileStamp, decodeBody, parseAttachFull, _recentPart: recentPart };

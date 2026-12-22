@@ -118,5 +118,5 @@
     }
   }
 
-  window.CoolRich = { enhance };
+  window.CoolRich = { enhance, sameMsg };
 })();

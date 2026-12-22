@@ -37,13 +37,14 @@
     state.checklist.push(todo);
     save('checklist');
     if (item.msgKey) {
-      state.coolmsgAdded = [...(state.coolmsgAdded || []), item.msgKey].slice(-300);
+      state.coolmsgAdded = [...(state.coolmsgAdded || []), item.msgKey].slice(-3000);
       save('coolmsgAdded');
       window.CoolSort?.dropDone(item.msgKey); // 완료로 뒀던 쪽지를 다시 할 일로
     }
     renderList();
     showTab('checklist');
     if (!$('#coolPanel').hidden) renderMessages(lastList);
+    if (item.msgKey) window.CoolSort?.afterAdd(item.msgKey); // 분류하던 중이면 다음 쪽지로
   }
   api.onTodoAdd(addTodo);
 
@@ -244,7 +245,7 @@
       text.title = m.text + (m.files.length ? `\n\n📎 ${m.files.join(', ')}` : '');
       const btn = el('button', 'small cm-add', added.has(m.key) ? '✓ 추가됨' : '+ 할 일');
       if (added.has(m.key)) btn.classList.add('added');
-      btn.addEventListener('click', () => api.coolQuick({ key: m.key, title: m.title, text: m.text, sender: m.sender, date: m.date, dueModel: state.dueModel }));
+      btn.addEventListener('click', () => { window.CoolSort?.stopNext(); return api.coolQuick({ key: m.key, title: m.title, text: m.text, sender: m.sender, date: m.date, dueModel: state.dueModel }); });
       card.append(head, title, text, btn);
       card.title = '두 번 누르면 자세히 보기';
       card.addEventListener('dblclick', (e) => { if (!e.target.closest('button')) showDetail(m, added.has(m.key)); });
@@ -290,7 +291,7 @@
     star.addEventListener('click', () => { toggleFav(m); showStar(); });
     const close = el('button', 'small', '닫기 (Esc)');
     close.addEventListener('click', closeDetail);
-    if (opts.fromTodo) row.append(copy, close); // 할 일에서 연 쪽지: 보기만
+    if (opts.fromTodo) row.append(copy, close); // 할 일에서 연 쪽지: 보기와 답장
     else row.append(star, add, copy, close);
     box.append(row);
     if (!opts.fromTodo) window.CoolSort?.detail(box, m, closeDetail);
@@ -303,11 +304,28 @@
   }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.getElementById('coolDetail')) closeDetail(); });
 
+  // 목록 받아 두기. 최근 60개 밖에서는 아직 분류 안 한 쪽지만 남김 (sort.js trim)
+  let listAt = 0;
+  async function fetchList() {
+    lastList = await api.coolList();
+    listAt = Date.now();
+    if (lastList.ok) window.CoolSort?.trim(lastList);
+  }
+  // 분류 안 한 쪽지 수 (오늘 화면의 퇴근 전 마무리). 아직 모르면 null 을 주고, 읽은 뒤 오늘 화면을 다시 그림
+  let counting = false;
+  function inboxCount() {
+    if (!counting && Date.now() - listAt > 5 * 60 * 1000 && $('#coolPanel').hidden) {
+      counting = true;
+      fetchList().catch(() => {}).finally(() => { listAt = Date.now(); counting = false; window.Today?.render(); });
+    }
+    return lastList?.ok && window.CoolSort ? CoolSort.inboxCount(lastList.messages) : null;
+  }
+
   async function openPanel() {
     $('#coolPanel').hidden = false;
     $('#list').hidden = true; $('#addForm').hidden = true; $('#clearDone').parentElement.hidden = true;
     $('#coolList').innerHTML = '<p class="cool-empty">쪽지를 읽는 중…</p>';
-    lastList = await api.coolList();
+    await fetchList();
     found = null; // ↻ 새로고침이면 검색도 다시
     if (searching()) runSearch(); else renderMessages(lastList);
     if (lastList.ok && lastList.maxKey) { api.coolSeen(lastList.maxKey); setBadge(0); }
@@ -317,7 +335,8 @@
     if ($('#coolPanel').hidden) return;
     const r = await api.coolList();
     if (!r.ok || $('#coolPanel').hidden) return;
-    lastList = r;
+    window.CoolSort?.trim(r);
+    lastList = r; listAt = Date.now();
     const pane = $('#checklist').closest('main'), top = pane.scrollTop;
     renderMessages(lastList);
     pane.scrollTop = top;
@@ -363,9 +382,9 @@
     const sec = el('div'); sec.id = 'coolSettings';
     sec.innerHTML = `
       <h3>쿨메신저 → 할 일</h3>
-      <div class="row">단축키 <button id="coolHotkey" class="small" title="눌러서 새 단축키 입력"></button>
+      <div class="row">할 일 적기 단축키 <button id="coolHotkey" class="small" title="눌러서 새 단축키 입력"></button>
         <button id="coolHotkeyOff" class="link">끄기</button></div>
-      <p class="cool-help">쿨메신저에서 글을 드래그로 고르고 단축키를 누르면 할 일로 들어가요. 글을 위젯 위로 끌어다 놓아도 됩니다.</p>
+      <p class="cool-help">어디서든 단축키를 누르면 할 일 적는 창이 떠요. 글을 드래그로 고르고 누르면 그 글이 채워져요. 글을 위젯 위로 끌어다 놓아도 됩니다.</p>
       <label class="row"><input type="checkbox" id="coolWatch"> 새 쪽지가 오면 📨 버튼에 개수 표시</label>
       <label class="row"><input type="checkbox" id="coolNotify"> 새 쪽지가 오면 Windows 알림 띄우기 (보낸 사람과 제목)</label>
       <label class="row">쪽지 폴더 <input id="coolDir" class="field" style="flex:1;width:auto;padding:4px 8px" placeholder="비워 두면 자동으로 찾아요"></label>
@@ -445,7 +464,9 @@
   }
 
   window.CoolMsg = {
-    decorate, addTodo, teach,
+    decorate, addTodo, teach, inboxCount,
+    // 할 일에 붙은 원래 쪽지 열기. reply: 답장 칸에 바로 쓰게 (after-done.js)
+    openFromTodo: (item, opts = {}) => { const m = msgFromTodo(item); if (m) showDetail(m, false, { ...opts, fromTodo: true }); },
     // 쪽지 분류(sort.js)에서 씀
     rerender: () => renderMessages(lastList), setFavOnly, isFav, toggleFav,
     quick: (m) => api.coolQuick({ key: m.key, title: m.title, text: m.text, sender: m.sender, date: m.date, dueModel: state.dueModel }),
