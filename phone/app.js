@@ -180,6 +180,10 @@
     for (const p of pend) if (p.op === 'add') list.push({ id: p.id, text: p.text, due: p.due, done: done.get(p.id) || false, gtd: 'in', wait: true });
     return list;
   }
+  // 할 일 순서: ★ → 마감 빠른 순 → 적은 순서(PC에서 끌어 옮겼으면 ord). PC src/todo-order.js 의 compare 와 같은 규칙
+  const rank = (x) => (Number.isFinite(x.ord) ? x.ord : typeof x.id !== 'number' ? 0 : x.id > 1e14 ? x.id / 1000 : x.id);
+  const byOrder = (a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0)
+    || (a.fav ? 0 : (a.due || '9999').localeCompare(b.due || '9999')) || rank(a) - rank(b);
   const visible = (x) => x.gtd !== 'some' && !(x.gtd === 'wait' && x.due && x.due > todayStr());
   // compact: 오늘 화면의 할 일 카드 안에 넣는 작은 칸(적을 때만 마감 단추가 보임)
   function addBox(compact) {
@@ -376,7 +380,7 @@
     if (all) {
       const t = todayStr();
       const due = all.filter((x) => !x.done && visible(x) && (x.fav || x.wait || (x.due && x.due <= addDaysStr(t, 3))))
-        .sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
+        .sort(byOrder);
       const n = all.filter((x) => !x.done && visible(x)).length;
       out.push(card(['마감 가까운 할 일', null, [`할 일 ${n}개`, () => go('todos')]], due.length ? todoList(due) : empty('사흘 안에 마감인 일이 없어요'), addBox(true)));
     }
@@ -445,12 +449,11 @@
   function renderTodos() {
     const all = todos();
     if (!all) return [empty('할 일을 보내지 않게 되어 있어요 (PC 설정)')];
-    const byDue = (a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (a.due || '9').localeCompare(b.due || '9');
-    const open = all.filter((x) => !x.done && !x.gtd || (!x.done && x.gtd === 'in')).sort(byDue);
-    const wait = all.filter((x) => !x.done && x.gtd === 'wait').sort(byDue);
+    const open = all.filter((x) => !x.done && !x.gtd || (!x.done && x.gtd === 'in')).sort(byOrder);
+    const wait = all.filter((x) => !x.done && x.gtd === 'wait').sort(byOrder);
     const some = all.filter((x) => !x.done && x.gtd === 'some');
     const done = all.filter((x) => x.done);
-    const hr = all.filter((x) => !x.done && x.hr).sort(byDue); // 조종례 때 전할 일 (PC에서 담임 표시)
+    const hr = all.filter((x) => !x.done && x.hr).sort(byOrder); // 조종례 때 전할 일 (PC에서 담임 표시)
     const ev = (snap.events || []).filter((e) => e.date >= todayStr()).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 15);
     const fold = (title, n, body) => h('details', { class: 'fold' }, h('summary', null, `${title} ${n}`), body);
     return [
