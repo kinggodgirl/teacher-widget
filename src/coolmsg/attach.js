@@ -1,11 +1,12 @@
 // 쿨메신저 쪽지의 원래 모양 보기 + 첨부파일 열기 (메인 프로세스)
 // - 본문 HTML(MessageBody)은 스크립트 등을 걷어 낸 뒤 화면에 넘깁니다. 화면에서도 스크립트 없는 iframe 에 넣습니다.
 // - 첨부파일은 쿨메신저에 설정된 저장 폴더와 예전 기본 폴더 '문서\CoolMessenger Files\Received Files' 에서 이름(+크기)으로 찾습니다(recv-files.js).
-//   쿨메신저는 첨부를 한 번 열어야 이 폴더에 내려받으므로, 못 찾으면 "쿨메신저에서 먼저 받아 주세요"라고 알립니다.
+//   아직 없는 파일을 누르면 쿨메신저가 받게 한 뒤(remote.js download) 엽니다.
 const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const reader = require('./reader');
+const remote = require('./remote');
 const { coolDownPath, locate } = require('./recv-files');
 
 // ---------- 본문 HTML 다듬기 ----------
@@ -79,12 +80,26 @@ function init({ getWin, getData, saveData }) {
     const dirs = filesDirs();
     if (!dirs.length) return { error: '쿨메신저 받은 파일 폴더를 찾지 못했어요. 폴더를 직접 골라 주세요.', needDir: true };
     const p = locate(dirs, f.name, f.size);
-    if (!p) return { error: `'${f.name}' 파일이 아직 이 컴퓨터에 없어요. 쿨메신저에서 이 첨부파일을 한 번 받으면 여기서도 열려요.`, missing: true };
+    if (!p) return { error: `'${f.name}' 파일이 아직 이 컴퓨터에 없어요.`, missing: true, file: f, count: r.files.length };
     return { path: p };
   }
 
+  // 아직 없는 파일이면 쿨메신저가 받게 한 뒤 엶. 같은 파일을 연달아 눌러도 한 번만 받음
+  const getting = new Map();
   async function openFile(key, idx) {
-    const r = fileOf(key, idx);
+    const id = `${Number(key)}:${Number(idx)}`;
+    if (getting.has(id)) return getting.get(id);
+    const p = openOrGet(key, idx).finally(() => getting.delete(id));
+    getting.set(id, p);
+    return p;
+  }
+  async function openOrGet(key, idx) {
+    let r = fileOf(key, idx);
+    if (r.missing) {
+      const got = await remote.download(Number(key), r.file, r.count);
+      if (!got.ok) return { ok: false, error: got.error, missing: true };
+      r = fileOf(key, idx);
+    }
     if (!r.path) return { ok: false, ...r };
     const err = await shell.openPath(r.path);
     return err ? { ok: false, error: err } : { ok: true };
@@ -123,7 +138,7 @@ function init({ getWin, getData, saveData }) {
   const fmtSize = (n) => (!n ? '' : n >= 1048576 ? `${(n / 1048576).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`);
   function viewerDoc(d) {
     const when = d.date ? new Date(d.date).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }) : '';
-    const files = d.files.map((f, i) => `<a class="f${f.found ? '' : ' miss'}" href="twfile:${i}" title="${f.found ? '눌러서 열기' : '아직 이 컴퓨터에 없는 파일 (쿨메신저에서 먼저 받기)'}">📎 ${esc(f.name)} <small>${fmtSize(f.size)}</small></a>`).join('');
+    const files = d.files.map((f, i) => `<a class="f${f.found ? '' : ' miss'}" href="twfile:${i}" title="${f.found ? '눌러서 열기' : '아직 이 컴퓨터에 없는 파일 (누르면 쿨메신저로 받아서 열기)'}">📎 ${esc(f.name)} <small>${fmtSize(f.size)}</small></a>`).join('');
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(d.title || '쪽지')}</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; frame-src 'self' about: data:; img-src data: file: https: http:">
 <style>

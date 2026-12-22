@@ -14,15 +14,22 @@
     return senderOk && titleOk;
   }
 
+  const OPEN_TIP = '눌러서 열기 · 오른쪽 단추: 폴더에서 보기';
   function fileChip(key, f, i, note) {
     const b = el('button', `cd-file${f.found ? '' : ' miss'}`);
     b.append(el('span', '', `📎 ${f.name}`));
     if (f.size) b.append(el('small', '', ` ${fmtSize(f.size)}`));
-    b.title = f.found ? '눌러서 열기 · 오른쪽 단추: 폴더에서 보기' : '아직 이 컴퓨터에 없는 파일이에요. 쿨메신저에서 한 번 받으면 여기서도 열려요.';
+    b.title = f.found ? OPEN_TIP : '아직 안 받은 파일이에요. 누르면 쿨메신저로 받아서 열어요.';
     b.addEventListener('click', async () => {
-      note.textContent = '';
-      const r = await api.coolOpenFile(key, i);
-      if (r && !r.ok) showNote(note, key, r);
+      if (b.disabled) return;
+      const miss = b.classList.contains('miss');
+      note.textContent = miss ? '쿨메신저로 받는 중…' : '';
+      b.disabled = true;
+      try {
+        const r = await api.coolOpenFile(key, i);
+        if (r && !r.ok) return showNote(note, key, r);
+        if (miss) { b.classList.remove('miss'); b.title = OPEN_TIP; note.textContent = '받아서 열었어요.'; }
+      } finally { b.disabled = false; }
     });
     b.addEventListener('contextmenu', async (e) => { e.preventDefault(); const r = await api.coolRevealFile(key, i); if (r && !r.ok) showNote(note, key, r); });
     return b;
@@ -69,7 +76,7 @@
       const wrap = el('div', 'cd-files rich');
       const note = el('div', 'cd-file-note');
       d.files.forEach((f, i) => wrap.append(fileChip(d.key, f, i, note)));
-      if (d.files.some((f) => !f.found)) note.textContent = '흐린 파일은 아직 쿨메신저에서 받지 않은 파일이에요.';
+      if (d.files.some((f) => !f.found)) note.textContent = '흐린 파일은 아직 안 받은 파일이에요. 누르면 쿨메신저로 받아서 열어요.';
       const frag = document.createDocumentFragment();
       frag.append(wrap, note);
       if (old) old.replaceWith(frag);
