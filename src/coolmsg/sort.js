@@ -1,6 +1,7 @@
 // 쿨메신저 쪽지 분류: 읽고 바로 할 일 · 참고 · 넘김 · 완료 중 하나로 (GTD 방식)
 // - 안 정한 쪽지만 모아 보는 '받은 쪽지'가 기본 화면. 분류하면 목록에서 빠져요.
 // - 할 일 = 지금처럼 할 일로 추가 (coolmsgAdded), 참고 = ★ 즐겨찾기 (coolmsgFav), 넘김 = 여기서 새로 (coolmsgSort.skip)
+// - 담임 = 조종례 때 전할 일. 할 일과 같고 담임 표시(hr)만 더 붙음
 // - 완료 = 받자마자 끝낸 일. 나중에 다시 찾아볼 수 있게 내용째 coolmsgDone 에 남김 (쪽지 목록은 최근 40개만 읽으므로)
 // - 보낸 사람 규칙: '늘 넘김'이면 그 사람 쪽지는 저절로 넘김, '늘 위로'면 받은 쪽지 맨 위에 표시
 // - 마감일이 보이는 쪽지는 급한 정도를 색으로 (지남·오늘 빨강, 3일 안 주황, 7일 안 노랑)
@@ -117,10 +118,16 @@
     if (r === 'top') head.append(el('span', 'cs-tag top', '늘 위로'));
     if (k === 'skip' && r === 'skip' && !data().skip.includes(m.key)) head.append(el('span', 'cs-tag', '자동 넘김'));
     if ((view === 'all' || searchMode) && k !== 'inbox') head.append(el('span', `cs-tag k-${k}`, { todo: '할 일', ref: '참고', skip: '넘김', done: '완료' }[k]));
-    // 오른쪽 위 단추: [+ 할 일] [완료] [넘김] (참고는 ☆)
+    // 오른쪽 위 단추: [+ 할 일] [담임] [완료] [넘김] (참고는 ☆)
     const acts = el('div', 'cm-acts');
     const add = card.querySelector('.cm-add');
     if (add) acts.append(add);
+    if (!added) {
+      const b = el('button', 'small cs-hr', '담임');
+      b.title = '조종례 때 전할 일로 추가';
+      b.addEventListener('click', () => { waiting = null; C().quick(m, { hr: true }); });
+      acts.append(b);
+    }
     if (k === 'done') {
       const b = el('button', 'small cs-skip', '↩');
       b.title = '완료 풀기';
@@ -192,7 +199,7 @@
     toastTimer = setTimeout(() => t.remove(), 7000);
   }
 
-  // ---------- 자세히 창: 분류 단추와 보낸 사람 규칙, 1·2·3·4 키 ----------
+  // ---------- 자세히 창: 분류 단추와 보낸 사람 규칙, 1·2·3·4·5 키 ----------
   function nextOf(m) {
     const i = shown.findIndex((x) => x.key === m.key);
     return i >= 0 ? shown[i + 1] || null : null;
@@ -206,7 +213,8 @@
     row.append(el('span', 'cs-label', '분류'));
     const b1 = el('button', `small${k === 'todo' ? ' on' : ''}`, '1 할 일');
     b1.title = '할 일로 보내기 (마감일과 함께)';
-    b1.addEventListener('click', () => { close(); waiting = next ? { key: m.key, next } : null; C().quick(m); });
+    const toTodo = (opts) => { close(); waiting = next ? { key: m.key, next } : null; C().quick(m, opts); };
+    b1.addEventListener('click', () => toTodo());
     const b2 = el('button', `small${k === 'ref' ? ' on' : ''}`, '2 참고');
     b2.title = '나중에 찾을 수 있게 ★ 참고로 두기';
     b2.addEventListener('click', () => { dropDone(m.key); if (!C().isFav(m)) C().toggleFav(m); else C().rerender(); close(); goNext(); });
@@ -215,12 +223,15 @@
     b3.addEventListener('click', () => { close(); if (k === 'skip') unskip(m); else { skip(m); goNext(); } });
     row.append(b1, b2, b3);
     // 할 일로 보낸 쪽지는 할 일 목록에서 끝내므로 완료 단추를 두지 않음
-    let b4 = null;
+    let b4 = null, b5 = null;
     if (k !== 'todo') {
       b4 = el('button', `small${k === 'done' ? ' on' : ''}`, k === 'done' ? '4 완료 풀기' : '4 완료');
       b4.title = '바로 끝낸 일. 나중에 찾을 수 있게 완료에 보관';
       b4.addEventListener('click', () => { close(); if (k === 'done') undone(m); else { done(m); goNext(); } });
-      row.append(b4);
+      b5 = el('button', 'small', '5 담임');
+      b5.title = '조종례 때 전할 일로 보내기 (마감일과 함께)';
+      b5.addEventListener('click', () => toTodo({ hr: true }));
+      row.append(b4, b5);
     }
     const rr = el('div', 'cs-detail');
     const r = rule(m);
@@ -243,7 +254,7 @@
     const onKey = (e) => {
       if (!document.body.contains(box)) { document.removeEventListener('keydown', onKey); return; }
       if (e.target.closest?.('input, textarea, [contenteditable="true"]')) return;
-      const b = { 1: b1, 2: b2, 3: b3, 4: b4 }[e.key];
+      const b = { 1: b1, 2: b2, 3: b3, 4: b4, 5: b5 }[e.key];
       if (b) { e.preventDefault(); document.removeEventListener('keydown', onKey); b.click(); }
     };
     document.addEventListener('keydown', onKey);

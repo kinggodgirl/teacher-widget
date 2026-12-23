@@ -25,6 +25,7 @@
   function addTodo(item) {
     const todo = { id: Date.now(), text: String(item.text).trim().slice(0, 300), done: false };
     if (item.due && /^\d{4}-\d{2}-\d{2}$/.test(item.due)) todo.due = item.due;
+    if (item.hr) todo.hr = true; // 조종례 때 전할 일 (gtd/gtd.js '담임')
     if (item.from) todo.from = String(item.from).slice(0, 40);
     if (item.note) todo.note = String(item.note).slice(0, 2000);
     if (item.msgKey) todo.msgKey = Number(item.msgKey); // 나중에 📨 로 원래 모양 다시 보기
@@ -495,7 +496,8 @@
     openFromTodo: (item, opts = {}) => { const m = msgFromTodo(item); if (m) showDetail(m, false, { ...opts, fromTodo: true }); },
     // 쪽지 분류(sort.js)에서 씀
     rerender: () => renderMessages(lastList), setFavOnly, isFav, toggleFav,
-    quick: (m) => api.coolQuick({ key: m.key, title: m.title, text: m.text, sender: m.sender, date: m.date, dueModel: state.dueModel }),
+    // hr: '담임'을 켠 채로 추가 창 열기
+    quick: (m, { hr = false } = {}) => api.coolQuick({ key: m.key, title: m.title, text: m.text, sender: m.sender, date: m.date, dueModel: state.dueModel, hr }),
     showDetail: (m) => showDetail(m, (state.coolmsgAdded || []).includes(m.key)),
   };
   build();

@@ -14,6 +14,7 @@ window.quick.onInit((p) => {
   DueDate.useModel(p.dueModel || null); // 위젯이 배운 가중치로 고르기
   due = DueDate.parseDue(`${p.title || ''}\n${lines}`, p.date) || DueQuick.today();
   dueRow.set(due); showDue();
+  $('#hr').checked = !!p.hr; // 쪽지의 '담임'으로 열었으면 켜 둠
   document.querySelector('.head b').textContent = lines ? '할 일로 추가' : '할 일 적기';
   $('#src').textContent = p.sender ? `· ${p.sender}` : '';
   $('#full').textContent = lines;
@@ -34,7 +35,7 @@ $('#f').addEventListener('submit', (e) => {
   if (!text) return;
   const full = String(payload?.text || '').trim();
   window.quick.submit({
-    text, due: due || undefined,
+    text, due: due || undefined, hr: $('#hr').checked || undefined,
     from: payload?.sender || undefined,
     note: full && full !== text ? full.slice(0, 2000) : undefined,
     msgKey: payload?.key,
