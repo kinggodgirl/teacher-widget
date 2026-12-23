@@ -1,9 +1,10 @@
 // 달력 탭: 한 달 달력에 학사일정(나이스) · 할 일 마감일 · 내 일정을 함께 보여 줍니다.
 // renderer.js 다음에 불러옵니다. 탭 버튼과 화면을 스스로 붙이고, renderer.js 의 state / save / showTab / renderList 를 씁니다.
-// 내 일정은 data.json 의 calEvents: [{ id, date: 'YYYY-MM-DD', text }] 에 저장합니다.
+// 내 일정은 data.json 의 calEvents: [{ id, date: 'YYYY-MM-DD', text, time?, end?, place?, from?, msgKey?, src? }] 에 저장합니다.
+// 일정 글을 누르면 추가 창(coolmsg/quickadd)이 '일정 고치기'로 열려 날짜·시간·장소를 고칩니다.
 (() => {
   const $ = (s, root = document) => root.querySelector(s);
-  const { el, iso, compact: ymd } = window.TW;
+  const { el, iso, compact: ymd, evLine, evOrder } = window.TW;
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
   const todayIso = () => iso(new Date());
 
@@ -63,7 +64,7 @@
     const add = (date, item) => { (by[date] = by[date] || { sch: [], todo: [], my: [] })[item.type].push(item); };
     for (const e of schoolEvents) add(e.date, { type: 'sch', text: e.name, holiday: isHoliday(e), grades: e.grades });
     for (const t of state.checklist || []) if (t.due) add(t.due, { type: 'todo', text: t.text, done: t.done, ref: t });
-    for (const m of myEvents()) add(m.date, { type: 'my', text: m.text, ref: m });
+    for (const m of [...myEvents()].sort(evOrder)) add(m.date, { type: 'my', text: evLine(m), name: m.text, ref: m });
     return by;
   }
 
@@ -105,7 +106,7 @@
         if (key === selected) td.classList.add('sel');
         td.appendChild(el('div', 'num', d.getDate()));
         // 칸 안에는 첫 일정 이름 한 줄 + 점
-        const label = items.sch[0]?.text || items.my[0]?.text || items.todo.find((t) => !t.done)?.text;
+        const label = items.sch[0]?.text || items.my[0]?.name || items.todo.find((t) => !t.done)?.text;
         if (label) td.appendChild(el('div', 'lbl', label));
         const dots = el('div', 'dots');
         if (items.sch.length) dots.appendChild(el('i', 'dot sch'));
@@ -146,7 +147,19 @@
     }
     for (const e of items.my) {
       const li = el('li', 'my');
-      li.append(el('i', 'dot my'), el('span', '', e.text));
+      const { id, date, text, time, end, place } = e.ref;
+      const b = el('button', 'cal-ev');
+      b.title = '눌러서 날짜·시간·장소 고치기';
+      if (time) b.append(el('b', '', end ? `${time}~${end}` : time), ' ');
+      b.append(text);
+      if (place) b.append(el('small', '', ` · ${place}`));
+      b.addEventListener('click', () => window.api.coolQuick({ event: { id, date, text, time, end, place } }));
+      li.append(el('i', 'dot my'), b);
+      if (e.ref.from) { // 쪽지에서 넣은 일정: 원래 쪽지 보기
+        const mb = el('button', 'cal-msg', '📨'); mb.title = `원래 쪽지 보기 (${e.ref.from})`;
+        mb.addEventListener('click', () => window.CoolMsg?.openFromTodo(e.ref));
+        li.append(mb);
+      }
       const del = el('button', 'cal-del', '✕'); del.title = '지우기';
       del.addEventListener('click', () => { state.calEvents = myEvents().filter((x) => x !== e.ref); save('calEvents'); render(); });
       li.appendChild(del);
@@ -183,7 +196,11 @@
   }
 
   // 다른 곳에서 할 일이 바뀌면 달력이 열려 있을 때 다시 그림
-  window.Calendar = { refresh: () => { if (pane.classList.contains('on')) render(); } };
+  window.Calendar = {
+    refresh: () => { if (pane.classList.contains('on')) render(); },
+    // 그 날짜를 고른 채로 달력 열기 (panel.js addEvent)
+    show: (day) => { const [y, m] = day.split('-').map(Number); month = new Date(y, m - 1, 1); selected = day; showTab('calendar'); render(); },
+  };
   if (window.api.onTodoAdd) window.api.onTodoAdd(() => setTimeout(window.Calendar.refresh, 50));
   // 시작할 때 달력 탭이 열려 있었으면 그리기
   setTimeout(() => { if (pane.classList.contains('on')) render(); }, 300);

@@ -9,14 +9,22 @@
 </head>
 <body>
 <form id="f">
-  <div class="head"><b>할 일로 추가</b> <span id="src"></span></div>
+  <div class="head"><b>할 일로 추가</b> <span id="src"></span><span class="sp"></span>
+    <span id="kind"><button type="button" data-k="todo">할 일</button><button type="button" data-k="event">일정</button></span></div>
   <input id="text" autocomplete="off" placeholder="할 일">
-  <div class="row">
+  <div class="row for-todo">
     <span class="lbl">마감</span> <span id="dueBox"></span>
   </div>
+  <div class="row for-event"><span class="lbl">날짜</span> <span id="dateBox"></span></div>
+  <div class="row for-event">
+    <span class="lbl">시간</span>
+    <input type="time" id="time" title="시작 시각 (비워 두면 하루 일정)"> ~ <input type="time" id="end" title="끝나는 시각 (비워 둬도 돼요)">
+    <button type="button" class="link" id="noTime">비우기</button>
+  </div>
+  <div class="row for-event"><span class="lbl">장소</span> <input id="place" autocomplete="off" placeholder="비워 둬도 돼요"></div>
   <div class="row">
     <span id="dueText"></span>
-    <label id="hrBox" title="조종례 때 전할 일로 표시합니다"><input type="checkbox" id="hr"> 담임</label>
+    <label id="hrBox" class="for-todo" title="조종례 때 전할 일로 표시합니다"><input type="checkbox" id="hr"> 담임</label>
     <span class="sp"></span>
     <button type="button" id="cancel">취소 (Esc)</button>
     <button type="submit" class="primary">추가 (Enter)</button>
@@ -24,6 +32,7 @@
   <details id="fullBox"><summary>원문 보기</summary><pre id="full"></pre></details>
 </form>
 <script src="duedate.js"></script>
+<script src="event-parse.js"></script>
 <script src="../due-quick.js"></script>
 <script src="quickadd.js"></script>
 </body>

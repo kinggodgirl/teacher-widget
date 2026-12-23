@@ -2,6 +2,7 @@
 // - 안 정한 쪽지만 모아 보는 '받은 쪽지'가 기본 화면. 분류하면 목록에서 빠져요.
 // - 할 일 = 지금처럼 할 일로 추가 (coolmsgAdded), 참고 = ★ 즐겨찾기 (coolmsgFav), 넘김 = 여기서 새로 (coolmsgSort.skip)
 // - 담임 = 조종례 때 전할 일. 할 일과 같고 담임 표시(hr)만 더 붙음
+// - 일정 = 회의·행사처럼 그 시각에 일어나는 일. 달력의 내 일정(calEvents)으로 넣고 쪽지 key 는 coolmsgEvents 에
 // - 완료 = 받자마자 끝낸 일. 나중에 다시 찾아볼 수 있게 내용째 coolmsgDone 에 남김 (쪽지 목록은 최근 40개만 읽으므로)
 // - 보낸 사람 규칙: '늘 넘김'이면 그 사람 쪽지는 저절로 넘김, '늘 위로'면 받은 쪽지 맨 위에 표시
 // - 마감일이 보이는 쪽지는 급한 정도를 색으로 (지남·오늘 빨강, 3일 안 주황, 7일 안 노랑)
@@ -16,6 +17,7 @@
   const VIEWS = [
     ['inbox', '받은 쪽지', '아직 분류하지 않은 쪽지'],
     ['todo', '할 일', '할 일로 보낸 쪽지 (마감 가까운 순)'],
+    ['event', '일정', '달력에 일정으로 넣은 쪽지'],
     ['ref', '참고', '참고로 둔 쪽지 (★)'],
     ['skip', '넘김', '읽기만 하면 되는 쪽지'],
     ['done', '완료', '바로 끝낸 쪽지 (내용째 보관, 최근 끝낸 순)'],
@@ -48,9 +50,11 @@
 
   const who = (m) => (m.senderId || m.sender || '').trim();
   const rule = (m) => data().rules[who(m)]?.a || null;
-  // 이 쪽지가 어느 갈래인지
+  const isEvent = (m) => (state.coolmsgEvents || []).includes(m.key);
+  // 이 쪽지가 어느 갈래인지 (할 일과 일정에 다 넣었으면 할 일)
   function kind(m, added) {
     if (added.has(m.key)) return 'todo';
+    if (isEvent(m)) return 'event';
     if (isDone(m)) return 'done';
     if (C().isFav(m)) return 'ref';
     const d = data();
@@ -70,7 +74,7 @@
     // 지난 쪽지 검색 결과: 갈래와 상관없이 최근 순 그대로 (갈래 표시는 카드에 붙임)
     searchMode = !!search;
     if (search) { shown = msgs; paintViews(); return msgs; }
-    counts = { inbox: 0, todo: 0, skip: 0, all: recent.length };
+    counts = { inbox: 0, todo: 0, event: 0, skip: 0, all: recent.length };
     const k = new Map(recent.map((m) => [m.key, kind(m, added)]));
     for (const v of k.values()) if (v in counts) counts[v]++;
     let out;
@@ -92,6 +96,7 @@
     return {
       inbox: '모두 분류했어요 🎉 새 쪽지가 오면 여기에 보여요.',
       todo: '할 일로 보낸 쪽지가 없어요.',
+      event: '일정으로 넣은 쪽지가 없어요.',
       skip: '넘긴 쪽지가 없어요.',
       done: '완료로 둔 쪽지가 없어요. 받자마자 끝낸 쪽지에서 완료를 누르면 여기에 남아요.',
       all: '받은 쪽지가 없어요.',
@@ -117,8 +122,8 @@
     const head = card.querySelector('.cm-head');
     if (r === 'top') head.append(el('span', 'cs-tag top', '늘 위로'));
     if (k === 'skip' && r === 'skip' && !data().skip.includes(m.key)) head.append(el('span', 'cs-tag', '자동 넘김'));
-    if ((view === 'all' || searchMode) && k !== 'inbox') head.append(el('span', `cs-tag k-${k}`, { todo: '할 일', ref: '참고', skip: '넘김', done: '완료' }[k]));
-    // 오른쪽 위 단추: [+ 할 일] [담임] [완료] [넘김] (참고는 ☆)
+    if ((view === 'all' || searchMode) && k !== 'inbox') head.append(el('span', `cs-tag k-${k}`, { todo: '할 일', event: '일정', ref: '참고', skip: '넘김', done: '완료' }[k]));
+    // 카드 아랫줄 단추: [+ 할 일] [담임] [일정] [완료] [넘김] (참고는 ☆)
     const acts = el('div', 'cm-acts');
     const add = card.querySelector('.cm-add');
     if (add) acts.append(add);
@@ -128,18 +133,23 @@
       b.addEventListener('click', () => { waiting = null; C().quick(m, { hr: true }); });
       acts.append(b);
     }
+    const ev = isEvent(m);
+    const be = el('button', `small cs-ev${ev ? ' added' : ''}`, ev ? '✓ 일정' : '일정');
+    be.title = ev ? '달력에 넣었어요. 누르면 한 번 더 넣기' : '회의·행사: 날짜·시간·장소를 확인하고 달력에 넣기';
+    be.addEventListener('click', () => { waiting = null; C().quick(m, { kind: 'event' }); });
+    acts.append(be);
     if (k === 'done') {
       const b = el('button', 'small cs-skip', '↩');
       b.title = '완료 풀기';
       b.addEventListener('click', () => undone(m));
       acts.append(b);
-    } else if (!added) {
+    } else if (!added && !ev) {
       const b = el('button', 'small cs-skip cs-done', '완료');
       b.title = '바로 끝낸 일 (나중에 찾을 수 있게 완료에 보관)';
       b.addEventListener('click', () => done(m));
       acts.append(b);
     }
-    if (!fav && !added && k !== 'done') {
+    if (!fav && !added && !ev && k !== 'done') {
       const b = el('button', 'small cs-skip', k === 'skip' ? '↩' : '넘김');
       b.title = k === 'skip' ? '받은 쪽지로 되돌리기' : '읽기만 하면 끝 (목록에서 빼기)';
       b.addEventListener('click', () => (k === 'skip' ? unskip(m) : skip(m)));
@@ -199,7 +209,7 @@
     toastTimer = setTimeout(() => t.remove(), 7000);
   }
 
-  // ---------- 자세히 창: 분류 단추와 보낸 사람 규칙, 1·2·3·4·5 키 ----------
+  // ---------- 자세히 창: 분류 단추와 보낸 사람 규칙, 1~6 키 ----------
   function nextOf(m) {
     const i = shown.findIndex((x) => x.key === m.key);
     return i >= 0 ? shown[i + 1] || null : null;
@@ -233,6 +243,10 @@
       b5.addEventListener('click', () => toTodo({ hr: true }));
       row.append(b4, b5);
     }
+    const b6 = el('button', `small${isEvent(m) ? ' on' : ''}`, '6 일정');
+    b6.title = '회의·행사: 날짜·시간·장소를 확인하고 달력에 넣기';
+    b6.addEventListener('click', () => toTodo({ kind: 'event' }));
+    row.append(b6);
     const rr = el('div', 'cs-detail');
     const r = rule(m);
     rr.append(el('span', 'cs-label', `${m.sender || '이 사람'} 쪽지는`));
@@ -254,7 +268,7 @@
     const onKey = (e) => {
       if (!document.body.contains(box)) { document.removeEventListener('keydown', onKey); return; }
       if (e.target.closest?.('input, textarea, [contenteditable="true"]')) return;
-      const b = { 1: b1, 2: b2, 3: b3, 4: b4, 5: b5 }[e.key];
+      const b = { 1: b1, 2: b2, 3: b3, 4: b4, 5: b5, 6: b6 }[e.key];
       if (b) { e.preventDefault(); document.removeEventListener('keydown', onKey); b.click(); }
     };
     document.addEventListener('keydown', onKey);
@@ -267,6 +281,20 @@
     if (!w || w.key !== Number(key)) return;
     waiting = null;
     if (view === 'inbox' && !searchMode && C().isOpen()) C().showDetail(w.next);
+  }
+
+  // 달력에 넣은 뒤 잠깐: 언제로 들어갔는지와 되돌리기 (panel.js addEvent)
+  function eventAdded(ev) {
+    toast(null, {
+      text: `${DueQuick.label(ev.date)}${ev.time ? ` ${ev.time}` : ''} 일정에 넣었어요.`, rule: false,
+      undo: () => {
+        state.calEvents = (state.calEvents || []).filter((x) => x.id !== ev.id);
+        // 같은 쪽지로 넣은 다른 일정이 남아 있으면 분류는 그대로
+        if (!state.calEvents.some((x) => x.msgKey === ev.msgKey)) state.coolmsgEvents = (state.coolmsgEvents || []).filter((x) => x !== ev.msgKey);
+        save('calEvents'); save('coolmsgEvents');
+        C().rerender(); window.Today?.render();
+      },
+    });
   }
 
   // ---------- 60개 밖으로 밀린 쪽지 ----------
@@ -351,6 +379,6 @@
   // 완료 갈래를 볼 때는 최근 쪽지 대신 보관해 둔 쪽지를 보여 줌 (panel.js)
   const stored = () => (view === 'done' ? doneList() : null);
 
-  window.CoolSort = { trim, setView, inboxCount, afterAdd, stopNext: () => { waiting = null; }, arrange, decorate, detail, emptyText, stored, dropDone, _kind: kind };
+  window.CoolSort = { trim, setView, inboxCount, afterAdd, eventAdded, stopNext: () => { waiting = null; }, arrange, decorate, detail, emptyText, stored, dropDone, _kind: kind };
   build();
 })();

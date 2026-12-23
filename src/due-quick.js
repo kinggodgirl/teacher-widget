@@ -31,7 +31,7 @@
     return diff >= 0 && diff < 7 ? 0 : diff >= 7 && diff < 14 ? 1 : -1;
   }
 
-  // 단추 줄 만들기. opts: { value, onPick(v|null), none: true, custom: true }
+  // 단추 줄 만들기. opts: { value, onPick(v|null), none: true, custom: true, event: false(일정 날짜면 '마감·까지'를 안 씀) }
   // 돌려주는 요소에 .set(v) 가 붙어 있어 밖에서 값을 바꿀 수 있습니다.
   function build(opts = {}) {
     let value = opts.value || null;
@@ -82,7 +82,7 @@
         const v = weekday(week, i + 1, n);
         b.disabled = v < t; // 이번 주에서 이미 지난 요일
         b.classList.toggle('on', value === v && value !== t && value !== tomorrow(n));
-        b.title = `${week ? '다음 주' : '이번 주'} ${label(v)}까지`;
+        b.title = `${week ? '다음 주' : '이번 주'} ${label(v)}${opts.event ? '' : '까지'}`;
       });
       if (bNone) bNone.classList.toggle('on', !value);
       if (bCustom) {
@@ -90,7 +90,7 @@
         bCustom.classList.toggle('on', !!other);
         bCustom.textContent = other ? `📅 ${label(value).replace(/ \(.\)$/, '')}` : '📅';
       }
-      box.title = value ? `마감 ${label(value)}` : '마감 없음';
+      box.title = value ? `${opts.event ? '날짜' : '마감'} ${label(value)}` : '마감 없음';
     }
     box.set = (v) => { value = v || null; if (weekOf(value, now()) >= 0) week = weekOf(value, now()); draw(); };
     box.get = () => value;

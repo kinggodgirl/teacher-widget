@@ -21,7 +21,7 @@ function init({ getWin, getData, saveData }) {
     if (quickWin && !quickWin.isDestroyed()) quickWin.close();
     const pt = screen.getCursorScreenPoint();
     const wa = screen.getDisplayNearestPoint(pt).workArea;
-    const W = 460, H = 280;
+    const W = 460, H = 320;
     quickWin = new BrowserWindow({
       width: W, height: H,
       x: Math.min(Math.max(pt.x - W / 2, wa.x), wa.x + wa.width - W),
@@ -32,7 +32,7 @@ function init({ getWin, getData, saveData }) {
     });
     quickWin.loadFile(path.join(__dirname, 'quickadd.html'));
     quickWin.webContents.once('did-finish-load', () => {
-      quickWin.webContents.send('quick:init', payload);
+      quickWin.webContents.send('quick:init', { ...payload, periods: settings().times || null }); // periods: '6교시'를 시각으로
       quickWin.show(); quickWin.focus();
     });
     quickWin.on('blur', () => { /* 다른 창을 눌러도 바로 닫지 않음: 원문을 다시 보며 고칠 수 있게 */ });

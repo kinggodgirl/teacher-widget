@@ -8,6 +8,7 @@
 const path = require('path');
 const fs = require('fs');
 const neis = require('./neis');
+const { evLine, evOrder } = require('./ui/dom');
 
 const FILE_NAME = 'teacher-widget-phone.json';
 const DEFAULT_SUBDIR = '교사위젯';
@@ -114,8 +115,8 @@ function buildSnapshot(data, extra = {}) {
       ...(typeof x.due === 'string' ? { due: x.due.slice(0, 10) } : {}),
       ...(todoMsg(x) ? { msg: todoMsg(x) } : {}),
     }));
-    snap.events = (data.calEvents || []).filter((e) => e && typeof e.date === 'string')
-      .map((e) => ({ date: e.date.slice(0, 10), text: str(e.text, 300) }));
+    snap.events = (data.calEvents || []).filter((e) => e && typeof e.date === 'string').sort(evOrder)
+      .map((e) => ({ date: e.date.slice(0, 10), text: str(evLine(e), 300) })); // 시간·장소까지 한 줄로 (원래 쪽지 글은 안 보냄)
   }
   if (partOn(ps, 'progress')) {
     snap.progress = ((data.progress && data.progress.classes) || []).filter((c) => c && Array.isArray(c.lessons)).map((c) => {

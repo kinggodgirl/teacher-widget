@@ -42,3 +42,8 @@
 .cal-status { color: var(--muted); font-size: 11px; margin: 6px 0 0; }
 /* 탭이 6개가 되어 글자가 줄바꿈되지 않게 */
 #tabs button { white-space: nowrap; font-size: 12px; padding-left: 0; padding-right: 0; min-width: 0; letter-spacing: -0.3px; }
+/* 내 일정: 누르면 고치기, 쪽지에서 넣은 것은 📨 */
+.cal-ev { flex: 1; min-width: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; word-break: keep-all; overflow-wrap: anywhere; cursor: pointer; }
+.cal-ev:hover { text-decoration: underline; }
+.cal-msg { border: 0; background: none; padding: 0 2px; font-size: 12px; opacity: .7; cursor: pointer; }
+.cal-msg:hover { opacity: 1; }

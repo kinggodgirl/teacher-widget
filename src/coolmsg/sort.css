@@ -14,11 +14,9 @@
 #coolList .cm-head { flex-wrap: wrap; row-gap: 2px; }
 #coolList .cm-head > * { white-space: nowrap; }
 
-/* 담임 단추까지 있는 카드: 단추를 좁히고, 자리가 모자라면 받은 때가 아랫줄로 내려가 가려지지 않게 */
-.cm-acts:has(.cs-hr) { gap: 2px; }
-.cm-acts:has(.cs-hr) .small { padding-left: 5px; padding-right: 5px; }
-#coolList .cool-msg:has(.cs-hr) .cm-head { padding-right: 172px; }
-#coolList .cool-msg.faved:has(.cs-hr) .cm-head { padding-right: 134px; }
+/* 분류 단추가 다섯 개라 카드 아랫줄에 둠 (받은 때와 제목을 가리지 않게) */
+.cm-acts:has(.cs-ev) { position: static; justify-content: flex-end; margin-top: 5px; }
+#coolList .cool-msg:has(.cs-ev) .cm-head { padding-right: 0; }
 
 /* 급한 정도: 왼쪽 색 띠 */
 .cool-msg.u-now { box-shadow: inset 4px 0 0 #e5484d; }
@@ -41,6 +39,8 @@
 /* 자세히 창: 분류 단추가 ☆·+ 할 일을 대신함 */
 #coolDetail .cd-btns .cs-dup { display: none; }
 .cs-detail { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12px; }
+.cs-detail { gap: 3px; }
+.cs-detail .small { padding-left: 5px; padding-right: 5px; } /* 분류 여섯 개가 한 줄에 */
 .cs-detail .cs-label { color: var(--muted); margin-right: 2px; }
 .cs-detail button.on { background: var(--main); color: var(--main-text, #fff); border-color: var(--main); }
 
