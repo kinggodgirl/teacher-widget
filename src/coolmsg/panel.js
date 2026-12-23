@@ -386,7 +386,7 @@
         <button id="coolHotkeyOff" class="link">끄기</button></div>
       <p class="cool-help">어디서든 단축키를 누르면 할 일 적는 창이 떠요. 글을 드래그로 고르고 누르면 그 글이 채워져요. 글을 위젯 위로 끌어다 놓아도 됩니다.</p>
       <label class="row"><input type="checkbox" id="coolWatch"> 새 쪽지가 오면 📨 버튼에 개수 표시</label>
-      <label class="row"><input type="checkbox" id="coolNotify"> 새 쪽지가 오면 Windows 알림 띄우기 (보낸 사람과 제목)</label>
+      <label class="row"><input type="checkbox" id="coolNotify"> 새 쪽지가 오면 화면 오른쪽 아래에 팝업 띄우기 (수업 시간에는 개수만)</label>
       <label class="row">쪽지 폴더 <input id="coolDir" class="field" style="flex:1;width:auto;padding:4px 8px" placeholder="비워 두면 자동으로 찾아요"></label>
       <div class="row">마감일 배운 것 <span id="dueLearned" class="cool-help"></span>
         <button id="dueReset" class="link" title="배운 것을 지우고 처음 규칙으로">처음으로</button></div>`;
