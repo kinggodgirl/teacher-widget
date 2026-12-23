@@ -100,6 +100,7 @@ function init({ getWin, getData, saveData }) {
   require('./remote').init({ customDir, getWin, getData, saveData });
 
   let lastStamp = '';
+  const popup = notify.create({ getData, onOpen: openFromPopup });
   function poll() {
     const win = getWin();
     if (!win || win.isDestroyed() || settings().coolmsgWatch === false) return;
@@ -117,17 +118,18 @@ function init({ getWin, getData, saveData }) {
     const r = reader.readRecent({ customDir: customDir(), limit: 50, afterKey: d.coolmsgSeen });
     if (!r.ok) { lastStamp = ''; return; } // 쿨메신저가 쓰는 중이라 못 읽었으면 다음 번에 다시
     win.webContents.send('coolmsg:new', { count: r.messages.length });
+    popup.keepUnread(new Set(r.messages.filter((m) => m.unread).map((m) => m.key)));
     const after = Math.max(d.coolmsgNotified || 0, d.coolmsgSeen);
     if (r.maxKey > after) {
       const items = settings().coolmsgNotify === false ? [] : notify.plan(r.messages, { after, rules: d.coolmsgSort?.rules });
       d.coolmsgNotified = r.maxKey; saveData(d);
-      notify.show(items, openFromNotice);
+      popup.add(items);
     }
   }
-  function openFromNotice(key) {
+  function openFromPopup(key) {
     const win = getWin();
     if (!win || win.isDestroyed()) return;
-    win.show(); win.focus();
+    win.show(); win.moveTop(); win.focus();
     win.webContents.send('coolmsg:open', key);
   }
 
@@ -138,7 +140,7 @@ function init({ getWin, getData, saveData }) {
       setTimeout(poll, 5000);
       setInterval(poll, POLL_MS);
     },
-    stop() { globalShortcut.unregisterAll(); dbCopy.dropCopy(); },
+    stop() { popup.close(); globalShortcut.unregisterAll(); dbCopy.dropCopy(); },
     poll,
   };
 }
