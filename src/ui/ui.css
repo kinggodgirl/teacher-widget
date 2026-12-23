@@ -159,12 +159,9 @@ input[type=checkbox] { accent-color: var(--main); }
 #list li .todo-msg { font-size: 0; width: 22px; height: 22px; padding: 0; border: 0; background: none; color: var(--muted); display: inline-grid; place-items: center; border-radius: var(--radius); }
 #list li .todo-msg::before { content: ''; width: 15px; height: 15px; background: currentColor; -webkit-mask: var(--ico-message) center / contain no-repeat; mask: var(--ico-message) center / contain no-repeat; }
 #list li .todo-msg:hover { background: var(--tint); color: var(--text); }
-#coolOpen { display: inline-flex; align-items: center; gap: 6px; }
-#coolOpen .ui-ico { width: 15px; height: 15px; }
 /* 마감 단추 줄은 적는 동안에만 */
 #addForm:not(:focus-within):not(.dq-hold) .dq-add { display: none; }
 #list li.urgent span { font-weight: 600; }
-.cool-bar { margin-bottom: var(--sp-2); }
 .cool-msg { padding: var(--sp-2) var(--sp-3); }
 
 /* ---------- 메모 ---------- */

@@ -38,12 +38,6 @@
   // 다른 파일이 그린 그림 글자(📨·📝)도 같은 선 아이콘으로 (CSS가 --ico-* 를 씀)
   document.documentElement.style.setProperty('--ico-message', icoUrl('message'));
   document.documentElement.style.setProperty('--ico-note', icoUrl('memo'));
-  const coolOpen = $('#coolOpen');
-  if (coolOpen) {
-    const tn = [...coolOpen.childNodes].find((n) => n.nodeType === 3 && n.textContent.includes('📨'));
-    if (tn) tn.textContent = tn.textContent.replace('📨', '').trimStart();
-    coolOpen.prepend(icon('message'));
-  }
 
   // ---------- 위 막대 단추: 그림 글자 대신 선 아이콘 (글자는 그대로 두고 CSS로 감춤) ----------
   $('#btnSettings')?.style.setProperty('--ico', icoUrl('gear'));
@@ -53,16 +47,18 @@
   $('.tools')?.classList.add('ui-tools');
 
   // ---------- 탭 ----------
-  const LABEL = { today: '오늘', timetable: '시간표', checklist: '할 일', memo: '메모', progress: '진도', calendar: '일정' };
-  const ORDER = ['today', 'timetable', 'checklist', 'memo', 'progress', 'calendar', 'school'];
+  const LABEL = { today: '오늘', timetable: '시간표', message: '쪽지', checklist: '할 일', memo: '메모', progress: '진도', calendar: '일정' };
+  const ORDER = ['today', 'timetable', 'message', 'checklist', 'memo', 'progress', 'calendar', 'school'];
   const tabs = $('#tabs');
   const btnOf = (t) => $(`#tabs button[data-tab="${t}"]`);
   for (const t of ORDER) { const b = btnOf(t); if (b) tabs.appendChild(b); }
   for (const b of $$('#tabs button')) {
     const t = b.dataset.tab;
     const name = LABEL[t] || b.textContent.trim();
+    const badge = $('.cool-badge', b); // 쪽지 탭의 숫자 (coolmsg/panel.js)
     b.textContent = '';
     b.append(icon(ICONS[t] ? t : 'more'), el('span', 'ui-tab-l', name));
+    if (badge) b.append(badge);
     b.title = name;
   }
   const schoolBtn = btnOf('school');

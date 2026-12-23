@@ -255,7 +255,7 @@
     const w = waiting;
     if (!w || w.key !== Number(key)) return;
     waiting = null;
-    if (view === 'inbox' && !searchMode && !$('#coolPanel').hidden) C().showDetail(w.next);
+    if (view === 'inbox' && !searchMode && C().isOpen()) C().showDetail(w.next);
   }
 
   // ---------- 60개 밖으로 밀린 쪽지 ----------
@@ -279,6 +279,7 @@
     const s = $('#coolSearch');
     if (s && s.value) s.value = ''; // 갈래를 누르면 지난 쪽지 검색은 끝내고 그 갈래로
     $('#csToast')?.remove();
+    $('#coolPanel').classList.remove('sent-on'); // '보낸 쪽지'(sent.js)를 보고 있었으면 닫음
     C().setFavOnly(v === 'ref'); // 다시 그림
   }
   function paintViews() {
@@ -339,6 +340,6 @@
   // 완료 갈래를 볼 때는 최근 쪽지 대신 보관해 둔 쪽지를 보여 줌 (panel.js)
   const stored = () => (view === 'done' ? doneList() : null);
 
-  window.CoolSort = { trim, inboxCount, afterAdd, stopNext: () => { waiting = null; }, arrange, decorate, detail, emptyText, stored, dropDone, _kind: kind };
+  window.CoolSort = { trim, setView, inboxCount, afterAdd, stopNext: () => { waiting = null; }, arrange, decorate, detail, emptyText, stored, dropDone, _kind: kind };
   build();
 })();

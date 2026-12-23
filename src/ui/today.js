@@ -174,7 +174,7 @@
       for (const u of moved) { const x = state.checklist.find((t) => t.id === u.id); if (x && x.due === u.to) x.due = u.due; }
       moved = null; clearTimeout(movedTimer); redraw();
     }));
-    if (nMsg) out.push(line(`분류 안 한 쪽지 ${nMsg}개`, '분류하기', '받은 쪽지 열기', () => { goTab('checklist'); if ($('#coolPanel')?.hidden) $('#coolOpen')?.click(); }));
+    if (nMsg) out.push(line(`분류 안 한 쪽지 ${nMsg}개`, '분류하기', '받은 쪽지 열기', () => window.CoolMsg?.open({ inbox: true })));
     if (nIn) out.push(line(`수집함 ${nIn}개`, '분류하기', '수집함 열기', () => { goTab('checklist'); G.setView('in'); }));
     return h('div', { class: 'td-card' }, h('h4', null, '퇴근 전 마무리'), out.length ? out : h('p', { class: 'td-empty' }, '남은 일이 없어요. 오늘 할 일을 다 했어요.'));
   }
@@ -207,11 +207,8 @@
     const nIn = G && !closing ? G.count('in') : 0;
     if (nIn) card.append(h('button', { class: 'td-cool', onclick: () => { goTab('checklist'); G.setView('in'); } }, `수집함 ${nIn}개 분류하기`));
     // 쿨메신저 새 쪽지
-    const badge = $('#coolBadge');
-    if (badge && !badge.hidden && badge.textContent.trim()) {
-      card.append(h('button', { class: 'td-cool', onclick: () => { goTab('checklist'); if ($('#coolPanel')?.hidden) $('#coolOpen')?.click(); } },
-        `새 쿨메신저 쪽지 ${badge.textContent.trim()}개 보기`));
-    }
+    const nNew = window.CoolMsg?.freshCount?.() || 0;
+    if (nNew) card.append(h('button', { class: 'td-cool', onclick: () => window.CoolMsg?.open({ inbox: true }) }, `새 쿨메신저 쪽지 ${nNew}개 보기`));
     return card;
   }
 
