@@ -1,6 +1,6 @@
 {
   "name": "teacher-widget",
-  "version": "1.29.0",
+  "version": "1.31.0",
   "description": "바탕화면에 고정되는 교사용 메모·시간표·체크리스트 위젯",
   "main": "src/main.js",
   "scripts": {
