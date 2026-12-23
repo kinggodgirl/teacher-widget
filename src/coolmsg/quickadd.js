@@ -1,32 +1,73 @@
 const $ = (s) => document.querySelector(s);
 let payload = null;
+let kind = 'todo'; // 'todo' 할 일 | 'event' 내 일정
 // 마감일 단추 (../due-quick.js): 글에서 찾은 날짜, 없으면 오늘
 let due = DueQuick.today();
-const showDue = () => { $('#dueText').textContent = due ? `📅 ${DueQuick.label(due)}까지` : '마감 없음'; };
+let date = DueQuick.today(); // 일정 날짜
+const showDue = () => {
+  if (kind === 'event') {
+    const t = $('#time').value, e = $('#end').value;
+    $('#dueText').textContent = `📅 ${DueQuick.label(date)}${t ? ` ${t}${e ? `~${e}` : ''}` : ''}`;
+  } else $('#dueText').textContent = due ? `📅 ${DueQuick.label(due)}까지` : '마감 없음';
+};
 let picked = false; // 마감 단추를 직접 눌렀으면 글 속 날짜보다 우선
 const dueRow = DueQuick.build({ value: due, onPick: (v) => { picked = true; due = v; showDue(); $('#text').focus(); } });
 $('#dueBox').append(dueRow);
-showDue();
+const dateRow = DueQuick.build({ value: date, none: false, event: true, onPick: (v) => { date = v; showDue(); } });
+$('#dateBox').append(dateRow);
+
+// 할 일과 일정은 추천하는 내용도 다름 (일정은 '안내' 같은 말과 날짜를 뺌). 직접 고친 글은 그대로 둠
+const suggest = { todo: '', event: '' };
+function setKind(k) {
+  const same = $('#text').value === suggest[kind];
+  kind = k;
+  if (same) $('#text').value = suggest[k];
+  document.body.classList.toggle('event', k === 'event');
+  for (const b of $('#kind').children) b.classList.toggle('on', b.dataset.k === k);
+  const edit = !!payload?.event;
+  const full = String(payload?.text || '').trim();
+  document.querySelector('.head b').textContent = k === 'event' ? (edit ? '일정 고치기' : '일정으로 추가') : full ? '할 일로 추가' : '할 일 적기';
+  document.querySelector('button.primary').textContent = edit ? '저장 (Enter)' : '추가 (Enter)';
+  $('#text').placeholder = k === 'event' ? '일정 내용' : '할 일';
+  showDue();
+}
+function fillEvent(e) {
+  date = e.date || DueQuick.today();
+  dateRow.set(date);
+  $('#time').value = e.time || ''; $('#end').value = e.end || ''; $('#place').value = e.place || '';
+}
+
 window.quick.onInit((p) => {
   payload = p;
   const lines = String(p.text || '').trim();
-  $('#text').value = p.suggest || DueDate.suggestTitle(p.title, lines);
+  suggest.todo = p.suggest || DueDate.suggestTitle(p.title, lines);
+  $('#text').value = suggest.todo;
   DueDate.useModel(p.dueModel || null); // 위젯이 배운 가중치로 고르기
   due = DueDate.parseDue(`${p.title || ''}\n${lines}`, p.date) || DueQuick.today();
-  dueRow.set(due); showDue();
+  dueRow.set(due);
+  // 일정: 글에서 날짜·시간·장소·내용을 뽑아 채움 (event-parse.js). 이미 있는 일정을 고칠 때는 그 값
+  let ev = p.event || EventParse.parse(p.title, lines, p.date, p.periods);
+  // 전달받은 쪽지는 회의 안내가 아래쪽 앞 글에 있으므로 거기서도 찾음
+  if (!p.event && p.full && !ev.time && !ev.place) ev = EventParse.parse(p.title, p.full, p.date, p.periods);
+  suggest.event = ev.text || '';
+  fillEvent(ev);
+  $('#kind').hidden = !!p.event;
   $('#hr').checked = !!p.hr; // 쪽지의 '담임'으로 열었으면 켜 둠
-  document.querySelector('.head b').textContent = lines ? '할 일로 추가' : '할 일 적기';
   $('#src').textContent = p.sender ? `· ${p.sender}` : '';
   $('#full').textContent = lines;
   $('#fullBox').style.display = lines && lines !== $('#text').value ? '' : 'none';
+  setKind(p.event || p.kind === 'event' ? 'event' : 'todo');
   $('#text').focus(); $('#text').select();
 });
+for (const b of $('#kind').children) b.addEventListener('click', () => { setKind(b.dataset.k); $('#text').focus(); });
 // 직접 적을 때: '금요일까지'처럼 쓰면 그 날짜로 (위젯의 할 일 칸과 같게)
 $('#text').addEventListener('input', () => {
-  if (picked || String(payload?.text || '').trim()) return;
+  if (kind === 'event' || picked || String(payload?.text || '').trim()) return;
   due = DueDate.parseDue($('#text').value) || DueQuick.today();
   dueRow.set(due); showDue();
 });
+for (const id of ['#time', '#end']) $(id).addEventListener('input', showDue);
+$('#noTime').addEventListener('click', () => { $('#time').value = ''; $('#end').value = ''; showDue(); });
 $('#cancel').addEventListener('click', () => window.quick.close());
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.quick.close(); });
 $('#f').addEventListener('submit', (e) => {
@@ -34,12 +75,24 @@ $('#f').addEventListener('submit', (e) => {
   const text = $('#text').value.trim();
   if (!text) return;
   const full = String(payload?.text || '').trim();
+  const src = full ? { t: `${payload?.title || ''}\n${full}`, b: payload?.date } : undefined;
+  if (kind === 'event') {
+    const time = $('#time').value;
+    const end = $('#end').value;
+    window.quick.submit({
+      kind: 'event', id: payload?.event?.id, text, date,
+      time: time || undefined, end: time && end > time ? end : undefined,
+      place: $('#place').value.trim() || undefined,
+      from: payload?.sender || undefined, msgKey: payload?.key, src,
+    });
+    return;
+  }
   window.quick.submit({
     text, due: due || undefined, hr: $('#hr').checked || undefined,
     from: payload?.sender || undefined,
     note: full && full !== text ? full.slice(0, 2000) : undefined,
     msgKey: payload?.key,
     // 날짜를 찾은 원문: 위젯이 이걸로 배우고(날짜를 고쳤다면), 나중에 📅로 고칠 때도 씀
-    learn: full ? { t: `${payload?.title || ''}\n${full}`, b: payload?.date } : DueDate.parseDue(text) ? { t: text, b: payload?.date } : undefined,
+    learn: src || (DueDate.parseDue(text) ? { t: text, b: payload?.date } : undefined),
   });
 });

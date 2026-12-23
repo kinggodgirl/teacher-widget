@@ -234,7 +234,7 @@
       h('h4', null, '급식과 일정', h('button', { class: 'td-more', onclick: () => goTab('calendar') }, '일정')));
     const body = h('div', { class: 'td-school' });
     card.append(body);
-    const mine = (state.calEvents || []).filter((e) => e.date === iso(now)).map((e) => e.text);
+    const mine = (state.calEvents || []).filter((e) => e.date === iso(now)).sort(window.TW.evOrder).map(window.TW.evLine);
     if (!state.settings.neisSchool) {
       mine.forEach((t) => body.append(h('div', { class: 'td-line' }, tag('내 일정'), t)));
       body.append(h('p', { class: 'td-empty' }, '설정의 학교 정보에서 학교를 고르면 급식과 학사일정이 여기 나와요.'));

@@ -23,3 +23,16 @@ pre { white-space: pre-wrap; font: inherit; max-height: 120px; overflow: auto; b
 .lbl { color: #8a8372; font-size: 12px; }
 #dueText { color: #2f5d50; font-size: 12px; font-weight: 700; }
 .dq-b { padding: 5px 8px; font-size: 12px; }
+/* 할 일 ↔ 일정 */
+.head { display: flex; align-items: center; }
+#src { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#kind { display: flex; flex: none; -webkit-app-region: no-drag; }
+#kind[hidden] { display: none; }
+#kind button { padding: 3px 10px; font-size: 12px; }
+#kind button:first-child { border-radius: 6px 0 0 6px; }
+#kind button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+#kind button.on { background: #2f5d50; color: #fff; border-color: #2f5d50; font-weight: 700; }
+body.event .for-todo, body:not(.event) .for-event { display: none !important; }
+.lbl { flex: none; }
+input[type=time], #place { font: inherit; padding: 4px 6px; border: 1px solid #d8d2c2; border-radius: 6px; }
+#place { flex: 1; min-width: 0; }

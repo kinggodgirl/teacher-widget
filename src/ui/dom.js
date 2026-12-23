@@ -7,6 +7,10 @@
   const hhmm = (min) => `${pad(Math.floor(min / 60) % 24)}:${pad(min % 60)}`; // 595 → '09:55'
   const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
+  // 내 일정(calEvents) 한 줄: '15:30~16:30 교직원 회의 · 시청각실'. 그날 안에서는 시각 없는 것 먼저, 그다음 이른 순
+  const evLine = (e) => `${e.time ? `${e.time}${e.end ? `~${e.end}` : ''} ` : ''}${e.text}${e.place ? ` · ${e.place}` : ''}`;
+  const evOrder = (a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || '');
+
   // 글만 든 요소: el('b', '클래스', '글')
   function el(tag, cls, text) {
     const e = document.createElement(tag);
@@ -28,7 +32,7 @@
     return e;
   }
 
-  const api = { pad, iso, compact, toMin, hhmm, debounce, el, h };
+  const api = { pad, iso, compact, toMin, hhmm, debounce, evLine, evOrder, el, h };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TW = api;
 })(typeof window !== 'undefined' ? window : globalThis);

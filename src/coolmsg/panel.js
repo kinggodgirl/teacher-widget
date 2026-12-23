@@ -23,6 +23,7 @@
 
   // ---------- 할 일 추가 (빠른 추가 창 / 끌어놓기에서 옴) ----------
   function addTodo(item) {
+    if (item.kind === 'event') return addEvent(item);
     const todo = { id: Date.now(), text: String(item.text).trim().slice(0, 300), done: false };
     if (item.due && /^\d{4}-\d{2}-\d{2}$/.test(item.due)) todo.due = item.due;
     if (item.hr) todo.hr = true; // 조종례 때 전할 일 (gtd/gtd.js '담임')
@@ -46,6 +47,35 @@
     if (!(item.msgKey && isOpen())) showTab('checklist'); // 쪽지 탭에서 보낸 것이면 그 자리에서 이어서 분류
     renderMessages(lastList);
     if (item.msgKey) window.CoolSort?.afterAdd(item.msgKey); // 분류하던 중이면 다음 쪽지로
+  }
+  // ---------- 내 일정 추가·고치기 (추가 창에서 '일정'을 고름) ----------
+  // calEvents: { id, date, text, time?, end?, place?, from?, msgKey?, src? } (from·src 는 원래 쪽지 보기용)
+  function addEvent(item) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(item.date || '')) return;
+    const hm = (v) => (/^\d{2}:\d{2}$/.test(v || '') ? v : undefined);
+    const fields = { date: item.date, text: String(item.text).trim().slice(0, 200), time: hm(item.time), end: hm(item.end), place: item.place ? String(item.place).slice(0, 60) : undefined };
+    const list = state.calEvents || [];
+    const old = item.id && list.find((x) => x.id === item.id);
+    if (old) {
+      state.calEvents = list.map((x) => (x === old ? { ...old, ...fields } : x));
+    } else {
+      const ev = { id: Date.now(), ...fields };
+      if (item.from) ev.from = String(item.from).slice(0, 40);
+      if (item.msgKey) ev.msgKey = Number(item.msgKey);
+      if (item.from && item.src?.t) ev.src = { t: String(item.src.t).slice(0, 1500), b: item.src.b || new Date().toISOString() };
+      state.calEvents = [...list, ev];
+      if (item.msgKey) {
+        state.coolmsgEvents = [...(state.coolmsgEvents || []), item.msgKey].slice(-3000);
+        save('coolmsgEvents');
+        window.CoolSort?.dropDone(item.msgKey);
+      }
+    }
+    save('calEvents');
+    window.Today?.render();
+    if (!(item.msgKey && isOpen())) { window.Calendar?.show(item.date); return; } // 쪽지 탭에서 보낸 것이면 그 자리에서 이어서 분류
+    renderMessages(lastList);
+    window.CoolSort?.eventAdded(state.calEvents[state.calEvents.length - 1]);
+    window.CoolSort?.afterAdd(item.msgKey);
   }
   api.onTodoAdd(addTodo);
 
@@ -496,8 +526,8 @@
     openFromTodo: (item, opts = {}) => { const m = msgFromTodo(item); if (m) showDetail(m, false, { ...opts, fromTodo: true }); },
     // 쪽지 분류(sort.js)에서 씀
     rerender: () => renderMessages(lastList), setFavOnly, isFav, toggleFav,
-    // hr: '담임'을 켠 채로 추가 창 열기
-    quick: (m, { hr = false } = {}) => api.coolQuick({ key: m.key, title: m.title, text: m.text, sender: m.sender, date: m.date, dueModel: state.dueModel, hr }),
+    // hr: '담임'을 켠 채로, kind 'event': '일정'으로 추가 창 열기
+    quick: (m, { hr = false, kind = 'todo' } = {}) => api.coolQuick({ key: m.key, title: m.title, text: m.text, full: m.full, sender: m.sender, date: m.date, dueModel: state.dueModel, hr, kind }),
     showDetail: (m) => showDetail(m, (state.coolmsgAdded || []).includes(m.key)),
   };
   build();
