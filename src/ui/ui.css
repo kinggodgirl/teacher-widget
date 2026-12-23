@@ -162,7 +162,7 @@ input[type=checkbox] { accent-color: var(--main); }
 #coolOpen { display: inline-flex; align-items: center; gap: 6px; }
 #coolOpen .ui-ico { width: 15px; height: 15px; }
 /* 마감 단추 줄은 적는 동안에만 */
-#addForm:not(:focus-within) .dq-add { display: none; }
+#addForm:not(:focus-within):not(.dq-hold) .dq-add { display: none; }
 #list li.urgent span { font-weight: 600; }
 .cool-bar { margin-bottom: var(--sp-2); }
 .cool-msg { padding: var(--sp-2) var(--sp-3); }

@@ -6,7 +6,7 @@
 (function () {
   const O = window.TodoOrder;
   const list = document.getElementById('list');
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const { el } = window.TW;
   const VIEWS = ['next', 'hr', 'in'];
   const UNDO_MS = 8000;
   let undo = null; // 방금 '모두 오늘로' 옮긴 것: [{ id, due }]

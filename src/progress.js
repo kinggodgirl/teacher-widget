@@ -15,23 +15,9 @@
   const tt = () => (typeof state !== 'undefined' && state.timetable) || {};
   const times = () => (typeof state !== 'undefined' && state.settings && state.settings.times) || [];
   const showSat = () => typeof state !== 'undefined' && state.settings && state.settings.showSat;
-  const pad = (n) => String(n).padStart(2, '0');
-  const ymd = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const { h, iso: ymd, toMin } = window.TW;
   const md = (s) => { const [, m, d] = s.split('-').map(Number); return `${m}/${d}`; };
-  const toMin = (hhmm) => { const [h, m] = String(hhmm).split(':').map(Number); return h * 60 + m; };
 
-  function h(tag, props, ...kids) {
-    const el = document.createElement(tag);
-    for (const [k, v] of Object.entries(props || {})) {
-      if (v == null || v === false) continue;
-      if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-      else if (k === 'class') el.className = v;
-      else if (k in el && k !== 'list') el[k] = v;
-      else el.setAttribute(k, v);
-    }
-    for (const c of kids.flat()) if (c != null && c !== false) el.append(c);
-    return el;
-  }
 
   // ---------- 반 이름 / 시간표 칸 맞추기 ----------
   // "1-3", "1학년 3반", "1 - 3" → "1-3" / "3반" → "3" / 숫자가 없으면 공백 뺀 글자

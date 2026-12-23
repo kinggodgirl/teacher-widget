@@ -19,7 +19,7 @@
   const root = () => document.getElementById('memo');
   const newId = () => Date.now() + Math.floor(Math.random() * 1000);
   const persist = () => window.api.save({ memos: M });
-  const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+  const { h, debounce } = window.TW;
   const saveSoon = debounce(persist, 400);
   const sorted = () => [...M].sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0));
   const when = (iso) => {
@@ -29,18 +29,6 @@
     return d.toDateString() === now.toDateString() ? `오늘 ${hm}` : `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
   };
 
-  function h(tag, props, ...kids) {
-    const el = document.createElement(tag);
-    for (const [k, v] of Object.entries(props || {})) {
-      if (v == null || v === false) continue;
-      if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-      else if (k === 'class') el.className = v;
-      else if (k in el) el[k] = v;
-      else el.setAttribute(k, v);
-    }
-    for (const c of kids.flat()) if (c != null && c !== false) el.append(c);
-    return el;
-  }
 
   const grow = (ta) => { ta.style.height = 'auto'; ta.style.height = `${Math.min(Math.max(ta.scrollHeight, 70), 320)}px`; };
 

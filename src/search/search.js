@@ -4,7 +4,7 @@
 (() => {
   const api = window.api.search;
   const $ = (s, root = document) => root.querySelector(s);
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const { el, pad } = window.TW;
   const P = (d) => `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`)}")`;
   const ICO = {
     search: P('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'),
@@ -131,7 +131,6 @@
   }
 
   const visible = () => (st.final ? groups.map((g) => g.filter((x) => x.final)).filter((g) => g.length) : groups);
-  const pad = (n) => String(n).padStart(2, '0');
   function dateText(r) {
     const d = r.date ? new Date(r.date + 'T12:00:00') : new Date(r.mtime);
     const now = new Date();

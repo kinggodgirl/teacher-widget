@@ -63,7 +63,8 @@ function removeFiles(dir, names) {
   }
 }
 
-function init({ ipcMain, getData, getWin }) {
+// flush: 자료 파일에 지금 쓰기 (store.js). 썼으면 true
+function init({ ipcMain, getData, getWin, flush }) {
   let every = null, busy = false;
   const dir = () => { const p = (getData().settings || {}).phoneSync || {}; return p.on && p.dir ? p.dir : ''; };
 
@@ -84,7 +85,7 @@ function init({ ipcMain, getData, getWin }) {
   ipcMain.handle('phoneInbox:applied', (_e, names) => {
     busy = false;
     const d = dir();
-    if (d) removeFiles(d, names);
+    if (d && flush()) removeFiles(d, names); // 못 썼으면 남겨 두고 다음에 다시 (번호가 같아 두 번 들어가지 않음)
   });
   ipcMain.handle('phoneInbox:check', () => check());
 

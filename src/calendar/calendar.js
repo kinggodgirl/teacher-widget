@@ -3,11 +3,8 @@
 // 내 일정은 data.json 의 calEvents: [{ id, date: 'YYYY-MM-DD', text }] 에 저장합니다.
 (() => {
   const $ = (s, root = document) => root.querySelector(s);
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const { el, iso, compact: ymd } = window.TW;
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
-  const pad = (n) => String(n).padStart(2, '0');
-  const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const ymd = (d) => iso(d).replace(/-/g, '');
   const todayIso = () => iso(new Date());
 
   let month = new Date(); month.setDate(1);

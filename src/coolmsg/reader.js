@@ -2,12 +2,9 @@
 // 쿨메신저는 쪽지를 %LOCALAPPDATA%\CoolMessenger\Memo\*.udb 에 암호 없는 SQLite(WAL)로 저장합니다.
 // 원본은 절대 열지 않고, udb·-wal·-shm 을 임시 폴더에 복사한 뒤 복사본만 읽습니다.
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
-
-let sqlite = null;
-try { sqlite = require('node:sqlite'); } catch { /* 아주 오래된 Electron */ }
+const { withCopy, fileStamp } = require('./db-copy');
 
 function memoDirCandidates() {
   const subs = [
@@ -20,28 +17,6 @@ function memoDirCandidates() {
     if (base) for (const s of subs) out.push(path.join(base, ...s));
   }
   return out;
-}
-
-function copyDb(src) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-coolmsg-'));
-  const dst = path.join(dir, 'copy.udb');
-  for (const ext of ['', '-wal', '-shm']) {
-    if (fs.existsSync(src + ext)) fs.copyFileSync(src + ext, dst + ext);
-  }
-  return { dir, dst };
-}
-
-function withCopy(src, fn) {
-  if (!sqlite) throw new Error('이 버전에서는 쪽지 파일을 읽을 수 없어요.');
-  const { dir, dst } = copyDb(src);
-  let db;
-  try {
-    db = new sqlite.DatabaseSync(dst);
-    return fn(db);
-  } finally {
-    try { db && db.close(); } catch {}
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
 }
 
 function countRecv(file) {
@@ -85,12 +60,6 @@ function findDb(customDir) {
   }
   cachedFile = best ? best.f : null;
   return cachedFile;
-}
-
-function fileStamp(f) {
-  let s = '';
-  for (const ext of ['', '-wal']) { try { const st = fs.statSync(f + ext); s += `${st.size}:${st.mtimeMs};`; } catch {} }
-  return s;
 }
 
 // FilePath: '|개수|총크기;개별크기;…||파일명|코드||파일명|코드|…|'
@@ -293,7 +262,7 @@ function readOne(key, { customDir } = {}) {
         text: String(r.MessageText || '').replace(/\r/g, ''),
         files: parseAttachFull(r.FilePath),
       };
-    });
+    }, { reuse: true });
   } catch (e) {
     cachedFile = null;
     return { ok: false, error: e.message || String(e) };
@@ -348,7 +317,7 @@ function loadIndex(file) {
       out.push({ m, hay: [m.sender, m.senderId, m.title, m.full || m.text, m.files.join(' ')].join('\n').toLowerCase() });
     }
     return out;
-  });
+  }, { reuse: true });
   index = { file, stamp, rows };
   return index;
 }
