@@ -11,6 +11,13 @@
   const auto = () => { if (!picked) row.set(window.DueDate?.parseDue(input.value) || DueQuick.today()); };
   input.addEventListener('input', auto);
   input.addEventListener('focus', auto); // 밤을 넘겨도 '오늘'이 맞게
+  // 적은 직후 목록을 누르면 이 줄이 접히면서 목록이 움직여 첫 클릭이 빗나감 → 마우스를 뗄 때까지 접지 않음 (ui.css)
+  document.addEventListener('pointerdown', (e) => {
+    if (form.contains(document.activeElement) && !form.contains(e.target)) form.classList.add('dq-hold');
+  }, true);
+  const release = () => setTimeout(() => form.classList.remove('dq-hold'), 0); // click 이 간 뒤에
+  document.addEventListener('pointerup', release, true);
+  document.addEventListener('pointercancel', release, true);
   window.TodoDue = {
     // 추가할 때 쓸 마감일 (null = 없음). 쓰고 나면 다시 오늘로.
     take() {

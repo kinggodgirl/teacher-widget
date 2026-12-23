@@ -2,7 +2,7 @@
 // 자세히 창을 닫거나 다음 쪽지로 넘어가도 진행 막대는 화면 아래에 남습니다.
 // 보내지 못한 글은 쪽지마다 drafts 에 남겨, 그 쪽지를 다시 열면 답장 칸에 그대로 있습니다.
 (function () {
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const { el } = window.TW;
   const WAIT = 5;
   const drafts = new Map();
   let active = null; // 한 번에 하나만

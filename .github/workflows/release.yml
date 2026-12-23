@@ -10,7 +10,11 @@ permissions:
   contents: write
 concurrency: release
 jobs:
+  # 시험을 통과해야 배포합니다
+  test:
+    uses: ./.github/workflows/test.yml
   build:
+    needs: test
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

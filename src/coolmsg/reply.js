@@ -4,7 +4,7 @@
 // - 자세히 보기 아래 답장 칸: 쿨메신저 답장창을 열어 글을 넣어 둠. 설정의 '바로 보내기'를 켜면 보내기까지(send.js), 끄면 보내기는 쿨메신저에서 직접 누름.
 // panel.js 의 showDetail 이 CoolReply.enhance(box, m) 를 부릅니다.
 (function () {
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const { el } = window.TW;
   const api = window.api;
   const syncOn = () => state.settings.coolmsgSyncRead !== false;
   const busy = new Set();

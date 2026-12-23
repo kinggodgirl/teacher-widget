@@ -162,7 +162,14 @@ npm run dist     # Windows용 빌드 (dist 폴더, 설치형+포터블). 설치�
 - 결과는 이름 앞 날짜(YYMMDD) 또는 수정일 최신순. Enter·클릭 = 열기, Ctrl+Enter·오른쪽 클릭 = 들어 있는 폴더 열기, Esc = 지우기/닫기.
 - 범위 목록·폴더 이름·단축키는 userData의 `scopes.json`(설정의 "범위 설정 파일 열기")에서 고칩니다. 저장하면 다음 검색부터 반영됩니다. 처음 내용은 `src/search/scopes.default.json`.
 
+## 자료 저장과 백업
+- 자료는 userData의 `data.json`에 저장합니다. 하루에 한 번 `backups\data-날짜.json`으로 백업하고 7개까지 둡니다.
+- 켤 때 `data.json`이 깨져 있으면 `data.broken-….json`으로 남기고 가장 최근 백업으로 되살린 뒤 알려 줍니다. 두 PC 합치기를 켜 두었으면 백업 뒤에 적은 것도 다른 PC에서 다시 받아 옵니다.
+
 ## 소스 구조 (기능별 파일)
+- 시험: `npm test` (`test/`의 시험을 모두 돌림). PR과 배포 때 GitHub에서도 자동으로 돌고, 통과해야 배포됨
+- 자료 파일 읽기·쓰기·백업: `src/store.js` / 창 위치가 모니터 안인지: `src/window-bounds.js`
+- 화면 파일들이 함께 쓰는 도우미(요소 만들기, 날짜·시각): `src/ui/dom.js` (`window.TW`). 새 화면 파일은 여기 것을 씀
 - 업무 폴더 맞춤 검색: `src/search/` (`core.js` 계산·`main.js` es.exe 실행·`search.js`/`search.css` 화면), 시험 `node test/search.test.js`
 - 화면 정돈·디자인 규칙: `src/ui/ui.css`(간격·글자·색 단계, 모든 탭 카드·단추 모양), `src/ui/ui.js`(아이콘 탭, '일정' 합치기, 시간표 ⋯ 메뉴, 설정 묶음). 다른 파일이 만든 화면을 옮기고 꾸미기만 하므로 맨 뒤에 불러옴
 - '오늘' 화면: `src/ui/today.js` (progress.js의 `Progress.todayRows`, 할 일, 나이스, calEvents를 읽기만 함)

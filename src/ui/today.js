@@ -4,24 +4,9 @@
 (() => {
   const $ = (s, root = document) => root.querySelector(s);
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
-  const pad = (n) => String(n).padStart(2, '0');
-  const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const ymd = (d) => iso(d).replace(/-/g, '');
-  const toMin = (hhmm) => { const [a, b] = String(hhmm).split(':').map(Number); return a * 60 + b; };
+  const { h, iso, compact: ymd, toMin } = window.TW;
   const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
-  function h(tag, props, ...kids) {
-    const el = document.createElement(tag);
-    for (const [k, v] of Object.entries(props || {})) {
-      if (v == null || v === false) continue;
-      if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-      else if (k === 'class') el.className = v;
-      else if (k in el) el[k] = v;
-      else el.setAttribute(k, v);
-    }
-    for (const c of kids.flat()) if (c != null && c !== false) el.append(c);
-    return el;
-  }
 
   // ---------- 탭과 화면 ----------
   const tabBtn = h('button', null, '오늘');
@@ -237,7 +222,8 @@
     if (!s || !window.api.neis) return null;
     const k = `${kind}:${s.code}:${from}:${to}`;
     const c = neisCache.get(k);
-    if (c && Date.now() - c.at < 30 * 60 * 1000) return c.res;
+    // 못 받은 것은 5분 뒤 다시 (켤 때 인터넷이 늦게 붙으면 30분 동안 비어 있었음)
+    if (c && Date.now() - c.at < (c.res.ok ? 30 : 5) * 60 * 1000) return c.res;
     const fn = kind === 'meal' ? window.api.neis.meals : window.api.neis.schedule;
     try {
       const res = await fn(s, from, to, state.settings.neisKey || '');

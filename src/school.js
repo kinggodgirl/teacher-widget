@@ -4,9 +4,8 @@
 // renderer.js의 state, save, showTab 을 그대로 씁니다.
 (() => {
   const $ = (s, root = document) => root.querySelector(s);
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const { el, compact: ymd } = window.TW;
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
-  const ymd = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
   const fromYmd = (s) => new Date(Number(s.slice(0, 4)), Number(s.slice(4, 6)) - 1, Number(s.slice(6, 8)));
   const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
   const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());

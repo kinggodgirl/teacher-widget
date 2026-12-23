@@ -1,10 +1,11 @@
 {
   "name": "teacher-widget",
-  "version": "1.27.0",
+  "version": "1.28.0",
   "description": "바탕화면에 고정되는 교사용 메모·시간표·체크리스트 위젯",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
+    "test": "node --no-warnings --test \"test/*.test.js\"",
     "dist": "electron-builder --win --x64 --publish never",
     "release": "electron-builder --win --x64 --publish always"
   },

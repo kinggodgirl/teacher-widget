@@ -2,6 +2,8 @@ const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, dialog } =
 const { importTimetable, writeTemplate, pickBestGrid } = require('./timetable-import');
 const path = require('path');
 const fs = require('fs');
+const { createStore } = require('./store'); // 자료 파일 읽기·쓰기·백업
+const { fitBounds, defaultBounds } = require('./window-bounds');
 const neis = require('./neis'); // 급식·학사일정
 require('./fonts').init(); // 설치된 글꼴 목록
 const updater = require('./updater'); // 자동 업데이트 (설치형만)
@@ -10,14 +12,10 @@ require('./todo-links-main').init(() => win); // 할 일의 관련 파일·링�
 // ---------- 데이터 저장 (사용자 폴더의 JSON 파일) ----------
 const exePath = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
 const loginOpts = { path: exePath };
-const dataFile = () => path.join(app.getPath('userData'), 'data.json');
-function loadData() {
-  try { return JSON.parse(fs.readFileSync(dataFile(), 'utf8')); } catch { return {}; }
-}
+// 쓰기는 잠깐 모아서 하고, 끌 때(will-quit·Windows 종료) 남은 것을 씁니다 (store.js)
+const store = createStore({ file: path.join(app.getPath('userData'), 'data.json'), onError: (e) => console.error('자료를 저장하지 못함:', e.message) });
 function saveData(data) {
-  const tmp = dataFile() + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
-  fs.renameSync(tmp, dataFile());
+  store.save(data);
   phone?.changed(); // 폰으로 보내기 (phone-sync.js)
   pcSync?.changed(); // 두 PC 자료 합치기 (pc-sync.js)
 }
@@ -36,10 +34,8 @@ let data = {};
 const coolmsg = require('./coolmsg/main').init({ getWin: () => win, getData: () => data, saveData });
 
 function createWindow() {
-  data = loadData();
-  if (pcSync && pcSync.ensureIds(data)) saveData(data); // 합치기용 항목 번호
-  const wa = screen.getPrimaryDisplay().workArea;
-  const b = data.bounds || { width: 380, height: 560, x: wa.x + wa.width - 400, y: wa.y + 20 };
+  const primary = screen.getPrimaryDisplay().workArea;
+  const b = fitBounds(data.bounds, screen.getAllDisplays().map((d) => d.workArea), primary); // 그 모니터가 없어졌으면 주 모니터로
 
   win = new BrowserWindow({
     ...b,
@@ -69,6 +65,10 @@ function createWindow() {
   const saveBounds = () => { data.bounds = win.getBounds(); saveData(data); };
   win.on('moved', saveBounds);
   win.on('resized', saveBounds);
+  win.on('session-end', () => store.flush()); // Windows 종료·로그아웃 때는 will-quit 이 오지 않음
+  // 위젯 화면이 다른 페이지로 바뀌거나 새 창을 띄우지 못하게 (링크는 모두 기본 브라우저로 엶)
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 }
 
 // 위젯을 앞으로 불러오기 (트레이 클릭, 다시 실행). 위젯에서 다른 창을 누르면 다시 바탕화면으로 내려감.
@@ -92,8 +92,8 @@ function createTray() {
       { label: 'Windows 시작 시 자동 실행', type: 'checkbox', checked: autoStart,
         click: (item) => { app.setLoginItemSettings({ openAtLogin: item.checked, ...loginOpts }); rebuild(); } },
       { label: '위치 초기화', click: () => {
-          const wa = screen.getPrimaryDisplay().workArea;
-          win.setBounds({ width: 380, height: 560, x: wa.x + wa.width - 400, y: wa.y + 20 });
+          win.setBounds(defaultBounds(screen.getPrimaryDisplay().workArea));
+          data.bounds = win.getBounds(); saveData(data);
         } },
       { type: 'separator' },
       ...(updater.menuItem() ? [updater.menuItem()] : []),
@@ -111,9 +111,9 @@ updater.register(ipcMain, () => win); // ⚙ 설정의 업데이트 확인 단�
 // 폰으로 보내기: OneDrive 폴더에 JSON 파일 쓰기 (phone-sync.js)
 phone = require('./phone-sync').init({ ipcMain, app, dialog, getData: () => data, getWin: () => win });
 // 폰에서 적은 할 일·체크 받기: OneDrive 폴더의 phone-inbox (phone-inbox.js)
-require('./phone-inbox').init({ ipcMain, getData: () => data, getWin: () => win }).start();
+require('./phone-inbox').init({ ipcMain, getData: () => data, getWin: () => win, flush: () => store.flush() }).start();
 // 두 PC 자료 합치기: OneDrive 폴더로 다른 PC와 항목별로 합치기 (pc-sync.js)
-pcSync = require('./pc-sync').init({ ipcMain, app, dialog, getData: () => data, saveData: (d) => saveData(d), getWin: () => win });
+pcSync = require('./pc-sync').init({ ipcMain, app, dialog, getData: () => data, saveData: (d) => { saveData(d); store.flush(); }, getWin: () => win });
 ipcMain.handle('data:load', () => data);
 ipcMain.handle('data:save', (_e, partial) => {
   if (!pcSync.onRendererSave()) return; // 다른 PC 자료를 넣고 화면을 다시 여는 중
@@ -235,16 +235,35 @@ ipcMain.handle('tt:export', async (_e, times, cells) => {
 ipcMain.handle('win:opacity', (_e, v) => win.setOpacity(v));
 ipcMain.handle('win:lock', (_e, locked) => { win.setResizable(!locked); win.setMovable(!locked); });
 
+// 켤 때 자료 읽기. 읽을 수 없으면 빈 자료로 시작하지 않고 끝냄 (원래 자료를 덮어쓰지 않게)
+function openData() {
+  let r;
+  try { r = store.load(); } catch (e) {
+    dialog.showErrorBox('교사 위젯', `자료 파일을 읽지 못했어요. 잠시 뒤 다시 켜 주세요.\n\n${e.message}`);
+    app.exit(1);
+    return false;
+  }
+  data = r.data;
+  if (r.status !== 'ok') pcSync.resetMeta(); // 없어진 항목을 다른 PC에서까지 지우지 않게
+  if (pcSync.ensureIds(data)) saveData(data); // 합치기용 항목 번호
+  const [, m, d] = (r.from || '').split('-').map(Number);
+  const note = r.status === 'restored' ? `자료 파일이 깨져 있어서 ${m}월 ${d}일에 백업해 둔 자료로 되돌렸어요. 그 뒤에 적은 것은 빠져 있을 수 있어요.`
+    : r.status === 'lost' ? '자료 파일이 깨져 있고 백업도 없어서 빈 자료로 시작해요.' : '';
+  if (note) dialog.showMessageBox({ type: 'warning', title: '교사 위젯', message: note, detail: `깨진 파일은 지우지 않고 남겨 두었어요.\n${app.getPath('userData')}`, noLink: true });
+  return true;
+}
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => bringFront()); // 작업 표시줄에 고정한 아이콘을 다시 눌렀을 때 등
   app.whenReady().then(() => {
-    updater.migrateAutoStart(loadData(), saveData); // 포터블 → 설치형 옮길 때 자동 실행 경로 바꾸기
+    if (!openData()) return;
+    updater.migrateAutoStart(data, saveData); // 포터블 → 설치형 옮길 때 자동 실행 경로 바꾸기
     // 처음 실행할 때 자동 실행을 켜 둠 (트레이 메뉴에서 끌 수 있음)
-    if (app.isPackaged && !loadData().autoStartInitialized) {
+    if (app.isPackaged && !data.autoStartInitialized) {
       app.setLoginItemSettings({ openAtLogin: true, ...loginOpts });
-      const d = loadData(); d.autoStartInitialized = true; saveData(d);
+      data.autoStartInitialized = true; saveData(data);
     }
     createWindow();
     createTray();
@@ -254,6 +273,6 @@ if (!app.requestSingleInstanceLock()) {
     pcSync.start();
   });
   app.on('window-all-closed', (e) => e.preventDefault?.());
-  app.on('will-quit', () => coolmsg.stop());
+  app.on('will-quit', () => { coolmsg.stop(); store.flush(); });
 }
 module.exports = { comci }; // 테스트용
