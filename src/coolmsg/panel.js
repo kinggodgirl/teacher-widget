@@ -1,5 +1,5 @@
 // 쿨메신저 → 할 일: 위젯 화면 쪽
-// - 체크리스트 탭의 "📨 쿨메신저 쪽지" 목록, 새 쪽지 표시
+// - '쪽지' 탭: 받은 쪽지 목록, 탭에 분류 안 한 쪽지 수
 // - 할 일 옆 마감 표시(D-3), 마감일 고치기
 // - 글을 위젯에 끌어다 놓으면 할 일로 추가
 // - 설정의 "쿨메신저" 항목 (단축키, 새 쪽지 확인)
@@ -42,8 +42,8 @@
       window.CoolSort?.dropDone(item.msgKey); // 완료로 뒀던 쪽지를 다시 할 일로
     }
     renderList();
-    showTab('checklist');
-    if (!$('#coolPanel').hidden) renderMessages(lastList);
+    if (!(item.msgKey && isOpen())) showTab('checklist'); // 쪽지 탭에서 보낸 것이면 그 자리에서 이어서 분류
+    renderMessages(lastList);
     if (item.msgKey) window.CoolSort?.afterAdd(item.msgKey); // 분류하던 중이면 다음 쪽지로
   }
   api.onTodoAdd(addTodo);
@@ -189,7 +189,9 @@
   const yearOf = (iso) => (iso ? new Date(iso).getFullYear() : 0);
   const fmtDay = (iso) => { const d = new Date(iso); return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`; };
 
+  const isOpen = () => $('#message').classList.contains('on');
   function renderMessages(r) {
+    paintBadge(); // 분류할 때마다 탭의 수도 맞춤
     const box = $('#coolList');
     box.innerHTML = '';
     const q = $('#coolSearch').value.trim();
@@ -314,48 +316,64 @@
   // 분류 안 한 쪽지 수 (오늘 화면의 퇴근 전 마무리). 아직 모르면 null 을 주고, 읽은 뒤 오늘 화면을 다시 그림
   let counting = false;
   function inboxCount() {
-    if (!counting && Date.now() - listAt > 5 * 60 * 1000 && $('#coolPanel').hidden) {
+    if (!counting && Date.now() - listAt > 5 * 60 * 1000 && !isOpen()) {
       counting = true;
-      fetchList().catch(() => {}).finally(() => { listAt = Date.now(); counting = false; window.Today?.render(); });
+      fetchList().catch(() => {}).finally(() => { listAt = Date.now(); counting = false; renderMessages(lastList); window.Today?.render(); });
     }
-    return lastList?.ok && window.CoolSort ? CoolSort.inboxCount(lastList.messages) : null;
+    return unsorted();
   }
+  const unsorted = () => (lastList?.ok && window.CoolSort ? CoolSort.inboxCount(lastList.messages) : null);
 
-  async function openPanel() {
-    $('#coolPanel').hidden = false;
-    $('#list').hidden = true; $('#addForm').hidden = true; $('#clearDone').parentElement.hidden = true;
-    $('#coolList').innerHTML = '<p class="cool-empty">쪽지를 읽는 중…</p>';
+  // 쪽지 탭 열기. 읽어 둔 목록이 있으면 먼저 보여 주고 새로 읽어 바꿈
+  // inbox: '받은 쪽지' 갈래로, fresh: ↻ 새로고침
+  async function openPanel({ inbox = false, fresh = false } = {}) {
+    if (!isOpen()) { showTab('message'); $('main').scrollTop = 0; }
+    if (inbox) window.CoolSort?.setView('inbox');
+    if (fresh || !lastList?.ok) $('#coolList').innerHTML = '<p class="cool-empty">쪽지를 읽는 중…</p>';
     await fetchList();
-    found = null; // ↻ 새로고침이면 검색도 다시
-    if (searching()) runSearch(); else renderMessages(lastList);
-    if (lastList.ok && lastList.maxKey) { api.coolSeen(lastList.maxKey); setBadge(0); }
+    found = null; // 검색도 다시
+    redraw();
+    markSeen();
   }
-  // 새 쪽지가 왔을 때 열려 있는 목록만 조용히 다시 그림 (보던 자리 그대로)
-  async function refreshOpen() {
-    if ($('#coolPanel').hidden) return;
+  // 보던 자리 그대로 다시 그림
+  function redraw() {
+    const pane = $('main'), top = pane.scrollTop;
+    if (searching()) runSearch(); else renderMessages(lastList);
+    if (isOpen()) pane.scrollTop = top;
+  }
+  function markSeen() {
+    if (!isOpen() || !lastList?.ok || !lastList.maxKey) return;
+    api.coolSeen(lastList.maxKey); setFresh(0);
+  }
+  // 목록만 조용히 다시 읽음 (새 쪽지가 왔을 때, 미뤄 둔 읽음이 끝났을 때)
+  async function refresh() {
     const r = await api.coolList();
-    if (!r.ok || $('#coolPanel').hidden) return;
+    if (!r.ok) return;
     window.CoolSort?.trim(r);
     lastList = r; listAt = Date.now();
-    const pane = $('#checklist').closest('main'), top = pane.scrollTop;
-    renderMessages(lastList);
-    pane.scrollTop = top;
+    redraw();
+    if (document.hasFocus()) markSeen(); // 쪽지 탭을 보고 있었으면 본 것으로
+    window.Today?.render();
   }
+  window.addEventListener('focus', markSeen);
   // 새 쪽지 알림을 눌렀을 때: 목록을 열고 그 쪽지를 바로 보여 줌 (key 0: 여러 개라 목록만)
   async function openKey(key) {
-    showTab('checklist');
-    await openPanel();
+    await openPanel({ inbox: true });
     const m = key && lastList.ok && lastList.messages.find((x) => x.key === key);
     if (m) showDetail(m, (state.coolmsgAdded || []).includes(m.key));
   }
-  function closePanel() {
-    $('#coolPanel').hidden = true;
-    $('#list').hidden = false; $('#addForm').hidden = false; $('#clearDone').parentElement.hidden = false;
-  }
-  function setBadge(n) {
+
+  // ---------- 탭의 숫자 ----------
+  // 분류 안 한 쪽지 수. 아직 안 본 새 쪽지가 있으면 빨갛게
+  let freshCount = 0;
+  function setFresh(n) { freshCount = n; paintBadge(); }
+  function paintBadge() {
     const b = $('#coolBadge');
-    b.textContent = n > 9 ? '9+' : String(n);
+    const n = unsorted() || 0;
+    b.textContent = n > 99 ? '99+' : String(n);
     b.hidden = !n;
+    b.classList.toggle('fresh', freshCount > 0);
+    b.title = `분류 안 한 쪽지 ${n}개`;
   }
 
   // ---------- 끌어다 놓기 ----------
@@ -385,7 +403,7 @@
       <div class="row">할 일 적기 단축키 <button id="coolHotkey" class="small" title="눌러서 새 단축키 입력"></button>
         <button id="coolHotkeyOff" class="link">끄기</button></div>
       <p class="cool-help">어디서든 단축키를 누르면 할 일 적는 창이 떠요. 글을 드래그로 고르고 누르면 그 글이 채워져요. 글을 위젯 위로 끌어다 놓아도 됩니다.</p>
-      <label class="row"><input type="checkbox" id="coolWatch"> 새 쪽지가 오면 📨 버튼에 개수 표시</label>
+      <label class="row"><input type="checkbox" id="coolWatch"> 새 쪽지가 오면 쪽지 탭에 표시</label>
       <label class="row"><input type="checkbox" id="coolNotify"> 새 쪽지가 오면 화면 오른쪽 아래에 팝업 띄우기 (수업 시간에는 개수만)</label>
       <label class="row">쪽지 폴더 <input id="coolDir" class="field" style="flex:1;width:auto;padding:4px 8px" placeholder="비워 두면 자동으로 찾아요"></label>
       <div class="row">마감일 배운 것 <span id="dueLearned" class="cool-help"></span>
@@ -416,7 +434,7 @@
     $('#coolHotkeyOff').addEventListener('click', async () => {
       const r = await api.coolSetHotkey(''); state.settings.coolmsgHotkey = 'off'; show(r.current);
     });
-    $('#coolWatch').addEventListener('change', (e) => { state.settings.coolmsgWatch = e.target.checked; save('settings'); if (!e.target.checked) setBadge(0); });
+    $('#coolWatch').addEventListener('change', (e) => { state.settings.coolmsgWatch = e.target.checked; save('settings'); if (!e.target.checked) setFresh(0); });
     $('#coolNotify').addEventListener('change', (e) => { state.settings.coolmsgNotify = e.target.checked; save('settings'); });
     $('#dueReset').addEventListener('click', () => {
       if (!state.dueModel) return;
@@ -435,28 +453,34 @@
 
   // ---------- 화면 만들기 ----------
   function build() {
-    const pane = $('#checklist');
-    const bar = el('div', 'cool-bar');
-    bar.innerHTML = '<button id="coolOpen" class="small" title="쿨메신저에서 받은 쪽지를 할 일로">📨 쿨메신저 쪽지 <b id="coolBadge" class="cool-badge" hidden></b></button>';
-    pane.prepend(bar);
-    const panel = el('div'); panel.id = 'coolPanel'; panel.hidden = true;
-    panel.innerHTML = `
-      <div class="cool-top">
-        <input id="coolSearch" class="field" type="search" placeholder="지난 쪽지까지 검색 (보낸 사람, 내용, 첨부)" title="띄어 쓰면 낱말이 모두 들어 있는 쪽지를 찾아요">
-        <button id="coolFavOnly" class="small" title="별표한 쪽지만 보기">☆</button>
-        <button id="coolRefresh" class="small" title="새로고침">↻</button>
-        <button id="coolClose" class="small">닫기</button>
-      </div>
-      <div id="coolList"></div>`;
-    bar.after(panel);
-    $('#coolOpen').addEventListener('click', () => ($('#coolPanel').hidden ? openPanel() : closePanel()));
-    $('#coolClose').addEventListener('click', closePanel);
-    $('#coolRefresh').addEventListener('click', openPanel);
+    const tab = el('button', '', '쪽지'); // 아이콘과 자리는 ui/ui.js
+    tab.dataset.tab = 'message';
+    const badge = el('i', 'cool-badge'); badge.id = 'coolBadge'; badge.hidden = true;
+    tab.append(badge);
+    $('#tabs').append(tab);
+    tab.addEventListener('click', () => openPanel());
+    const pane = el('section', 'pane'); pane.id = 'message';
+    pane.innerHTML = `
+      <div id="coolPanel">
+        <div class="cool-top">
+          <input id="coolSearch" class="field" type="search" placeholder="지난 쪽지까지 검색 (보낸 사람, 내용, 첨부)" title="띄어 쓰면 낱말이 모두 들어 있는 쪽지를 찾아요">
+          <button id="coolFavOnly" class="small" title="별표한 쪽지만 보기">☆</button>
+          <button id="coolRefresh" class="small" title="새로고침">↻</button>
+        </div>
+        <div id="coolList"></div>
+      </div>`;
+    $('#checklist').before(pane);
+    $('#coolRefresh').addEventListener('click', () => openPanel({ fresh: true }));
     $('#coolSearch').addEventListener('input', runSearch);
     $('#coolFavOnly').addEventListener('click', () => setFavOnly(!favOnly));
-    api.onCoolNew(({ count }) => { if (state.settings.coolmsgWatch !== false) setBadge(count); refreshOpen(); });
+    api.onCoolNew(({ count }) => {
+      const changed = count !== freshCount;
+      if (state.settings.coolmsgWatch !== false) setFresh(count);
+      // 쪽지 파일은 커서, 안 보고 있을 때는 새 쪽지 수가 바뀌었을 때만 다시 읽음
+      if (isOpen() || changed || !lastList) refresh();
+    });
     api.onCoolOpen(openKey);
-    api.onCoolRead(refreshOpen);
+    api.onCoolRead(() => { if (isOpen()) refresh(); });
     buildSettings();
     $('#btnSettings').addEventListener('click', fillSettings);
     // 이미 그려진 목록에 마감 표시 붙이기
@@ -464,7 +488,9 @@
   }
 
   window.CoolMsg = {
-    decorate, addTodo, teach, inboxCount,
+    decorate, addTodo, teach, inboxCount, isOpen,
+    open: openPanel, // 쪽지 탭 열기 (ui/today.js)
+    freshCount: () => freshCount,
     // 할 일에 붙은 원래 쪽지 열기. reply: 답장 칸에 바로 쓰게 (after-done.js)
     openFromTodo: (item, opts = {}) => { const m = msgFromTodo(item); if (m) showDetail(m, false, { ...opts, fromTodo: true }); },
     // 쪽지 분류(sort.js)에서 씀
