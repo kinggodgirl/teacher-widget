@@ -26,6 +26,8 @@ let pcSync = null;
 const desktopPin = require('./desktop-pin');
 
 let win, tray;
+// 새 쪽지 알림이 뜨려면 설치 프로그램이 만든 바로 가기와 같은 이름이어야 함 (package.json build.appId)
+if (process.platform === 'win32') app.setAppUserModelId('kr.teacher.widget');
 let data = {};
 
 // 쿨메신저 → 할 일 (src/coolmsg/)

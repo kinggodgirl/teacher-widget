@@ -5,9 +5,10 @@ const path = require('path');
 const reader = require('./reader');
 const dbCopy = require('./db-copy');
 const { captureText } = require('./capture');
+const notify = require('./notify');
 
 const DEFAULT_HOTKEY = 'Control+Alt+T';
-const POLL_MS = 90 * 1000;
+const POLL_MS = 15 * 1000; // 파일이 바뀌었는지만 보고, 바뀌었을 때만 읽음
 
 function init({ getWin, getData, saveData }) {
   const settings = () => getData().settings || {};
@@ -96,7 +97,7 @@ function init({ getWin, getData, saveData }) {
   // 쪽지 원래 모양 보기·첨부파일 열기 (attach.js)
   require('./attach').init({ getWin, getData, saveData });
   // 쿨메신저 창을 대신 눌러 읽음 처리·답장창 열기 (remote.js)
-  require('./remote').init({ customDir });
+  require('./remote').init({ customDir, getWin, getData, saveData });
 
   let lastStamp = '';
   function poll() {
@@ -110,11 +111,24 @@ function init({ getWin, getData, saveData }) {
     const d = getData();
     if (!d.coolmsgSeen) { // 처음 켤 때는 지금까지 받은 쪽지를 '본 것'으로
       const r = reader.readRecent({ customDir: customDir(), limit: 1 });
-      if (r.ok) { d.coolmsgSeen = r.maxKey; saveData(d); }
+      if (r.ok) { d.coolmsgSeen = r.maxKey; d.coolmsgNotified = r.maxKey; saveData(d); }
       return;
     }
     const r = reader.readRecent({ customDir: customDir(), limit: 50, afterKey: d.coolmsgSeen });
-    if (r.ok) win.webContents.send('coolmsg:new', { count: r.messages.length });
+    if (!r.ok) { lastStamp = ''; return; } // 쿨메신저가 쓰는 중이라 못 읽었으면 다음 번에 다시
+    win.webContents.send('coolmsg:new', { count: r.messages.length });
+    const after = Math.max(d.coolmsgNotified || 0, d.coolmsgSeen);
+    if (r.maxKey > after) {
+      const items = settings().coolmsgNotify === false ? [] : notify.plan(r.messages, { after, rules: d.coolmsgSort?.rules });
+      d.coolmsgNotified = r.maxKey; saveData(d);
+      notify.show(items, openFromNotice);
+    }
+  }
+  function openFromNotice(key) {
+    const win = getWin();
+    if (!win || win.isDestroyed()) return;
+    win.show(); win.focus();
+    win.webContents.send('coolmsg:open', key);
   }
 
   return {

@@ -5,11 +5,11 @@
 #     행의 MSAA 설명(accDescription)에 받은 시각이 들어 있음, 열린 쪽지 제목 Edit 4362, 회신 단추 3314,
 #     받은 쪽지함 전체로 바꾸기 4338→4337, 잠기면 '잠금풀기' 창
 #   관리함이 닫혀 있다가 열리면 맨 위 안 읽은 쪽지를 저절로 엶(읽음 처리) → 다른 안 읽은 쪽지가 있으면 열지 않음
-#   답장창 '#32770' 제목 '메시지 전송', 본문은 내장 브라우저(Chrome_RenderWidgetHostHWND), 보내기 3249(절대 누르지 않음)
+#   답장창 '#32770' 제목 '메시지 전송', 본문은 내장 브라우저(Chrome_RenderWidgetHostHWND), 보내기 3249(send 가 참일 때만, 받는 사람·본문을 확인한 뒤 한 번 누름)
 #   첨부 칸(2026-12-22 확인): 관리함 안 #32770 바로 아래 'Afx:…' 칸, 글자 '이름 (12 KB)'. 두 번 누름 신호로 받기 시작(한 번은 반응 없음)
 #     받기 창 제목 '파일 다운로드 중'→'파일 다운로드 완료'(저절로 닫힘), 같은 이름이 있으면 '같은 이름을 가진 파일이 이미…' 창(3379 받기취소)
-# 인자: base64(UTF-8 JSON) { action:'read'|'reply'|'download', recvAt:'YYYY/MM/DD hh:mm:ss', title, text, othersUnread, file, size, fileCount }
-# 결과: 마지막 줄에 JSON 한 줄 { ok, error?, pasted? }
+# 인자: base64(UTF-8 JSON) { action:'read'|'reply'|'download', recvAt:'YYYY/MM/DD hh:mm:ss', title, text, othersUnread, newest, file, size, fileCount, send, sender, senderId }
+# 결과: 마지막 줄에 JSON 한 줄 { ok, error?, code?, pasted?, why?, sent? }  sent: true 보냄 / 'unknown' 눌렀지만 확인 안 됨 / 없음 안 보냄
 param([Parameter(Mandatory=$true)][string]$Arg)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -44,6 +44,12 @@ public class TwCool {
   [DllImport("oleacc.dll")] static extern int AccessibleObjectFromWindow(IntPtr h,uint id,ref Guid g,[MarshalAs(UnmanagedType.IUnknown)] out object o);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h,int c);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int w,int hh,uint f);
+  // 선생님 앞을 가리지 않게 맨 뒤로 (크기·위치 그대로, 활성화 안 함). Unfold: 최소화된 창을 활성화 없이 펼침
+  public static void Behind(IntPtr h){ SetWindowPos(h,(IntPtr)1,0,0,0,0,0x4013); }
+  public static void Unfold(IntPtr h){ ShowWindowAsync(h,4); }
   [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
   [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a,uint b,bool on);
   [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
@@ -71,7 +77,7 @@ public class TwCool {
   public static IntPtr RootAt(int x,int y){ var p=new PT(); p.X=x; p.Y=y; return GetAncestor(WindowFromPoint(p),2); }
   public static bool Front(IntPtr h){ if(SetForegroundWindow(h) && GetForegroundWindow()==h) return true; uint d; uint f=GetWindowThreadProcessId(GetForegroundWindow(),out d), me=GetCurrentThreadId(); AttachThreadInput(me,f,true); BringWindowToTop(h); SetForegroundWindow(h); AttachThreadInput(me,f,false); System.Threading.Thread.Sleep(150); return GetForegroundWindow()==h; }
   public static void Click(int x,int y){ SetCursorPos(x,y); mouse_event(2,0,0,0,UIntPtr.Zero); mouse_event(4,0,0,0,UIntPtr.Zero); }
-  public static void CtrlV(){ keybd_event(0x11,0,0,UIntPtr.Zero); keybd_event(0x56,0,0,UIntPtr.Zero); keybd_event(0x56,0,2,UIntPtr.Zero); keybd_event(0x11,0,2,UIntPtr.Zero); }
+  public static void Ctrl(byte k){ keybd_event(0x11,0,0,UIntPtr.Zero); keybd_event(k,0,0,UIntPtr.Zero); keybd_event(k,0,2,UIntPtr.Zero); keybd_event(0x11,0,2,UIntPtr.Zero); }
 }
 '@
 }
@@ -86,7 +92,7 @@ function Get-CoolManager { foreach($h in [TwCool]::Top($cp)){ if([TwCool]::IsWin
 function Get-CoolReply { [TwCool]::Top($cp) | Where-Object { [TwCool]::IsWindowVisible($_) -and [TwCool]::Cls($_) -eq '#32770' -and [TwCool]::Txt($_) -eq '메시지 전송' } }
 function Wait-Cool([scriptblock]$Test,[int]$Ms=5000){ $sw=[Diagnostics.Stopwatch]::StartNew(); while($sw.ElapsedMilliseconds -lt $Ms){ $r=& $Test; if($r){ return $r }; Start-Sleep -Milliseconds 50 } }
 function Invoke-CoolButton([IntPtr]$W,[int]$Id){
-  if ($Id -eq 3249) { throw '보내기 단추는 누르지 않아요.' }
+  if ($Id -eq 3249 -and -not $script:okToSend) { throw '확인하지 않은 답장은 보내지 않아요.' }
   $b = Get-CoolChild $W $Id; if (-not $b) { throw "쿨메신저 단추($Id)를 찾지 못했어요. 쿨메신저가 업데이트됐을 수 있어요." }
   [void][TwCool]::PostMessageW([TwCool]::GetParent($b),0x111,[IntPtr]$Id,$b)   # WM_COMMAND, BN_CLICKED
 }
@@ -97,17 +103,20 @@ if ([TwCool]::Top($cp) | Where-Object { [TwCool]::IsWindowVisible($_) -and [TwCo
 
 # ---------- 메시지 관리함 열기 ----------
 $m = Get-CoolManager
-$opened = $false
 if (-not $m) {
-  # 관리함을 새로 열면 쿨메신저가 맨 위 안 읽은 쪽지를 저절로 열어 버림 → 다른 안 읽은 쪽지가 있으면 열지 않음
-  if ([int]$req.othersUnread -gt 0) { throw "쿨메신저에 안 읽은 쪽지가 $($req.othersUnread)개 더 있어서, 관리함을 열면 그 쪽지까지 읽음이 될 수 있어 멈췄어요. 쿨메신저에서 직접 확인해 주세요. (쿨메신저 메시지 관리함이 열려 있을 때는 고른 쪽지만 열 수 있어요)" }
+  # 관리함을 새로 열면 쿨메신저가 맨 위(가장 최근) 안 읽은 쪽지를 저절로 열어 버림
+  # → 고른 쪽지가 바로 그 쪽지(newest)이거나 다른 안 읽은 쪽지가 없을 때만 엶
+  if ([int]$req.othersUnread -gt 0 -and -not $req.newest) { Done @{ ok = $false; code = 'managerClosed'; error = "쿨메신저에 안 읽은 쪽지가 $($req.othersUnread)개 더 있어서, 관리함을 열면 그 쪽지까지 읽음이 될 수 있어 멈췄어요. 가장 최근 쪽지를 먼저 열면 이어서 할 수 있어요." } }
+  $front = [TwCool]::GetForegroundWindow()
   $main = Get-CoolMain
   if (-not $main) { throw '쿨메신저 메인 창을 찾지 못했어요. 쿨메신저에 로그인돼 있는지 확인해 주세요.' }
   Invoke-CoolButton $main 3016
   $m = Wait-Cool { Get-CoolManager }
-  $opened = $true
+  # 열린 관리함은 맨 뒤로 보내고, 쓰던 창을 다시 앞으로
+  if ($m) { [TwCool]::Behind($m); if ($front -ne [IntPtr]::Zero) { [void][TwCool]::Front($front) } }
 }
 if (-not $m) { throw '쿨메신저 메시지 관리함이 열리지 않았어요.' }
+if ([TwCool]::IsIconic($m)) { [TwCool]::Unfold($m); [void](Wait-Cool { -not [TwCool]::IsIconic($m) } 2000); [TwCool]::Behind($m); Start-Sleep -Milliseconds 300 }
 $list = Get-CoolChild $m 3195
 [void](Wait-Cool { [TwCool]::Q($list,0x1004,0,0) -gt 0 })   # LVM_GETITEMCOUNT
 
@@ -143,7 +152,7 @@ if ($hit.Count -ne 1) { throw "같은 시각에 받은 쪽지가 $($hit.Count)�
 $row = $hit[0]
 [void][TwCool]::Q($list,0x1013,$row-1,0)   # LVM_ENSUREVISIBLE
 if (-not [TwCool]::RowDesc($list,$row).Contains($req.recvAt)) { throw '그 사이 쿨메신저 목록이 바뀌어 멈췄어요. 다시 해 주세요.' }
-if (-not [TwCool]::ClickRow($list,$row)) { throw '쿨메신저 메시지 관리함이 최소화돼 있으면 펼친 뒤 다시 해 주세요.' }
+if (-not [TwCool]::ClickRow($list,$row)) { throw '쿨메신저 메시지 관리함에서 그 쪽지 줄을 누르지 못했어요.' }
 Start-Sleep -Milliseconds 400
 $titleBox = Get-CoolChild $m 4362
 $shown = Wait-Cool { $x = [TwCool]::EditText($titleBox).Trim(); ([TwCool]::Q($list,0x100C,-1,2) + 1) -eq $row -and $x -and [TwCool]::RowDesc($list,$row).Contains($x) } 2500
@@ -219,7 +228,9 @@ function Leave-Text([string]$why) {
 if (-not $body) { Leave-Text '본문 칸을 찾지 못함' }
 [void][TwCool]::SetProcessDPIAware()
 # 위젯 단추를 막 누른 참이라 손이 멈출 때까지 잠깐 기다림 (사용 중이면 붙여 넣지 않음)
-[void](Wait-Cool { [TwCool]::IdleMs() -ge 500 } 3000)
+# 바로 보내기는 창을 볼 필요가 없으니 더 오래 기다려 줌
+$idleWait = 3000; if ($req.send) { $idleWait = 20000 }
+[void](Wait-Cool { [TwCool]::IdleMs() -ge 500 } $idleWait)
 if ([TwCool]::IdleMs() -lt 500) { Leave-Text '마우스·키보드 사용 중' }
 $r = New-Object TwCool+RECT; [void][TwCool]::GetWindowRect($body,[ref]$r); $x = $r.L + 40; $y = $r.T + 15
 if (-not [TwCool]::Front($w)) { Leave-Text '답장창을 앞으로 못 가져옴' }
@@ -228,14 +239,46 @@ $old = New-Object System.Windows.Forms.DataObject; $src = [System.Windows.Forms.
 if ($src) { foreach ($f in $src.GetFormats($false)) { try { $d = $src.GetData($f,$false); if ($null -ne $d) { $old.SetData($f,$false,$d); $saved++ } else { $lost++ } } catch { $lost++ } } }
 if ($saved -eq 0 -and $lost -gt 0) { Leave-Text '클립보드를 저장하지 못함' }
 $pt = New-Object TwCool+PT; [void][TwCool]::GetCursorPos([ref]$pt)
-$pasted = $false
+$pasted = $false; $sent = $null; $why = ''
+# 보내기 전 확인: 받는 사람이 그 쪽지를 보낸 사람 한 명뿐이고, 본문이 쓴 글로 시작해야 함. 하나라도 어긋나면 누르지 않고 답장창을 남겨 둠
+function Test-Recipient {
+  $box = Get-CoolChild $w 8009
+  if (-not $box) { return '받는 사람 칸을 찾지 못함' }
+  $to = [TwCool]::EditText($box).Trim()
+  $name = [string]$req.sender; $id = [string]$req.senderId
+  if (-not $name -or -not $to.Contains($name)) { return "받는 사람이 '$to'(으)로 보임" }
+  $rest = $to.Remove($to.IndexOf($name), $name.Length)
+  if ($id -and $rest.Contains($id)) { $rest = $rest.Remove($rest.IndexOf($id), $id.Length) }
+  if (($rest -replace '[\s()\[\]<>;,/]','') -ne '') { return "받는 사람이 '$to'(으)로 보임" }
+}
+function Test-Body {
+  [System.Windows.Forms.Clipboard]::Clear()
+  if ([TwCool]::GetForegroundWindow() -ne $w) { return $false }
+  [TwCool]::Ctrl(0x41); Start-Sleep -Milliseconds 150
+  [TwCool]::Ctrl(0x43)
+  $got = Wait-Cool { try { [System.Windows.Forms.Clipboard]::GetText() } catch { '' } } 2000
+  $want = & $norm $req.text
+  $got -and $want -and (& $norm $got).StartsWith($want, [StringComparison]::Ordinal)
+}
 try {
   [System.Windows.Forms.Clipboard]::SetText($req.text)
   [TwCool]::Click($x,$y); Start-Sleep -Milliseconds 250
-  if ([TwCool]::GetForegroundWindow() -eq $w) { [TwCool]::CtrlV(); Start-Sleep -Milliseconds 700; $pasted = $true }
+  if ([TwCool]::GetForegroundWindow() -eq $w) { [TwCool]::Ctrl(0x56); Start-Sleep -Milliseconds 700; $pasted = $true }
+  if ($pasted -and $req.send) {
+    $why = Test-Recipient
+    if (-not $why -and -not (Test-Body)) { $why = '본문이 쓴 글과 같은지 확인되지 않음' }
+    if (-not $why) {
+      $script:okToSend = $true
+      Invoke-CoolButton $w 3249
+      $script:okToSend = $false
+      $sent = 'unknown'   # 누른 뒤에는 '안 보냄'이라고 하지 않음 (두 번 보내는 걸 막으려고)
+      if (Wait-Cool { -not [TwCool]::IsWindow($w) -or -not [TwCool]::IsWindowVisible($w) } 10000) { $sent = $true }
+    }
+  }
 } finally {
   if ($pasted) { if ($saved -gt 0) { [System.Windows.Forms.Clipboard]::SetDataObject($old,$true) } else { [System.Windows.Forms.Clipboard]::Clear() } }
   [void][TwCool]::SetCursorPos($pt.X,$pt.Y)
 }
 if (-not $pasted) { Leave-Text '포커스를 잃음' }
-Done @{ ok = $true; pasted = $true }
+if ($sent) { Done @{ ok = $true; pasted = $true; sent = $sent } }
+Done @{ ok = $true; pasted = $true; why = [string]$why }
