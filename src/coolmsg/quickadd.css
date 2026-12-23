@@ -16,6 +16,9 @@ button.primary { background: #2f5d50; color: #fff; border-color: #2f5d50; }
 button.link { border: 0; background: none; color: #666051; text-decoration: underline; padding: 0 2px; }
 details { margin-top: 8px; color: #666051; }
 pre { white-space: pre-wrap; font: inherit; max-height: 120px; overflow: auto; background: #faf8f3; padding: 6px; margin: 4px 0 0; border-radius: 4px; color: #2b2b2b; }
+/* 담임(조종례) 표시 */
+#hrBox { display: flex; align-items: center; gap: 3px; margin-left: 6px; cursor: pointer; }
+#hr { margin: 0; accent-color: #2f5d50; }
 /* 마감일 단추 줄 */
 .lbl { color: #666051; font-size: 13px; }
 #dueText { color: #2f5d50; font-size: 13px; font-weight: 700; }

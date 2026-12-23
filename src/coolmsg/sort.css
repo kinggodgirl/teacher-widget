@@ -6,14 +6,20 @@
 
 .cm-acts { position: absolute; top: 5px; right: 6px; display: flex; gap: 3px; }
 .cm-acts .cm-add { position: static; }
-.cm-acts .small { padding: 0 8px; }
+.cm-acts .small { height: 26px; line-height: 24px; padding: 0 8px; }
 .cs-skip { padding: 2px 7px; font-size: var(--fs-sm, 13px); color: var(--muted); }
 .cool-msg:has(.cs-skip) .cm-head { padding-right: 112px; }
 .cool-msg:has(.cs-done) .cm-head { padding-right: 160px; }
 .cool-msg:has(.cs-done):not(:has(.cs-skip:not(.cs-done))) .cm-head { padding-right: 112px; }
 .cool-msg:has(.cm-add.added) .cm-head { padding-right: 84px; }
-#coolList .cm-head { flex-wrap: wrap; row-gap: 2px; }
+#coolList .cm-head { flex-wrap: wrap; row-gap: 5px; }
 #coolList .cm-head > * { white-space: nowrap; }
+
+/* 담임 단추까지 있는 카드: 단추를 좁히고, 자리가 모자라면 받은 때가 아랫줄로 내려가 가려지지 않게 */
+.cm-acts:has(.cs-hr) { gap: 2px; }
+.cm-acts:has(.cs-hr) .small { padding-left: 5px; padding-right: 5px; }
+#coolList .cool-msg:has(.cs-hr) .cm-head { padding-right: 172px; }
+#coolList .cool-msg.faved:has(.cs-hr) .cm-head { padding-right: 134px; }
 
 /* 급한 정도: 왼쪽 색 띠 */
 .cool-msg.u-now { box-shadow: inset 4px 0 0 #e5484d; }
