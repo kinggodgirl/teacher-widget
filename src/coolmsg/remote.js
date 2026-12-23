@@ -4,7 +4,7 @@
 // - 읽음: 쪽지를 열어 읽음이 된 걸 확인한 뒤 쪽지 창을 닫음
 // - 답장: 쪽지를 열고 '메시지 회신'을 눌러 답장창 본문에 글을 붙여 넣음. 바로 보내기(send)일 때만, 받는 사람과 본문을 확인한 뒤 보내기를 한 번 누름.
 // - 첨부 받기: 쪽지를 열고 첨부 칸을 두 번 눌러 쿨메신저가 받게 함(→ 읽음 처리됨). 같은 이름이 있으면 덮어쓰지 않고 멈춤.
-const { ipcMain } = require('electron');
+const { app, ipcMain } = require('electron');
 const { execFile } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -24,7 +24,25 @@ function script() {
   return dst;
 }
 
-function runPs(action, msg, timeout = 45000) {
+// 조작 기록: 실패했을 때 어디서 멈췄는지 보려고 userData\coolmsg-remote.log 에 최근 것만 남김 (이름·제목·글은 적지 않음)
+const LOG_MAX = 100 * 1024;
+function log(action, ms, r) {
+  try {
+    const file = path.join(app.getPath('userData'), 'coolmsg-remote.log');
+    const line = JSON.stringify({ at: new Date().toISOString(), action, ms, ok: !!r.ok, code: r.code, sent: r.sent, error: r.ok ? undefined : r.error, trace: r.trace });
+    let old = '';
+    try { old = fs.readFileSync(file, 'utf8'); } catch { /* 처음 */ }
+    if (old.length > LOG_MAX) old = old.slice(old.indexOf('\n', old.length - LOG_MAX / 2) + 1);
+    fs.writeFileSync(file, `${old}${line}\n`, 'utf8');
+  } catch { /* 기록을 못 해도 조작에는 상관없음 */ }
+}
+async function runPs(action, msg, timeout) {
+  const t = Date.now();
+  const { trace, ...r } = await runScript(action, msg, timeout);
+  log(action, Date.now() - t, { ...r, trace });
+  return r;
+}
+function runScript(action, msg, timeout = 45000) {
   return new Promise((resolve) => {
     if (process.platform !== 'win32') return resolve({ ok: false, error: '쿨메신저 조작은 Windows 에서만 돼요.' });
     let file;
@@ -63,10 +81,10 @@ function init({ customDir, getWin, getData, saveData }) {
     if (!r.ok) return r;
     const recvAt = String(r.receiveRaw || '').slice(0, 19);
     if (!/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}$/.test(recvAt)) return { ok: false, error: '쪽지 받은 시각을 읽지 못했어요.' };
-    // 못 읽으면(null) 안 읽은 쪽지가 더 있다고 봄. newest: 관리함을 열 때 저절로 열리는 맨 위 안 읽은 쪽지가 바로 이것인지
+    // 못 읽으면(null) 안 읽은 쪽지가 더 있다고 봄. newest: 관리함을 열 때 저절로 열리는 맨 위 안 읽은 쪽지가 이것이거나 위젯에서 이미 본 쪽지인지
     const keys = reader.unreadKeys({ customDir: customDir() });
     const othersUnread = keys ? keys.filter((k) => k !== Number(key)).length : 1;
-    const newest = !!keys && keys.length > 0 && Math.max(...keys) === Number(key);
+    const newest = !!keys && keys.length > 0 && [Number(key), ...later.list()].includes(Math.max(...keys));
     const who = String(r.sender || '').match(/^\s*(.*?)\s*\(([^()]*)\)\s*$/); // '이름(id)'
     return { ok: true, sender: who ? who[1] : r.sender, senderId: who ? who[2] : '', find: { recvAt, title: r.title, othersUnread, newest } };
   };
@@ -113,7 +131,7 @@ function init({ customDir, getWin, getData, saveData }) {
     if (unread(msg.key) === false) return { ok: true, already: true };
     const r = await readInCool(msg.key);
     if (r.ok) { later.remove(msg.key); flushLater(); }
-    else if (r.code === 'managerClosed') { later.add(msg.key); return { ...r, later: true }; }
+    else if (unread(msg.key) === true) { later.add(msg.key); return { ...r, later: r.code === 'managerClosed' }; } // 다음에 읽음 처리가 될 때 한 번 더 해 봄
     return r;
   }));
 

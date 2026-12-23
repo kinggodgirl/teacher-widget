@@ -13,7 +13,18 @@
 param([Parameter(Mandatory=$true)][string]$Arg)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-function Done($o) { [Console]::Out.WriteLine((ConvertTo-Json -Compress -InputObject $o)); exit 0 }
+# 어디까지 갔는지 기록 (이름·제목은 남기지 않음). remote.js 가 coolmsg-remote.log 에 적음
+$script:trace = @(); $script:clock = [Diagnostics.Stopwatch]::StartNew()
+function Note([string]$step,[IntPtr]$w = [IntPtr]::Zero) {
+  $t = "$($script:clock.ElapsedMilliseconds)ms $step"
+  if ($w -ne [IntPtr]::Zero) {
+    $l = Get-CoolChild $w 3195
+    $n = 'none'; $vis = $false; if ($l) { $n = [TwCool]::Count($l); $vis = [TwCool]::IsWindowVisible($l) }
+    $t += " hwnd=$w unreadView=$([TwCool]::Txt($w) -match '안읽은') visible=$([TwCool]::IsWindowVisible($w)) iconic=$([TwCool]::IsIconic($w)) rows=$n listVisible=$vis"
+  }
+  $script:trace += $t
+}
+function Done($o) { $o.trace = @($script:trace) + "$($script:clock.ElapsedMilliseconds)ms end"; [Console]::Out.WriteLine((ConvertTo-Json -Compress -InputObject $o)); exit 0 }
 trap { Done @{ ok = $false; error = "$($_.Exception.Message)" } }
 
 $req = ConvertFrom-Json ([System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Arg)))
@@ -65,6 +76,8 @@ public class TwCool {
   public static List<IntPtr> Top(uint pid){ var o=new List<IntPtr>(); EnumWindows((h,l)=>{ uint p; GetWindowThreadProcessId(h,out p); if(p==pid) o.Add(h); return true; },IntPtr.Zero); return o; }
   public static List<IntPtr> Kids(IntPtr w){ var o=new List<IntPtr>(); EnumChildWindows(w,(h,l)=>{ o.Add(h); return true; },IntPtr.Zero); return o; }
   public static int Q(IntPtr h,uint m,long w,long l){ IntPtr r; SMT(h,m,(IntPtr)w,(IntPtr)l,2,2000,out r); return (int)r.ToInt64(); }
+  // 목록 줄 수. 창이 대답하지 않으면 -1 (빈 목록 0과 구분)
+  public static int Count(IntPtr h){ IntPtr r; return SMT(h,0x1004,IntPtr.Zero,IntPtr.Zero,2,2000,out r)==IntPtr.Zero ? -1 : (int)r.ToInt64(); }
   static IAccessible Acc(IntPtr h){ var g=new Guid("618736E0-3C3D-11CF-810C-00AA00389B71"); object o; return AccessibleObjectFromWindow(h,0xFFFFFFFC,ref g,out o)==0 ? o as IAccessible : null; }
   public static string RowDesc(IntPtr h,int i){ try{ return Acc(h).get_accDescription(i)??""; }catch{ return ""; } }
   public static string RowName(IntPtr h,int i){ try{ return Acc(h).get_accName(i)??""; }catch{ return ""; } }
@@ -102,23 +115,32 @@ $norm = { param($s) ($s -replace '\s+','') }
 if ([TwCool]::Top($cp) | Where-Object { [TwCool]::IsWindowVisible($_) -and [TwCool]::Cls($_) -eq '#32770' -and [TwCool]::Txt($_) -eq '잠금풀기' }) { throw '쿨메신저가 잠겨 있어요. 잠금을 풀고 다시 해 주세요.' }
 
 # ---------- 메시지 관리함 열기 ----------
-$m = Get-CoolManager
-if (-not $m) {
-  # 관리함을 새로 열면 쿨메신저가 맨 위(가장 최근) 안 읽은 쪽지를 저절로 열어 버림
-  # → 고른 쪽지가 바로 그 쪽지(newest)이거나 다른 안 읽은 쪽지가 없을 때만 엶
-  if ([int]$req.othersUnread -gt 0 -and -not $req.newest) { Done @{ ok = $false; code = 'managerClosed'; error = "쿨메신저에 안 읽은 쪽지가 $($req.othersUnread)개 더 있어서, 관리함을 열면 그 쪽지까지 읽음이 될 수 있어 멈췄어요. 가장 최근 쪽지를 먼저 열면 이어서 할 수 있어요." } }
+# 관리함을 새로 열면 쿨메신저가 맨 위(가장 최근) 안 읽은 쪽지를 저절로 열어 버림
+# → 그 쪽지가 고른 쪽지이거나 위젯에서 이미 본 쪽지(newest)일 때, 또는 다른 안 읽은 쪽지가 없을 때만 엶
+$canOpen = [int]$req.othersUnread -eq 0 -or [bool]$req.newest
+function Open-Manager {
   $front = [TwCool]::GetForegroundWindow()
   $main = Get-CoolMain
   if (-not $main) { throw '쿨메신저 메인 창을 찾지 못했어요. 쿨메신저에 로그인돼 있는지 확인해 주세요.' }
   Invoke-CoolButton $main 3016
-  $m = Wait-Cool { Get-CoolManager }
+  $w = Wait-Cool { Get-CoolManager }
+  if (-not $w) { throw '쿨메신저 메시지 관리함이 열리지 않았어요.' }
   # 열린 관리함은 맨 뒤로 보내고, 쓰던 창을 다시 앞으로
-  if ($m) { [TwCool]::Behind($m); if ($front -ne [IntPtr]::Zero) { [void][TwCool]::Front($front) } }
+  [TwCool]::Behind($w)
+  if ($front -ne [IntPtr]::Zero) { [void][TwCool]::Front($front) }
+  Note 'open' $w
+  $w
 }
-if (-not $m) { throw '쿨메신저 메시지 관리함이 열리지 않았어요.' }
+$m = Get-CoolManager
+if ($m) { Note 'found' $m }
+else {
+  if (-not $canOpen) { Done @{ ok = $false; code = 'managerClosed'; error = "쿨메신저에 안 읽은 쪽지가 $($req.othersUnread)개 더 있어서, 관리함을 열면 그 쪽지까지 읽음이 될 수 있어 멈췄어요. 가장 최근 쪽지를 먼저 열면 이어서 할 수 있어요." } }
+  $m = Open-Manager
+}
 if ([TwCool]::IsIconic($m)) { [TwCool]::Unfold($m); [void](Wait-Cool { -not [TwCool]::IsIconic($m) } 2000); [TwCool]::Behind($m); Start-Sleep -Milliseconds 300 }
 $list = Get-CoolChild $m 3195
-[void](Wait-Cool { [TwCool]::Q($list,0x1004,0,0) -gt 0 })   # LVM_GETITEMCOUNT
+[void](Wait-Cool { [TwCool]::Count($list) -gt 0 } 2000)
+Note 'list' $m
 
 # ---------- 쪽지 찾기: 받은 쪽지함에서 받은 시각(+제목) 으로 정확히 1건 ----------
 # 첫 열 머리글이 '보낸사람'이면 받은 쪽지함, '받은사람'이면 보낸 쪽지함
@@ -133,14 +155,30 @@ function Find-Rows {
   }
   ,$found
 }
+# 막 연 관리함은 안 읽은 쪽지만 보여 주고, 보낸 쪽지함이 열려 있을 수도 있음 → 받은 쪽지 전체로 바꾸기
+function Show-AllReceived {
+  Invoke-CoolButton $m 4338; Start-Sleep -Milliseconds 1200
+  Invoke-CoolButton $m 4337; Start-Sleep -Milliseconds 1200
+  $script:list = Get-CoolChild $m 3195
+  [void](Wait-Cool { [TwCool]::Count($script:list) -gt 0 } 2000)
+  Note 'tab' $m
+}
 $hit = @()
 if (Test-Received) { $hit = Find-Rows }
 if ($hit.Count -eq 0) {
-  # 막 연 관리함은 안 읽은 쪽지만 보여 주고, 보낸 쪽지함이 열려 있을 수도 있음 → 받은 쪽지 전체로 바꿔서 다시 찾기
-  Invoke-CoolButton $m 4338; Start-Sleep -Milliseconds 1200
-  Invoke-CoolButton $m 4337; Start-Sleep -Milliseconds 1200
-  $list = Get-CoolChild $m 3195
-  [void](Wait-Cool { [TwCool]::Q($list,0x1004,0,0) -gt 0 })
+  Show-AllReceived
+  if ([TwCool]::Count($list) -le 0) {
+    # 열려 있던 관리함의 목록이 빈 채로 멈춰 있는 때가 있음(2026-12-23 학교 PC, 까닭은 모름) → 닫고 새로 열면 안 읽은 쪽지부터 다시 채워짐
+    if (-not $canOpen) { Done @{ ok = $false; code = 'managerClosed'; error = '쿨메신저 관리함 목록이 비어 있어 지금은 할 수 없어요. 가장 최근 쪽지를 먼저 열면 이어서 할 수 있어요.' } }
+    [void][TwCool]::PostMessageW($m,0x10,[IntPtr]::Zero,[IntPtr]::Zero)   # WM_CLOSE
+    if (-not (Wait-Cool { -not (Get-CoolManager) } 3000)) { throw '비어 있는 쿨메신저 관리함을 닫지 못했어요.' }
+    $m = Open-Manager
+    $list = Get-CoolChild $m 3195
+    [void](Wait-Cool { [TwCool]::Count($list) -gt 0 })
+    Note 'reopen' $m
+    # 이미 읽은 쪽지(답장·첨부 받기)는 안 읽은 쪽지 보기에 없음
+    if ((Find-Rows).Count -eq 0) { Show-AllReceived }
+  }
   if (-not (Test-Received)) { throw '쿨메신저 받은 쪽지함을 열지 못했어요.' }
   $hit = Find-Rows
 }
