@@ -1,16 +1,16 @@
 /* 진도 탭 (progress.js) — 색은 모두 스킨 변수를 씁니다 */
-#progress h3 { margin: 4px 0 6px; font-size: 13px; color: var(--main); }
+#progress h3 { margin: 4px 0 6px; font-size: var(--fs-body, 15px); color: var(--ink); }
 #progress h3:not(:first-child) { margin-top: 12px; }
 #progress .muted { color: var(--muted); }
-.pg-empty { color: var(--muted); font-size: 12px; margin: 4px 0; padding: 6px 8px; background: var(--panel); border-radius: var(--radius); }
+.pg-empty { color: var(--muted); font-size: var(--fs-sm, 13px); margin: 4px 0; padding: 6px 8px; background: var(--panel); border-radius: var(--radius); }
 
 .pg-today { background: var(--panel); border-radius: var(--radius); padding: 6px 8px; }
 .pg-row { display: flex; align-items: center; gap: 6px; padding: 5px 2px; border-bottom: 1px dashed var(--line); }
 .pg-row:last-child { border-bottom: 0; }
-.pg-row.now { background: var(--accent); border-radius: var(--radius); font-weight: 600; }
+.pg-row.now { background: var(--accent); color: var(--accent-text); border-radius: var(--radius); font-weight: 600; }
 .pg-row.past:not(.done) .pg-ok { background: var(--main); color: var(--main-text); border-color: var(--main); }
-.pg-row.done .pg-next { opacity: .55; }
-.pg-p { width: 38px; flex: none; font-size: 12px; }
+.pg-row.done .pg-next { color: var(--muted); }
+.pg-p { width: 42px; flex: none; font-size: var(--fs-sm, 13px); }
 .pg-cls { flex: none; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .pg-next { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pg-next small { color: var(--muted); font-weight: 400; }
@@ -20,54 +20,54 @@
 .pg-head { display: flex; align-items: center; gap: 6px; padding: 6px 8px 2px; cursor: pointer; }
 .pg-bar { flex: 1; height: 6px; background: var(--soft); border-radius: 3px; overflow: hidden; min-width: 40px; }
 .pg-bar i { display: block; height: 100%; background: var(--main); }
-.pg-count { font-size: 11px; color: var(--muted); }
-.pg-behind { font-size: 11px; font-weight: 700; color: #c0392b; }
-.pg-sub { font-size: 12px; color: var(--muted); padding: 0 8px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-count { font-size: var(--fs-cap, 12px); color: var(--muted); }
+.pg-behind { font-size: var(--fs-cap, 12px); font-weight: 700; color: var(--danger-ink); }
+.pg-sub { font-size: var(--fs-sm, 13px); color: var(--muted); padding: 0 8px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pg-body { padding: 4px 8px 6px; }
 .pg-lessons { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow: auto; }
-.pg-lessons li { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 12px; }
+.pg-lessons li { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: var(--fs-sm, 13px); }
 .pg-lessons li span { flex: 1; word-break: keep-all; }
-.pg-lessons li.done span { opacity: .5; text-decoration: line-through; }
+.pg-lessons li.done span { color: var(--muted); text-decoration: line-through; }
 .pg-lessons li.next span { font-weight: 700; }
 .pg-lessons li.next { background: var(--today); border-radius: 4px; }
 .pg-lessons input { accent-color: var(--main); }
-.pg-edit { width: 100%; font: inherit; font-size: 12px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius); background: rgba(255,255,255,.85); color: #333; resize: vertical; }
+.pg-edit { width: 100%; font: inherit; font-size: var(--fs-sm, 13px); padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius); background: rgba(255,255,255,.85); color: #333; resize: vertical; }
 .pg-in { flex: 1; width: auto !important; min-width: 60px; padding: 4px 8px !important; }
 .pg-add { margin-top: 8px; }
 .pg-del { margin-left: auto; }
 
 /* 시간표 칸 아래 다음 차시 번호 */
-#tt td[data-next]::after { content: attr(data-next); display: block; font-size: 9px; color: var(--muted); margin-top: -6px; padding-bottom: 2px; }
+#tt td[data-next]::after { content: attr(data-next); display: block; font-size: 11px; color: var(--muted); margin-top: -6px; padding-bottom: 2px; }
 
 /* 시간표 ↔ 진도 연동 */
-#tt td.pg-miss::after { color: #d9822b; font-weight: 700; }
+#tt td.pg-miss::after { color: var(--warn-ink); font-weight: 700; }
 #tt td.pg-skip::after { text-decoration: line-through; }
-.pg-link { display: flex; align-items: center; gap: 6px; background: var(--accent); border-radius: var(--radius); padding: 6px 8px; margin-bottom: 6px; font-size: 12px; }
+.pg-link { color: var(--accent-text); display: flex; align-items: center; gap: 6px; background: var(--accent); border-radius: var(--radius); padding: 6px 8px; margin-bottom: 6px; font-size: var(--fs-sm, 13px); }
 .pg-link span { flex: 1; min-width: 0; word-break: keep-all; }
 .pg-link button { flex: none; }
 .pg-missed { margin-top: 6px; }
-.pg-missed h3 { color: #d9822b; }
-.pg-when { display: inline-block; color: var(--main); font-weight: 700; margin-right: 6px; }
-.pg-plan { font-size: 12px; margin-bottom: 6px; }
+.pg-missed h3 { color: var(--warn-ink); }
+.pg-when { display: inline-block; color: var(--ink); font-weight: 700; margin-right: 6px; }
+.pg-plan { font-size: var(--fs-sm, 13px); margin-bottom: 6px; }
 .pg-plan ul { list-style: none; margin: 2px 0 0; padding: 0; }
 .pg-plan li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 1px 0; }
 
 /* ○ △ ✕ 표시 + 수업 메모 */
 .pg-marks { display: inline-flex; gap: 2px; flex: none; }
-.pg-mark { width: 24px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--bg, #fff); color: var(--muted); font-size: 13px; line-height: 1; flex: none; cursor: pointer; }
+.pg-mark { width: 24px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--bg, #fff); color: var(--muted); font-size: var(--fs-body, 15px); line-height: 1; flex: none; cursor: pointer; }
 .pg-mark:hover { border-color: var(--main); color: var(--text); }
 .pg-mark.mO.on { background: #2e9e5b; border-color: #2e9e5b; color: #fff; }
 .pg-mark.mT.on { background: #e0a020; border-color: #e0a020; color: #fff; }
 .pg-mark.mX.on { background: #d0554a; border-color: #d0554a; color: #fff; }
-.pg-notebtn { border-color: transparent; background: none; font-size: 12px; opacity: .45; }
+.pg-notebtn { border-color: transparent; background: none; font-size: var(--fs-sm, 13px); opacity: .7; }
 .pg-notebtn.on, .pg-notebtn:hover { opacity: 1; }
 .pg-row.past:not(.done) .pg-mark { border-color: var(--main); }
-.pg-note { font-size: 11px; color: var(--muted); padding: 0 2px 5px 34px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; border-bottom: 1px dashed var(--line); margin-top: -3px; }
-.pg-note.prev { cursor: default; color: var(--main); }
+.pg-note { font-size: var(--fs-cap, 12px); color: var(--muted); padding: 0 2px 5px 34px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; border-bottom: 1px dashed var(--line); margin-top: -3px; }
+.pg-note.prev { cursor: default; color: var(--ink); }
 .pg-note.edit { display: flex; gap: 4px; white-space: normal; padding-left: 2px; }
 .pg-note.edit input { flex: 1; min-width: 0; }
-.pg-part { color: #e0a020; font-weight: 700; }
+.pg-part { color: var(--warn-ink); font-weight: 700; }
 .pg-plan li .link { margin-left: 4px; }
-#tt td.pg-part::after { color: #c98a10; font-weight: 700; }
-#tt td.pg-skip::after { text-decoration: none; color: #d0554a; }
-#tt td.pg-hasnote::before { content: '📝'; position: absolute; left: 1px; top: 0; font-size: 8px; opacity: .8; }
+#tt td.pg-part::after { color: var(--warn-ink); font-weight: 700; }
+#tt td.pg-skip::after { text-decoration: none; color: var(--danger-ink); }
+#tt td.pg-hasnote::before { content: '📝'; position: absolute; left: 1px; top: 0; font-size: 11px; opacity: .8; }

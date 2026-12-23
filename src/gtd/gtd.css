@@ -5,8 +5,9 @@
   color: var(--muted); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap;
 }
 .gtd-views button:hover { color: var(--text); }
-.gtd-views button.on { background: var(--tint-strong); color: var(--ink); }
-.gtd-views button i { font-style: normal; margin-left: 4px; padding: 0 5px; border-radius: 8px; font-size: var(--fs-cap); background: color-mix(in srgb, var(--muted) 18%, transparent); }
+.gtd-views button.on { background: var(--on); color: var(--on-text); }
+.gtd-views button.on i { background: color-mix(in srgb, var(--on-text) 22%, transparent); color: inherit; }
+.gtd-views button i { font-style: normal; margin-left: 4px; padding: 0 5px; border-radius: 8px; font-size: var(--fs-cap); background: color-mix(in srgb, var(--muted) 18%, transparent); color: var(--text); }
 .gtd-views button i.hot { background: var(--ink); color: var(--panel); }
 
 #list li { flex-wrap: wrap; }
@@ -25,7 +26,7 @@
 .gtd-ask-row input { flex: 1; min-width: 0; }
 .gtd-ask small { color: var(--muted); font-size: var(--fs-cap); }
 .gtd-b {
-  padding: 3px 6px; border: 1px solid var(--hair); border-radius: var(--radius); background: var(--ctl); color: var(--ctl-text);
+  padding: 3px 6px; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--ctl); color: var(--ctl-text);
   font-size: var(--fs-sm); white-space: nowrap;
 }
 .gtd-b:hover { border-color: var(--ink); }
@@ -51,10 +52,10 @@
 .row-end { gap: var(--sp-3); }
 .row-end[hidden] { display: none; }
 .gtd-review-link { margin-right: auto; }
-#list li > span[contenteditable] { flex: 1 1 0; min-width: 6em; } /* 마우스를 올려야 보이는 단추가 둘째 줄로 밀려 빈 줄이 생기지 않게 */
+#list li > span[contenteditable] { flex: 1 1 0; min-width: 4em; } /* 마우스를 올려야 보이는 단추가 둘째 줄로 밀려 빈 줄이 생기지 않게 */
 
 /* 담임 표시 · 완료 보관함 */
-#list li .gtd-hr { flex: none; padding: 1px 7px; border-radius: 10px; background: color-mix(in srgb, var(--warn) 22%, transparent); color: color-mix(in srgb, var(--warn) 55%, var(--text)); font-size: var(--fs-cap); font-weight: 600; }
+#list li .gtd-hr { flex: none; padding: 1px 7px; border-radius: 10px; background: color-mix(in srgb, var(--warn) 22%, transparent); color: color-mix(in srgb, var(--warn) 40%, var(--text)); font-size: var(--fs-cap); font-weight: 600; }
 .gtd-b.on { background: var(--tint-strong); color: var(--ink); }
 #list li.gtd-day { display: block; padding: var(--sp-3) 0 4px; border-bottom: 0; color: var(--muted); font-size: var(--fs-cap); font-weight: 600; }
 #list li.gtd-day:first-child { padding-top: 0; }

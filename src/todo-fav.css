@@ -1,5 +1,5 @@
 /* 할 일 즐겨찾기 (todo-fav.js) */
-#list li .fav { border: 0; background: none; padding: 0; width: 16px; font-size: 14px; line-height: 1; color: var(--muted); visibility: hidden; flex: none; }
+#list li .fav { border: 0; background: none; padding: 0; width: 16px; font-size: var(--fs-body, 15px); line-height: 1; color: var(--muted); visibility: hidden; flex: none; }
 #list li:hover .fav, #list li .fav.on { visibility: visible; }
-#list li .fav.on { color: #e8a317; }
+#list li .fav.on { color: #c98500; }
 #list li.faved { background: linear-gradient(90deg, rgba(255, 210, 80, .18), transparent 70%); }

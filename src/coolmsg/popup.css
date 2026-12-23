@@ -1,15 +1,15 @@
 /* 새 쪽지 팝업 (notify.js) */
 * { box-sizing: border-box; }
 html, body { margin: 0; background: #fff; overflow: hidden; user-select: none; }
-body { font: 13px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: #2b2b2b; }
-#box { border: 1px solid #d8d2c2; border-top: 3px solid #2f5d50; padding: 6px 0 8px; }
+body { font: 14px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: #2b2b2b; }
+#box { border: 1px solid #aaa28e; border-top: 3px solid #2f5d50; padding: 6px 0 8px; }
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; text-align: left; }
 .head { display: flex; align-items: center; padding: 0 6px 2px 14px; }
 #head { flex: 1; padding: 4px 0; font-weight: 700; color: #2f5d50; }
-#x { padding: 4px 8px; color: #7d7768; }
+#x { padding: 4px 8px; color: #666051; }
 .row { display: block; width: 100%; padding: 7px 14px; }
 .row b, .row span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row b { font-size: 14px; }
+.row b { font-size: 15px; }
 .row span { margin-top: 1px; color: #5d584c; }
 .row:hover, #more:hover, #x:hover { background: #f1eee5; }
 .row:focus-visible, #more:focus-visible, #head:focus-visible, #x:focus-visible { outline: 2px solid #2f5d50; outline-offset: -2px; }
