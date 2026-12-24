@@ -50,12 +50,21 @@
   }
   // ---------- 내 일정 추가·고치기 (추가 창에서 '일정'을 고름) ----------
   // calEvents: { id, date, text, time?, end?, place?, from?, msgKey?, src? } (from·src 는 원래 쪽지 보기용)
+  function teachEvent(src, chosen) {
+    const r = EventParse.learn(state.eventModel, src, state.settings.times, chosen);
+    if (!r.learned) return;
+    state.eventModel = r.model;
+    save('eventModel');
+  }
   function addEvent(item) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(item.date || '')) return;
     const hm = (v) => (/^\d{2}:\d{2}$/.test(v || '') ? v : undefined);
     const fields = { date: item.date, text: String(item.text).trim().slice(0, 200), time: hm(item.time), end: hm(item.end), place: item.place ? String(item.place).slice(0, 60) : undefined };
     const list = state.calEvents || [];
     const old = item.id && list.find((x) => x.id === item.id);
+    // 추천을 고쳤으면 배움 (event-parse.js). 나중에 일정 탭에서 고칠 때는 바뀐 칸만
+    const src = old ? old.src : item.src;
+    if (src?.t) teachEvent(src, Object.fromEntries(['date', 'time', 'place'].filter((k) => fields[k] && fields[k] !== old?.[k]).map((k) => [k, fields[k]])));
     if (old) {
       state.calEvents = list.map((x) => (x === old ? { ...old, ...fields } : x));
     } else {
@@ -438,7 +447,9 @@
       <label class="row"><input type="checkbox" id="coolNotify"> 새 쪽지가 오면 화면 오른쪽 아래에 팝업 띄우기 (수업 시간에는 개수만)</label>
       <label class="row">쪽지 폴더 <input id="coolDir" class="field" style="flex:1;width:auto;padding:4px 8px" placeholder="비워 두면 자동으로 찾아요"></label>
       <div class="row">마감일 배운 것 <span id="dueLearned" class="cool-help"></span>
-        <button id="dueReset" class="link" title="배운 것을 지우고 처음 규칙으로">처음으로</button></div>`;
+        <button id="dueReset" class="link" title="배운 것을 지우고 처음 규칙으로">처음으로</button></div>
+      <div class="row">일정 배운 것 <span id="eventLearned" class="cool-help"></span>
+        <button id="eventReset" class="link" title="배운 것을 지우고 처음 규칙으로">처음으로</button></div>`;
     if (anchor) anchor.before(sec); else $('#settings').prepend(sec);
     const hk = $('#coolHotkey');
     const show = (acc) => { hk.textContent = pretty(acc); };
@@ -471,6 +482,10 @@
       if (!state.dueModel) return;
       delete state.dueModel; window.api.save({ dueModel: null }); fillSettings();
     });
+    $('#eventReset').addEventListener('click', () => {
+      if (!state.eventModel) return;
+      delete state.eventModel; window.api.save({ eventModel: null }); fillSettings();
+    });
     $('#coolDir').addEventListener('change', (e) => { state.settings.coolmsgDir = e.target.value.trim(); save('settings'); });
   }
   function fillSettings() {
@@ -480,6 +495,8 @@
     const n = state.dueModel?.n || 0;
     const top = DueDate.learnedWords(state.dueModel, 5).filter((x) => x.w > 0).map((x) => `'${x.word}'`);
     $('#dueLearned').textContent = n ? `${n}번 고쳐 주심${top.length ? ` · 중요하게 본 말: ${top.join(', ')}` : ''}` : '아직 없음 (📅로 날짜를 고치면 배워요)';
+    const em = state.eventModel;
+    $('#eventLearned').textContent = em?.n ? `${em.n}번 고쳐 주심${em.places.length ? ` · 기억한 장소: ${em.places.slice(0, 5).join(', ')}${em.places.length > 5 ? ` 외 ${em.places.length - 5}곳` : ''}` : ''}` : '아직 없음 (일정의 날짜·시간·장소를 고치면 배워요)';
   }
 
   // ---------- 화면 만들기 ----------

@@ -4,6 +4,7 @@ let kind = 'todo'; // 'todo' 할 일 | 'event' 내 일정
 // 마감일 단추 (../due-quick.js): 글에서 찾은 날짜, 없으면 오늘
 let due = DueQuick.today();
 let date = DueQuick.today(); // 일정 날짜
+let eventText = ''; // 일정을 뽑은 글 (고치면 위젯이 이 글로 배움)
 const showDue = () => {
   if (kind === 'event') {
     const t = $('#time').value, e = $('#end').value;
@@ -46,9 +47,13 @@ window.quick.onInit((p) => {
   due = DueDate.parseDue(`${p.title || ''}\n${lines}`, p.date) || DueQuick.today();
   dueRow.set(due);
   // 일정: 글에서 날짜·시간·장소·내용을 뽑아 채움 (event-parse.js). 이미 있는 일정을 고칠 때는 그 값
-  let ev = p.event || EventParse.parse(p.title, lines, p.date, p.periods);
+  let ev = p.event || EventParse.parse(p.title, lines, p.date, p.periods, p.eventModel);
+  eventText = lines;
   // 전달받은 쪽지는 회의 안내가 아래쪽 앞 글에 있으므로 거기서도 찾음
-  if (!p.event && p.full && !ev.time && !ev.place) ev = EventParse.parse(p.title, p.full, p.date, p.periods);
+  if (!p.event && p.full && !ev.time && !ev.place) {
+    ev = EventParse.parse(p.title, p.full, p.date, p.periods, p.eventModel);
+    eventText = p.full;
+  }
   suggest.event = ev.text || '';
   fillEvent(ev);
   $('#kind').hidden = !!p.event;
@@ -83,7 +88,8 @@ $('#f').addEventListener('submit', (e) => {
       kind: 'event', id: payload?.event?.id, text, date,
       time: time || undefined, end: time && end > time ? end : undefined,
       place: $('#place').value.trim() || undefined,
-      from: payload?.sender || undefined, msgKey: payload?.key, src,
+      from: payload?.sender || undefined, msgKey: payload?.key,
+      src: src && { ...src, t: `${payload.title || ''}\n${eventText}` },
     });
     return;
   }
