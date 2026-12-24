@@ -1,6 +1,9 @@
 /* 쪽지 첨부를 업무 폴더에 넣는 줄 (filing-ui.js) */
 .fl-row { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-.fl-row + .fl-row { border-top: 1px solid var(--line); padding-top: 4px; }
+.fl-files { width: 100%; display: flex; flex-direction: column; gap: 3px; }
+.fl-file { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.fl-file input { flex: none; margin: 0; }
+.fl-file .cd-file { min-width: 0; }
 .fl-roles { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .fl-role {
   border: 1px solid var(--edge, var(--line)); border-radius: 6px; background: var(--panel); color: var(--text);
@@ -22,3 +25,20 @@
 }
 .fl-name { grid-column: 1 / -1; color: var(--text); overflow-wrap: anywhere; }
 .fl-none { font-size: var(--fs-sm, 13px); }
+.fl-places { display: flex; flex-wrap: wrap; gap: 4px; max-width: 100%; }
+.fl-places[hidden] { display: none; }
+.fl-open {
+  border: 1px solid var(--edge, var(--line)); border-radius: 6px; background: var(--panel); color: var(--text); padding: 2px 8px;
+  font-size: var(--fs-sm, 13px); line-height: 1.5; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fl-open:hover { border-color: var(--main); }
+.fl-inner { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; }
+.fl-one[hidden] { display: none; }
+.fl-three { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 4px; margin-top: 2px; }
+.fl-sent { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; font-size: var(--fs-sm, 13px); }
+.fl-sent[hidden] { display: none; }
+/* 첨부가 많거나 이름 고치기를 펴도 아래 단추까지 닿게 */
+#coolDetail .cd-box { overflow-y: auto; }
+#coolDetail .cd-box > .cd-files { flex-shrink: 0; }
+.fl-files { max-height: 150px; overflow-y: auto; }
+.fl-inner { max-height: 170px; overflow-y: auto; }

@@ -14,7 +14,7 @@ for (let i = 1; i <= 100; i++) recv.run(i, '교무(kim)', '2026/12/01 09:00:00 (
 db.exec('CREATE TABLE tbl_send (MessageKey INTEGER, Receiver TEXT, SendDate TEXT, Title TEXT, MessageText TEXT, FilePath TEXT)');
 const send = db.prepare('INSERT INTO tbl_send VALUES (?,?,?,?,?,?)');
 send.run(1, '김교무(kim)', '2026/12/20 10:00:00 (일)', '명단 부탁', '명단 보내 주세요', '');
-send.run(2, '김교무(kim);이보건(lee),박정보(park)', '2026/12/21 10:00:00 (월)', '', '회신 바랍니다', '');
+send.run(2, '12) 교무기획부(김교무); 3학년(이보건); 7) 정보부(박정보);', '2026/12/21 10:00:00 (월)', '', '회신 바랍니다', '');
 db.close();
 
 const keys = (o) => reader.readRecent({ customDir: dir, limit: 60, ...o }).messages.map((m) => m.key);

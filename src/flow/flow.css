@@ -28,3 +28,10 @@
 .fl-foot .gtd-b { padding: 6px 12px; }
 #flowExport .gtd-b.main { background: var(--main); border-color: var(--main); color: var(--main-text, #fff); font-weight: 600; }
 #flowExport .gtd-b:disabled { opacity: .5; }
+
+/* 추천하는 다음 할 일 */
+.fl-chips { flex: 1 0 100%; min-width: 0; display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.fl-chips .gtd-b { display: flex; align-items: baseline; gap: 5px; min-width: 0; max-width: 100%; }
+.fl-chips i { flex: none; font-style: normal; font-size: var(--fs-cap); color: var(--muted); }
+.fl-chips span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#doneReply .fl-said { flex: 1 0 100%; display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
