@@ -10,7 +10,7 @@ const TS = require('./title-suggest');
 const HIDE = '○○';
 const MIN = { msgs: 10, people: 5 };
 const MIN_NAME = { msgs: 30, people: 12 }; // 이름처럼 생긴 말 ('안내문', '이수증'은 이 정도로 흔함)
-const COUNT = 120;
+const COUNT = 300; // 클로드가 하나씩 알맞은 제목(정답)을 정하고, 그것으로 규칙과 점수를 맞춤
 const SURNAME = /^[김이박최정강조윤장임한오서신권황안송류유전홍고문양손배백허남심노하곽성차주우구민진지엄채원천방공현함변염여추도소석선설마길연위표명기반왕금옥육인맹제모탁국은편용]/;
 const NOT_NAME = new Set(['선생', '선생님', '담임', '담당', '부장', '전체', '모든', '해당', '우리', '신입', '전입', '전학', '전출', '재학', '졸업', '남', '여', '정보', '연구', '안전', '진로', '인성', '전산', '방과후', '학부모', '고객', '주무관', '실무사']);
 const JOSA = /(?:에서는|으로는|에게는|께서는|이라고|에서|에게|께서|으로|까지|부터|이나|이며|이고|입니다|이랑|처럼|마다|은|는|이|가|을|를|의|에|와|과|도|만|로|나|께)$/;
@@ -85,7 +85,7 @@ function make(messages, { names = [], todos = [], model = null, count = COUNT } 
   // 할 일로 만든 쪽지 먼저 (내가 적은 제목을 견줄 수 있음)
   for (const m of [...messages.filter((x) => wrote.has(x.key)), ...messages.filter((x) => !wrote.has(x.key))]) {
     if (rows.length >= count) break;
-    const asks = String(m.text || '').split(/\n|(?<=[가-힣)])[.!?]+(?=\s|$)/).filter((s) => ASKING.test(s) && s.trim().length <= 150).slice(0, 2).map(hide);
+    const asks = String(m.text || '').split(/\n|(?<=[가-힣)])[.!?]+(?=\s|$)/).filter((s) => ASKING.test(s) && s.trim().length <= 150).slice(0, 3).map(hide);
     if (!wrote.has(m.key) && !asks.length) continue;
     const title = hide(m.title);
     const body = `${title}\n${asks.join(' / ')}`;
@@ -97,7 +97,7 @@ function make(messages, { names = [], todos = [], model = null, count = COUNT } 
   }
   return {
     n: rows.length,
-    text: rows.length ? `# 할 일 제목 추천 연습용 글\n\n나는 교사이고, 받은 쪽지에서 할 일 제목을 뽑는 규칙을 다듬으려고 해. 이름·숫자·드문 말은 ○○와 0으로 가렸어.\n추천이 어색한 것과 고칠 규칙을 알려 줘.\n\n${rows.join('\n\n')}\n` : '',
+    text: rows.length ? `# 할 일 제목 추천 연습용 글\n\n나는 교사이고, 받은 쪽지에서 할 일 제목을 뽑는 규칙을 다듬으려고 해. 이름·숫자·드문 말은 ○○와 0으로 가렸어.\n번호마다 알맞은 제목을 정하고, 추천이 그 제목과 다르면 어떤 규칙을 고치면 될지 알려 줘.\n\n${rows.join('\n\n')}\n` : '',
   };
 }
 
