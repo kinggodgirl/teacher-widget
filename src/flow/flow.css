@@ -1,0 +1,30 @@
+/* 다음 할 일 · 흐름 내보내기 (flow-ui.js, coolmsg/after-done.js). 간격·글자는 ui/ui.css 규칙을 따릅니다. */
+#list li .fl-line { flex: 1 0 100%; min-width: 0; padding-left: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--fs-sm); }
+.fl-line b { margin-right: 6px; font-weight: 600; color: var(--ink); }
+
+/* 체크한 뒤 잠깐 뜨는 칸 */
+#doneReply { flex-wrap: wrap; }
+#doneReply form { flex: 1 0 100%; display: flex; gap: var(--sp-1); }
+#doneReply form input { flex: 1; min-width: 0; }
+#doneReply .gtd-b { flex: none; }
+
+#flowExport { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); background: var(--bg); color: var(--text); }
+.fl-head { display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-title); }
+.fl-tip { margin: 0; color: var(--muted); font-size: var(--fs-sm); word-break: keep-all; }
+.fl-opts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-sm); }
+.fl-opts label, .fl-item { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.fl-opts input, .fl-item input { flex: none; margin: 0; }
+.fl-list { flex: 1; min-height: 0; overflow-y: auto; border-top: 1.5px solid var(--rule); }
+.fl-flow { padding: 4px 0; border-bottom: 1px solid var(--hair); }
+.fl-item { padding: 4px 0 4px calc(var(--d, 0) * 18px); }
+.fl-item span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fl-item small { display: block; color: var(--muted); font-size: var(--fs-cap); }
+.fl-item i { flex: none; font-style: normal; font-size: var(--fs-cap); font-weight: 600; color: var(--muted); }
+.fl-item.off span { color: var(--muted); text-decoration: line-through; }
+#flowExport textarea { flex: 1; min-height: 0; resize: none; font: inherit; font-size: var(--fs-sm); line-height: 1.55; }
+.fl-say { min-height: 18px; font-size: var(--fs-sm); color: var(--ink); overflow-wrap: anywhere; }
+.fl-foot { display: flex; align-items: center; gap: var(--sp-2); }
+.fl-foot > :first-child { margin-right: auto; font-size: var(--fs-sm); }
+.fl-foot .gtd-b { padding: 6px 12px; }
+#flowExport .gtd-b.main { background: var(--main); border-color: var(--main); color: var(--main-text, #fff); font-weight: 600; }
+#flowExport .gtd-b:disabled { opacity: .5; }
