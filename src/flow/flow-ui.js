@@ -15,12 +15,29 @@
   };
   const dueIn = (text) => window.DueDate?.parseDue(text) || null; // '금요일까지 …'
   // 끝낸 일 뒤에 바로 이어서 적기. 마감은 할 일 추가와 같게: 글 속 날짜, 없으면 오늘
-  F.add = (parent, text) => {
+  // pick: 고른 추천(suggest.js 의 것). 직접 적었으면 없음. 그때 보인 추천과 함께 남겨 둠
+  const sugOf = (it, pick) => { const shown = suggestFor(it).map((s) => ({ t: s.text, w: s.why })); return { shown, ...(pick ? { pick: pick.text } : {}) }; };
+  function suggestFor(it) {
+    try { return window.FlowSuggest.suggest(it, list()); } catch (e) { console.error('다음 할 일 추천을 못 만듦:', e); return []; } // 추천이 안 돼도 직접 적을 수는 있게
+  }
+  F.add = (parent, text, pick) => {
     if (!text.trim()) return null;
-    const c = F.make(list(), parent, text, dueIn(text) || iso());
+    const c = F.make(list(), parent, text, pick?.due || dueIn(text) || iso());
+    c.sug = sugOf(parent, pick);
     state.checklist = [...list(), c];
     save('checklist'); renderList(); window.Today?.render(); window.Calendar?.refresh();
     return c;
+  };
+
+  // 추천 단추 줄 (suggest.js). 누르면 pick({ text, due }). 추천할 것이 없으면 null
+  const WHY = { 전에: '전에 비슷한 일을 끝내고 이어서 적은 일이에요', 쪽지: '쪽지 글에서 찾았어요', 보통: '학교 일에서 흔히 이어지는 순서예요' };
+  F.chips = (it, pick) => {
+    const found = suggestFor(it);
+    if (!found.length) return null;
+    return h('div', { class: 'fl-chips', role: 'group', 'aria-label': '추천하는 다음 할 일' }, found.map((s) => {
+      const text = `${s.text}${s.due ? ` ${DueQuick.label(s.due)}` : ''}`;
+      return h('button', { class: 'gtd-b', type: 'button', title: `${text}\n${WHY[s.why]}`, onclick: () => pick(s) }, h('i', null, s.why), h('span', null, text));
+    }));
   };
 
   // ---------- 할 일 줄 (gtd/gtd.js 가 부름) ----------
@@ -35,16 +52,18 @@
     if (prev) li.append(row('앞', prev.text));
     if (asking !== it.id) { for (const t of next) li.append(row('다음', t)); return; }
     const inp = h('input', { class: 'field', value: it.next || '', placeholder: '이 일을 끝내면 할 일 (예: 결재 올리기)', autocomplete: 'off' });
-    li.append(h('form', { class: 'gtd-ask', onsubmit: (e) => {
-      e.preventDefault();
-      const v = inp.value.replace(/\s+/g, ' ').trim().slice(0, 300);
+    const put = (text, pick) => {
+      const v = text.replace(/\s+/g, ' ').trim().slice(0, 300);
       if (v !== (it.next || '')) {
-        delete it.nextDue;
-        if (v) { it.next = v; const d = dueIn(v); if (d) it.nextDue = d; } else delete it.next;
+        const sug = !pick && it.next && it.nextSug?.pick ? it.nextSug : sugOf(it, pick); // 고른 추천을 고친 것이면 그대로 (무엇을 고쳤는지 남게)
+        delete it.nextDue; delete it.nextSug;
+        if (v) { it.next = v; it.nextSug = sug; const d = pick?.due || dueIn(v); if (d) it.nextDue = d; } else delete it.next;
       }
       asking = null; save('checklist'); renderList();
-    }, onkeydown: (e) => { if (e.key === 'Escape') { asking = null; renderList(); } } },
+    };
+    li.append(h('form', { class: 'gtd-ask', onsubmit: (e) => { e.preventDefault(); put(inp.value); }, onkeydown: (e) => { if (e.key === 'Escape') { asking = null; renderList(); } } },
     h('div', { class: 'gtd-ask-row' }, inp, h('button', { class: 'gtd-b main', type: 'submit' }, '적어 두기')),
+    F.chips(it, (s) => put(s.text, s)),
     h('small', null, '이 일을 체크하면 할 일 목록에 나와요. 비우고 누르면 지워져요.')));
     setTimeout(() => inp.focus(), 0);
   };
@@ -52,7 +71,7 @@
   // ---------- 내보내기 창 ----------
   const PERIODS = [['14', '최근 2주'], ['30', '최근 한 달'], ['90', '최근 석 달'], ['', '전체']];
   let box = null;
-  let opt = null; // { days, msg, hr, who, own: Map(번호 → 직접 켜고 끈 값) }
+  let opt = null; // { days, msg, hr, who, sug, own: Map(번호 → 직접 켜고 끈 값) }
   let text = null; // 고친 글. 고르기를 바꾸면 버리고 다시 만듦
 
   const fromOf = (days) => { if (!days) return null; const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - Number(days)).getTime(); };
@@ -60,13 +79,13 @@
   const included = (x) => (opt.own.has(x.id) ? opt.own.get(x.id) : (opt.msg || !isMsg(x)) && (opt.hr || !x.hr));
   function make() {
     const skip = new Set(list().filter((x) => !included(x)).map((x) => x.id));
-    return F.toText(list(), { from: fromOf(opt.days), skip, who: opt.who });
+    return F.toText(list(), { from: fromOf(opt.days), skip, who: opt.who, sug: opt.sug });
   }
   function close() { box?.remove(); box = null; document.removeEventListener('keydown', onKey, true); }
   function onKey(e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } }
   F.openExport = () => {
     close();
-    opt = { days: '30', msg: true, hr: false, who: false, own: new Map() };
+    opt = { days: '30', msg: true, hr: false, who: false, sug: localStorage.getItem('flow.sug') === '1', own: new Map() };
     text = null;
     box = h('div', { id: 'flowExport', role: 'dialog', 'aria-label': '흐름 내보내기' });
     document.body.append(box);
@@ -82,6 +101,7 @@
       PERIODS.map(([v, t]) => h('option', { value: v, selected: v === opt.days }, t)));
     const group = (key, name, match) => h('label', null, h('input', { type: 'checkbox', checked: opt[key], onchange: (e) => {
       opt[key] = e.target.checked;
+      if (key === 'sug') localStorage.setItem('flow.sug', opt.sug ? '1' : '0'); // 매주 쓰면 다음에도 켜진 채로
       if (match) for (const x of list()) if (match(x)) opt.own.delete(x.id);
       redraw();
     } }), name);
@@ -98,8 +118,8 @@
       return r;
     })));
     box.replaceChildren(head('흐름 내보내기'),
-      h('p', { class: 'fl-tip' }, '클로드 같은 AI에게 보여 줄 할 일을 골라요. 학생 이름이 든 일은 빼 주세요.'),
-      h('div', { class: 'fl-opts' }, sel, group('msg', '쪽지에서 온 일', isMsg), group('hr', '담임 일', (x) => x.hr), group('who', '기다리는 사람 이름')),
+      h('p', { class: 'fl-tip' }, '클로드 같은 AI에게 보여 줄 할 일을 골라요. 학생 이름이 든 일은 빼 주세요. 추천 기록에는 쪽지에서 뽑은 짧은 말이 들어갈 수 있어요.'),
+      h('div', { class: 'fl-opts' }, sel, group('msg', '쪽지에서 온 일', isMsg), group('hr', '담임 일', (x) => x.hr), group('who', '기다리는 사람 이름'), group('sug', '추천 기록')),
       h('div', { class: 'fl-list' }, rows.length ? rows : h('p', { class: 'td-empty' }, '이 기간에는 할 일이 없어요.')),
       h('div', { class: 'fl-foot' }, h('span', null, `${n}개 넣음`), h('button', { class: 'gtd-b main', type: 'button', disabled: !n, onclick: drawText }, '글 확인하기')));
     box.querySelector('.fl-list').scrollTop = top;

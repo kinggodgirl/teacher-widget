@@ -2,6 +2,8 @@
 // - 할 일의 next(글)·nextDue(날짜, 없으면 끝낸 날): 미리 적어 둔 다음 할 일. 앞의 일을 체크하면 그때 새 할 일로 나옵니다.
 // - 새로 나온 일의 prev = 앞의 할 일 번호(id). 이것만 따라가면 '안내문 작성 → 결재 → 발송' 흐름이 됩니다.
 // - 체크를 풀면 저절로 나왔던 일(auto)은 손대지 않았을 때만 다시 들어갑니다. 그러려고 나온 글을 nextUsed 에 남겨 둡니다.
+// - 이어 적은 일의 sug = { shown: [{ t, w }](그때 보인 추천), pick(고른 추천의 글) }. 미리 적어 둔 동안에는 앞의 일의 nextSug.
+//   추천 규칙(suggest.js)을 선생님과 함께 고칠 때 보려고 남기는 기록이고, '추천 기록'을 켜야만 내보냅니다.
 // - 체크는 오늘 화면·할 일·달력·폰 어디서든 할 수 있어서, 목록을 그릴 때마다(renderer.js renderList) settle 로 맞춥니다.
 (function (root) {
   const pad = (n) => String(n).padStart(2, '0');
@@ -30,6 +32,7 @@
       if (p.done && p.next) {
         const child = make(out, p, p.next, p.nextDue || ymd(now), now);
         child.auto = true;
+        if (p.nextSug) child.sug = p.nextSug;
         out = [...out, child];
         p.nextUsed = p.next; delete p.next;
         changed = true;
@@ -89,13 +92,28 @@
     if (x.fav) bits.push('자주 하는 일');
     return `${line(x.text)} (${bits.join(', ')})`;
   }
-  // opts: { from, now, skip: 뺄 번호 Set, who: 기다리는 사람 이름 넣기 }
+  // 이어 적을 때 추천을 어떻게 썼는지. 앞의 일이나 그 일을 뺐으면 함께 빠짐
+  function sugLines(list, items, skip) {
+    const out = [];
+    for (const x of items) {
+      const p = parentOf(list, x);
+      if (!x.sug || !p || skip.has(x.id) || skip.has(p.id)) continue;
+      const { pick, shown = [] } = x.sug;
+      const kind = (t) => shown.find((s) => s.t === t)?.w || '추천';
+      const rest = shown.filter((s) => s.t !== pick).map((s) => `${line(s.t)}[${s.w}]`).join(', ');
+      const how = !pick ? `직접 적음 "${line(x.text)}"` : line(x.text) === line(pick) ? `추천을 고름 "${line(pick)}"[${kind(pick)}]` : `추천을 고쳐 넣음 "${line(pick)}"[${kind(pick)}] → "${line(x.text)}"`;
+      out.push(`- "${line(p.text)}" 다음: ${how}. ${rest ? `안 고른 추천: ${rest}` : pick ? '다른 추천 없음' : '추천 없었음'}`);
+    }
+    return out;
+  }
+  // opts: { from, now, skip: 뺄 번호 Set, who: 기다리는 사람 이름 넣기, sug: 추천 기록 넣기 }
   function toText(list, opts = {}) {
     const now = opts.now || new Date();
     const skip = opts.skip || new Set();
-    const linked = []; const ended = []; const open = [];
+    const linked = []; const ended = []; const open = []; const sugs = [];
     for (const f of flows(list, opts.from)) {
       if (f.items.every(({ item }) => skip.has(item.id))) continue;
+      if (opts.sug) sugs.push(...sugLines(list, f.items.map(({ item }) => item), skip));
       if (!f.linked) { (f.items[0].item.done ? ended : open).push(`- ${describe(f.items[0].item, opts)}`); continue; }
       const rows = [];
       for (const { item, depth } of f.items) {
@@ -106,7 +124,8 @@
       linked.push(rows.join('\n'));
     }
     const part = (title, rows, gap = '\n') => (rows.length ? `\n## ${title}\n\n${rows.join(gap)}\n` : '');
-    const body = part('이어진 일', linked, '\n\n') + part('다음 할 일을 적지 않고 끝낸 일', ended) + part('이어진 일 없이 남은 일', open);
+    const body = part('이어진 일', linked, '\n\n') + part('다음 할 일을 적지 않고 끝낸 일', ended) + part('이어진 일 없이 남은 일', open)
+      + part('다음 할 일 추천 기록', sugs);
     const period = opts.from != null ? `${ymd(new Date(opts.from))}부터 ${ymd(now)}까지` : `${ymd(now)}까지 전체`;
     return `# 업무 흐름 기록 (${period})
 
@@ -116,7 +135,7 @@
 1. 빠진 단계가 있어 보이는 흐름 (예: 결재는 받았는데 안내가 없음)
 2. 오래 걸리거나 마감을 넘긴 곳
 3. 되풀이되어서 순서를 정해 두면 좋을 일
-
+${sugs.length ? '4. 맨 아래 추천 기록을 보고, 추천 규칙에서 고칠 점 (쪽지: 쪽지 글에서 찾음, 전에: 전에 이어 적은 일, 보통: 흔한 순서)\n' : ''}
 기록에 없는 것은 짐작이라고 밝히고, 확인이 필요하면 나에게 물어봐 줘.
 ${body || '\n(고른 기간에 넣을 일이 없어요.)\n'}`;
   }
