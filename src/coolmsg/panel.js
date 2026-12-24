@@ -21,6 +21,22 @@
     return true;
   }
 
+  // ---------- 제목 배우기 (title-suggest.js, data.json 의 titleModel) ----------
+  // 처음 한 번은 이미 쪽지로 만든 할 일에서 미리 배움. 모두 이 PC 안에서만
+  function bootTitles() { // 자료를 읽은 뒤에 부름 (renderer.js 시작)
+    if (state.titleModel?.boot) return;
+    state.titleModel = TitleSuggest.boot(state.checklist);
+    save('titleModel');
+  }
+  function teachTitle(item) {
+    if (!item.msgKey || !item.src?.t) return;
+    const t = item.src.t, nl = t.indexOf('\n');
+    if (nl < 1) return;
+    bootTitles();
+    const r = TitleSuggest.learn(state.titleModel, t.slice(0, nl), t.slice(nl + 1), item.text);
+    if (r.learned) { state.titleModel = r.model; save('titleModel'); }
+  }
+
   // ---------- 할 일 추가 (빠른 추가 창 / 끌어놓기에서 옴) ----------
   function addTodo(item) {
     if (item.kind === 'event') return addEvent(item);
@@ -35,6 +51,7 @@
     if (item.learn && item.learn.t) {
       todo.src = { t: String(item.learn.t).slice(0, 1500), b: item.learn.b || new Date().toISOString() };
       if (todo.due) teach(todo.src, todo.due); // 빠른 추가 창에서 날짜를 고쳤으면 여기서 배움
+      teachTitle(todo);
     }
     state.checklist.push(todo);
     save('checklist');
@@ -480,7 +497,11 @@
       <div class="row">마감일 배운 것 <span id="dueLearned" class="cool-help"></span>
         <button id="dueReset" class="link" title="배운 것을 지우고 처음 규칙으로">처음으로</button></div>
       <div class="row">일정 배운 것 <span id="eventLearned" class="cool-help"></span>
-        <button id="eventReset" class="link" title="배운 것을 지우고 처음 규칙으로">처음으로</button></div>`;
+        <button id="eventReset" class="link" title="배운 것을 지우고 처음 규칙으로">처음으로</button></div>
+      <div class="row">제목 배운 것 <span id="titleLearned" class="cool-help"></span>
+        <button id="titleReset" class="link" title="배운 것을 지우고 처음 규칙으로">처음으로</button></div>
+      <div class="row">제목 규칙 다듬기 <button id="titleSample" class="small">가린 글 만들기</button></div>
+      <p class="cool-help" id="titleSampleSay">지난 쪽지에서 이름과 숫자, 드문 말을 가린 글을 만들어 보여 줘요. 위젯이 보내지는 않아요.</p>`;
     if (anchor) anchor.before(sec); else $('#settings').prepend(sec);
     bindHotkey($('#coolHotkey'), $('#coolHotkeyOff'), { get: api.coolGetHotkey, set: api.coolSetHotkey, name: 'coolmsgHotkey' });
     bindHotkey($('#dateHotkey'), $('#dateHotkeyOff'), { get: api.dateGetHotkey, set: api.dateSetHotkey, name: 'dateHotkey' });
@@ -495,6 +516,21 @@
       if (!state.eventModel) return;
       delete state.eventModel; window.api.save({ eventModel: null }); fillSettings();
     });
+    $('#titleReset').addEventListener('click', () => {
+      state.titleModel = { n: 0, boot: 1 }; save('titleModel'); fillSettings(); // boot: 지운 뒤 다시 미리 배우지 않게
+    });
+    $('#titleSample').addEventListener('click', async (e) => {
+      const b = e.currentTarget, say = $('#titleSampleSay');
+      b.disabled = true; say.textContent = '쪽지를 읽고 가리는 중…';
+      const r = await api.coolTitleSample().catch((err) => ({ ok: false, error: err.message }));
+      b.disabled = false;
+      if (!r.ok || !r.n) { say.textContent = r.ok ? '보여 줄 만한 쪽지를 찾지 못했어요.' : r.error; return; }
+      say.textContent = `쪽지 ${r.n}개로 만들었어요.`;
+      window.Flow.preview({
+        title: '가린 글 확인', text: r.text, name: '제목연습',
+        tip: '이름, 숫자, 몇 사람만 쓴 말은 ○○로 가렸어요. 그래도 완벽하지는 않으니 남은 이름이나 민감한 말이 없는지 보고, 있으면 지운 뒤 복사하세요. 위젯이 보내지는 않아요.',
+      });
+    });
     $('#coolDir').addEventListener('change', (e) => { state.settings.coolmsgDir = e.target.value.trim(); save('settings'); });
   }
   function fillSettings() {
@@ -505,6 +541,8 @@
     const n = state.dueModel?.n || 0;
     const top = DueDate.learnedWords(state.dueModel, 5).filter((x) => x.w > 0).map((x) => `'${x.word}'`);
     $('#dueLearned').textContent = n ? `${n}번 고쳐 주심${top.length ? ` · 중요하게 본 말: ${top.join(', ')}` : ''}` : '아직 없음 (📅로 날짜를 고치면 배워요)';
+    const tm = state.titleModel;
+    $('#titleLearned').textContent = tm?.n ? `${tm.n}번 고쳐 주심` : '아직 없음 (추천한 제목을 고치면 배워요)';
     const em = state.eventModel;
     $('#eventLearned').textContent = em?.n ? `${em.n}번 고쳐 주심${em.places.length ? ` · 기억한 장소: ${em.places.slice(0, 5).join(', ')}${em.places.length > 5 ? ` 외 ${em.places.length - 5}곳` : ''}` : ''}` : '아직 없음 (일정의 날짜·시간·장소를 고치면 배워요)';
   }
@@ -546,7 +584,7 @@
   }
 
   window.CoolMsg = {
-    decorate, addTodo, teach, inboxCount, isOpen,
+    decorate, addTodo, teach, teachTitle, bootTitles, inboxCount, isOpen,
     open: openPanel, // 쪽지 탭 열기 (ui/today.js)
     freshCount: () => freshCount,
     // 할 일에 붙은 원래 쪽지 열기. reply: 답장 칸에 바로 쓰게 (after-done.js)

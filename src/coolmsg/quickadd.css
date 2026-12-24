@@ -36,3 +36,10 @@ body.event .for-todo, body:not(.event) .for-event { display: none !important; }
 .lbl { flex: none; }
 input[type=time], #place { font: inherit; padding: 4px 6px; border: 1px solid #d8d2c2; border-radius: 6px; }
 #place { flex: 1; min-width: 0; }
+/* 제목 추천 */
+#titles { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+#titles[hidden] { display: none; }
+#titles button { display: flex; align-items: baseline; gap: 5px; max-width: 100%; padding: 3px 8px; font-size: 12px; background: #fff; }
+#titles button[aria-pressed=true] { background: #e6efeb; border-color: #2f5d50; }
+#titles i { flex: none; font-style: normal; font-size: 11px; color: #6b6555; }
+#titles span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

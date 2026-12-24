@@ -40,6 +40,17 @@
     }));
   };
 
+  // 품의의 결제 방법 고르기 (pumui.js). 할 일 줄과 체크 뒤 칸에서 함께 씀
+  F.payPick = (it, then) => {
+    const now = window.Pumui.wayOf(it);
+    return h('div', { class: 'fl-pay', role: 'group', 'aria-label': '결제 방법' }, [['online', '온라인 주문', '결제한 뒤 배송 기다림, 배송 후 운반으로 이어져요'], ['visit', '직접 결제', '직접 가서 결제하면 끝나요']]
+      .map(([way, name, tip]) => h('button', { class: `gtd-b${way === now ? ' on' : ''}`, type: 'button', title: tip, 'aria-pressed': String(way === now), onclick: () => {
+        window.Pumui.setWay(it, way);
+        save('checklist'); renderList(); window.Today?.render(); window.Calendar?.refresh();
+        then?.();
+      } }, name)));
+  };
+
   // ---------- 할 일 줄 (gtd/gtd.js 가 부름) ----------
   let asking = null;
   F.ask = (it) => { asking = it ? it.id : null; };
@@ -47,9 +58,11 @@
     if (li.hidden) return;
     const kids = F.childrenOf(list(), it.id);
     const next = [...(it.next ? [`${it.next}${it.nextDue ? ` (${DueQuick.label(it.nextDue)})` : ''}`] : []), ...kids.map((x) => x.text)];
+    if (open && !it.done && !next.length) { const step = window.Pumui.after(it); if (step) next.push(step.text); }
     const prev = open || it.done ? F.parentOf(list(), it) : null;
     const row = (name, text) => h('div', { class: 'fl-line', title: text }, h('b', null, name), text);
     if (prev) li.append(row('앞', prev.text));
+    if (!it.done && !it.next && window.Pumui.canPick(it) && (open || !it.pum || !window.Pumui.wayOf(it))) li.append(F.payPick(it));
     if (asking !== it.id) { for (const t of next) li.append(row('다음', t)); return; }
     const inp = h('input', { class: 'field', value: it.next || '', placeholder: '이 일을 끝내면 할 일 (예: 결재 올리기)', autocomplete: 'off' });
     const put = (text, pick) => {
@@ -127,18 +140,32 @@
 
   function drawText() {
     if (text == null) text = make();
-    const area = h('textarea', { class: 'field', spellcheck: false, 'aria-label': '내보낼 글', oninput: () => { text = area.value; } });
-    area.value = text;
+    textScreen({
+      title: '나갈 글 확인', tip: '이 글이 그대로 나가요. 이름이나 민감한 내용은 여기서 바로 지우거나 고치세요. 위젯이 직접 보내지는 않아요.',
+      text, name: '업무흐름', onedit: (v) => { text = v; }, back: drawPick,
+    });
+  }
+  // 나갈 글을 보고 고쳐서 복사·저장하는 화면만 (coolmsg/panel.js 의 가린 글)
+  F.preview = (o) => {
+    close();
+    box = h('div', { id: 'flowExport', role: 'dialog', 'aria-label': o.title });
+    document.body.append(box);
+    document.addEventListener('keydown', onKey, true);
+    textScreen(o);
+  };
+  function textScreen({ title, tip, text: value, name, onedit, back }) {
+    const area = h('textarea', { class: 'field', spellcheck: false, 'aria-label': '내보낼 글', oninput: () => onedit?.(area.value) });
+    area.value = value;
     const say = h('span', { role: 'status' });
     const copy = async () => { say.textContent = (await window.api.flow.copy(area.value)) ? '복사했어요. AI 대화창에 붙여 넣으세요.' : '복사하지 못했어요.'; };
     const saveFile = async () => {
-      const r = await window.api.flow.save(area.value, `업무흐름-${iso()}.md`);
+      const r = await window.api.flow.save(area.value, `${name}-${iso()}.md`);
       say.textContent = r && r.error ? `저장하지 못했어요. ${r.error}` : r ? `${r} 파일로 저장했어요.` : '';
     };
-    box.replaceChildren(head('나갈 글 확인'),
-      h('p', { class: 'fl-tip' }, '이 글이 그대로 나가요. 이름이나 민감한 내용은 여기서 바로 지우거나 고치세요. 위젯이 직접 보내지는 않아요.'),
+    box.replaceChildren(head(title),
+      h('p', { class: 'fl-tip' }, tip),
       area, h('div', { class: 'fl-say' }, say),
-      h('div', { class: 'fl-foot' }, h('button', { class: 'gtd-b', type: 'button', onclick: drawPick }, '다시 고르기'),
+      h('div', { class: 'fl-foot' }, back ? h('button', { class: 'gtd-b', type: 'button', onclick: back }, '다시 고르기') : h('span'),
         h('button', { class: 'gtd-b', type: 'button', onclick: saveFile }, '파일로 저장'),
         h('button', { class: 'gtd-b main', type: 'button', onclick: copy }, '복사하기')));
     area.focus(); area.setSelectionRange(0, 0); area.scrollTop = 0;
