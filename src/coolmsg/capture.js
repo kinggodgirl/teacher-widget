@@ -1,4 +1,5 @@
-// 고른 글을 복사해 오기 (Windows: 키가 떼어지길 기다렸다가 Ctrl+C를 대신 눌러 줌)
+// 키를 대신 눌러 주기 (Windows: 누르던 단축키가 떼어지길 기다렸다가 누름)
+// - captureText: Ctrl+C 로 고른 글 복사해 오기, typeDigits: 커서 자리에 숫자 치기
 const { clipboard } = require('electron');
 
 let user32 = null;
@@ -47,4 +48,16 @@ async function captureText() {
   return '';
 }
 
-module.exports = { captureText };
+// 커서가 있는 자리에 숫자를 침. 한글 입력 상태여도 숫자는 그대로 들어가고, 클립보드는 건드리지 않음
+async function typeDigits(digits) {
+  if (!user32 || !/^\d+$/.test(digits)) return false;
+  if (!await waitModifiersUp(3000)) return false; // Ctrl·Alt 를 누른 채로 치면 다른 단축키가 됨
+  for (const c of digits) {
+    const vk = 0x30 + Number(c); const scan = c === '0' ? 0x0b : Number(c) + 1;
+    user32.keybd_event(vk, scan, 0, 0);
+    user32.keybd_event(vk, scan, KEYUP, 0);
+  }
+  return true;
+}
+
+module.exports = { captureText, typeDigits };

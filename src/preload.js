@@ -22,12 +22,14 @@ contextBridge.exposeInMainWorld('api', {
   coolSent: () => ipcRenderer.invoke('coolmsg:sent'), // 보낸 쪽지 (coolmsg/sent.js)
   coolSeen: (key) => ipcRenderer.invoke('coolmsg:seen', key),
   coolQuick: (payload) => ipcRenderer.invoke('coolmsg:quick', payload),
+  dateGetHotkey: () => ipcRenderer.invoke('dateKey:get'), // 오늘 날짜 입력 단축키 (date-key.js)
+  dateSetHotkey: (acc) => ipcRenderer.invoke('dateKey:set', acc),
   coolGetHotkey: () => ipcRenderer.invoke('coolmsg:getHotkey'),
   coolSetHotkey: (acc) => ipcRenderer.invoke('coolmsg:setHotkey', acc),
   onCoolNew: (fn) => ipcRenderer.on('coolmsg:new', (_e, v) => fn(v)),
   coolDetail: (key) => ipcRenderer.invoke('coolmsg:detail', key), // 원래 모양·첨부 (coolmsg/attach.js)
   coolOpenFile: (key, i) => ipcRenderer.invoke('coolmsg:openFile', key, i),
-  coolFileTo: (key, i, slot) => ipcRenderer.invoke('coolmsg:fileTo', key, i, slot), // 달별 기본·중요·참조 폴더에 넣기
+  coolFileTo: (key, i, role, opts) => ipcRenderer.invoke('coolmsg:fileTo', key, i, role, opts), // 업무 폴더에 넣기 (filing/)
   coolRevealFile: (key, i) => ipcRenderer.invoke('coolmsg:revealFile', key, i),
   coolPickFilesDir: () => ipcRenderer.invoke('coolmsg:pickFilesDir'),
   coolOpenLink: (url) => ipcRenderer.invoke('coolmsg:openLink', url),

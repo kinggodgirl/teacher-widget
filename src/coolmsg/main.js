@@ -32,7 +32,7 @@ function init({ getWin, getData, saveData }) {
     });
     quickWin.loadFile(path.join(__dirname, 'quickadd.html'));
     quickWin.webContents.once('did-finish-load', () => {
-      quickWin.webContents.send('quick:init', { ...payload, periods: settings().times || null }); // periods: '6교시'를 시각으로
+      quickWin.webContents.send('quick:init', { ...payload, periods: settings().times || null, eventModel: getData().eventModel || null }); // 일정 뽑기: '6교시'를 시각으로, 고쳐서 배운 것
       quickWin.show(); quickWin.focus();
     });
     quickWin.on('blur', () => { /* 다른 창을 눌러도 바로 닫지 않음: 원문을 다시 보며 고칠 수 있게 */ });
@@ -95,7 +95,7 @@ function init({ getWin, getData, saveData }) {
   });
 
   // 쪽지 원래 모양 보기·첨부파일 열기 (attach.js)
-  require('./attach').init({ getWin, getData, saveData });
+  const attach = require('./attach').init({ getWin, getData, saveData });
   // 쿨메신저 창을 대신 눌러 읽음 처리·답장창 열기 (remote.js)
   require('./remote').init({ customDir, getWin, getData, saveData });
 
@@ -139,6 +139,8 @@ function init({ getWin, getData, saveData }) {
       dbCopy.cleanOldCopies();
       setTimeout(poll, 5000);
       setInterval(poll, POLL_MS);
+      attach.keepMonth(); // 저장 폴더를 이번 달로. 켜 둔 채 달이 바뀔 수 있어 10분마다 다시 봄
+      setInterval(() => attach.keepMonth(), 10 * 60 * 1000);
     },
     stop() { popup.close(); globalShortcut.unregisterAll(); dbCopy.dropCopy(); },
     poll,

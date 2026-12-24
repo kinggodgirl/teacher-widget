@@ -8,7 +8,7 @@
 #   답장창 '#32770' 제목 '메시지 전송', 본문은 내장 브라우저(Chrome_RenderWidgetHostHWND), 보내기 3249(send 가 참일 때만, 받는 사람·본문을 확인한 뒤 한 번 누름)
 #   첨부 칸(2026-12-22 확인): 관리함 안 #32770 바로 아래 'Afx:…' 칸, 글자 '이름 (12 KB)'. 두 번 누름 신호로 받기 시작(한 번은 반응 없음)
 #     받기 창 제목 '파일 다운로드 중'→'파일 다운로드 완료'(저절로 닫힘), 같은 이름이 있으면 '같은 이름을 가진 파일이 이미…' 창(3379 받기취소)
-# 인자: base64(UTF-8 JSON) { action:'read'|'reply'|'download', recvAt:'YYYY/MM/DD hh:mm:ss', title, text, othersUnread, newest, file, size, fileCount, send, sender, senderId }
+# 인자: base64(UTF-8 JSON) { action:'read'|'reply'|'download', recvAt:'YYYY/MM/DD hh:mm:ss', title, text, othersUnread, newest, file, size, fileCount, alsoDirs, send, sender, senderId }
 # 결과: 마지막 줄에 JSON 한 줄 { ok, error?, code?, pasted?, why?, sent? }  sent: true 보냄 / 'unknown' 눌렀지만 확인 안 됨 / 없음 안 보냄
 param([Parameter(Mandatory=$true)][string]$Arg)
 $ErrorActionPreference = 'Stop'
@@ -213,6 +213,15 @@ if ($req.action -eq 'download') {
     if (-not $size -or (Get-Item -LiteralPath $target).Length -eq $size) { Done @{ ok = $true; path = $target } }
     throw "저장 폴더에 이름은 같고 크기가 다른 파일이 있어서 덮어쓰지 않고 멈췄어요. 쿨메신저에서 직접 받아 주세요."
   }
+  # 위젯이 저장 폴더 설정을 바꾼 직후엔 쿨메신저가 예전 폴더에 받을 수 있어 그 자리도 봄. 전부터 있던 파일로 착각하지 않게 크기가 맞거나 새로 생긴 것만
+  $targets = @($target)
+  foreach ($d in @($req.alsoDirs)) {
+    if (-not $d -or -not (Test-Path -LiteralPath $d)) { continue }
+    $p = Join-Path $d $name
+    if ($targets -contains $p) { continue }
+    if ((Test-Path -LiteralPath $p) -and (-not $size -or (Get-Item -LiteralPath $p).Length -ne $size)) { continue }
+    $targets += $p
+  }
   function Get-CoolDialog([string]$Like){ [TwCool]::Top($cp) | Where-Object { [TwCool]::IsWindowVisible($_) -and [TwCool]::Cls($_) -eq '#32770' -and [TwCool]::Txt($_) -like $Like } | Select-Object -First 1 }
   if ((Get-CoolDialog '같은 이름을 가진 파일이*') -or (Get-CoolDialog '파일 다운로드*')) { throw '쿨메신저에서 다른 파일을 받는 중이에요. 끝난 뒤 다시 해 주세요.' }
   function Get-CoolChips { [TwCool]::Kids($m) | Where-Object { [TwCool]::IsWindowVisible($_) -and [TwCool]::Cls($_) -like 'Afx:*' -and [TwCool]::Cls([TwCool]::GetParent($_)) -eq '#32770' -and [TwCool]::Txt($_) -match '\([\d.,]+ ?([KMG]?B|Bytes?)\)$' } }
@@ -232,13 +241,14 @@ if ($req.action -eq 'download') {
       throw '저장 폴더에 같은 이름의 파일이 있어서 덮어쓰지 않고 멈췄어요. 쿨메신저에서 직접 받아 주세요.'
     }
     $busy = [bool](Get-CoolDialog '파일 다운로드 중*'); if ($busy) { $begun = $true }
-    if (Test-Path -LiteralPath $target) {
+    foreach ($t in $targets) {
+      if (-not (Test-Path -LiteralPath $t)) { continue }
       $begun = $true
-      $len = (Get-Item -LiteralPath $target).Length
+      $len = (Get-Item -LiteralPath $t).Length
       if (-not $busy -and $len -gt 0 -and (-not $size -or $len -eq $size)) {
         # 크기를 먼저 잡아 두고 내용을 채우는 중일 수 있어, 잠깐 뒤에도 받기 창이 없을 때만 끝난 것으로 봄
         Start-Sleep -Milliseconds 500
-        if (-not (Get-CoolDialog '파일 다운로드 중*') -and (Test-Path -LiteralPath $target) -and (Get-Item -LiteralPath $target).Length -eq $len) { Done @{ ok = $true; path = $target } }
+        if (-not (Get-CoolDialog '파일 다운로드 중*') -and (Test-Path -LiteralPath $t) -and (Get-Item -LiteralPath $t).Length -eq $len) { Done @{ ok = $true; path = $t } }
       }
     }
     if (-not $begun -and $sw.ElapsedMilliseconds -gt 15000) { throw '쿨메신저가 파일 받기를 시작하지 않았어요. 쿨메신저에서 직접 받아 주세요.' }

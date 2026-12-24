@@ -116,11 +116,11 @@ function init({ customDir, getWin, getData, saveData }) {
     });
   };
 
-  // attach.js 가 부름. f: { name, size }, fileCount: 그 쪽지의 첨부 개수
-  download = (key, f, fileCount) => queue(async () => {
+  // attach.js 가 부름. f: { name, size }, fileCount: 그 쪽지의 첨부 개수, alsoDirs: 쿨메신저가 아직 쓰고 있을지 모르는 예전 저장 폴더
+  download = (key, f, fileCount, alsoDirs = []) => queue(async () => {
     const raw = locate(key);
     if (!raw.ok) return raw;
-    const r = await runPs('download', { ...raw.find, file: f.name, size: f.size || 0, fileCount }, 6 * 60 * 1000);
+    const r = await runPs('download', { ...raw.find, file: f.name, size: f.size || 0, fileCount, alsoDirs }, 6 * 60 * 1000);
     if (r.ok) flushLater();
     return r;
   });

@@ -33,6 +33,9 @@ let data = {};
 // 쿨메신저 → 할 일 (src/coolmsg/)
 const coolmsg = require('./coolmsg/main').init({ getWin: () => win, getData: () => data, saveData });
 
+// 어디서든 단축키로 오늘 날짜(YYMMDD) 넣기
+const dateKey = require('./date-key').init({ ipcMain, getData: () => data, saveData });
+
 function createWindow() {
   const primary = screen.getPrimaryDisplay().workArea;
   const b = fitBounds(data.bounds, screen.getAllDisplays().map((d) => d.workArea), primary); // 그 모니터가 없어졌으면 주 모니터로
@@ -269,6 +272,7 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
     createTray();
     coolmsg.start();
+    dateKey.start();
     comci.startAuto();
     phone.start();
     pcSync.start();
