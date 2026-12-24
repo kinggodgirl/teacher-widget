@@ -152,6 +152,7 @@ $('#ttExport').addEventListener('click', () => window.api.exportTimetable(state.
 
 // ---------- 체크리스트 ----------
 function renderList() {
+  window.Flow?.sync?.(); // 끝낸 일에 미리 적어 둔 다음 할 일 꺼내기 (flow/flow.js)
   const ul = $('#list');
   ul.innerHTML = '';
   // ★ → 마감 빠른 순 → 적은 순서 (todo-order.js). 묶음 제목과 끌기는 todo-groups.js
@@ -197,7 +198,7 @@ $('#addForm').addEventListener('submit', (e) => {
 });
 $('#clearDone').addEventListener('click', () => {
   // 별표 할 일은 지우지 않고 체크만 풀어 다시 씁니다 (자주 하는 일)
-  state.checklist.forEach((x) => { if (x.fav && x.done) x.done = false; });
+  state.checklist.forEach((x) => { if (x.fav && x.done) { x.done = false; Flow.rearm(state.checklist, x); } });
   state.checklist = state.checklist.filter((x) => !x.done);
   save('checklist'); renderList();
 });

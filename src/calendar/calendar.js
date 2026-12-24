@@ -168,7 +168,7 @@
     for (const t of items.todo) {
       const li = el('li', `todo${t.done ? ' done' : ''}`);
       const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!t.done;
-      cb.addEventListener('change', () => { t.ref.done = cb.checked; save('checklist'); renderList(); render(); });
+      cb.addEventListener('change', () => { t.ref.done = cb.checked; save('checklist'); renderList(); render(); window.DoneReply?.offer(t.ref); });
       li.append(cb, el('span', '', t.text));
       ul.appendChild(li);
     }

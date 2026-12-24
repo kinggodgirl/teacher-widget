@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, dialog, clipboard } = require('electron');
 const { importTimetable, writeTemplate, pickBestGrid } = require('./timetable-import');
 const path = require('path');
 const fs = require('fs');
@@ -32,6 +32,9 @@ let data = {};
 
 // 쿨메신저 → 할 일 (src/coolmsg/)
 const coolmsg = require('./coolmsg/main').init({ getWin: () => win, getData: () => data, saveData });
+
+// 어디서든 단축키로 오늘 날짜(YYMMDD) 넣기
+const dateKey = require('./date-key').init({ ipcMain, getData: () => data, saveData });
 
 function createWindow() {
   const primary = screen.getPrimaryDisplay().workArea;
@@ -106,6 +109,7 @@ function createTray() {
 }
 
 neis.register(ipcMain, app);
+require('./flow/main').init({ ipcMain, app, dialog, clipboard, getWin: () => win }); // 업무 흐름 글 복사·저장
 require('./search/main').init({ app, ipcMain, getWin: () => win, bringFront: () => bringFront() }); // 업무 폴더 맞춤 검색 (Everything)
 updater.register(ipcMain, () => win); // ⚙ 설정의 업데이트 확인 단추
 // 폰으로 보내기: OneDrive 폴더에 JSON 파일 쓰기 (phone-sync.js)
@@ -268,6 +272,7 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
     createTray();
     coolmsg.start();
+    dateKey.start();
     comci.startAuto();
     phone.start();
     pcSync.start();
