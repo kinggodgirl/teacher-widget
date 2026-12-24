@@ -1,5 +1,6 @@
 // 할 일을 체크하면 잠깐 뜨는 칸 (오늘 화면 today.js, 할 일 목록 gtd.js, 달력이 부름). 폰에서 체크한 일에는 띄우지 않습니다.
 // - '다음 할 일' 한 줄: 적으면 이어진 새 할 일이 되고(flow/flow-ui.js), 그냥 두면 사라집니다. 미리 적어 둔 게 있으면 그것을 알려 줍니다.
+//   품의는 다음 단계가 저절로 나와(flow/pumui.js) 여기서 결제 방법을 고르거나 뺄 수 있습니다.
 //   쪽지 글이나 전에 이어 적은 기록에서 찾은 추천(flow/suggest.js)을 누르면 바로 들어가고, 되돌릴 수 있습니다.
 // - 쪽지로 받은 일이면 '답장하기'도 함께: 원래 쪽지가 열리고 답장 칸에 바로 쓸 수 있습니다(reply.js).
 (function () {
@@ -38,7 +39,13 @@
     } }, inp, h('button', { class: 'gtd-b main', type: 'submit' }, '추가'));
     const bar = h('div', { id: 'doneReply', role: 'status', onkeydown: (e) => { if (e.key === 'Escape') hide(); },
       onmouseenter: () => clearTimeout(timer), onmouseleave: () => { if (!bar.contains(document.activeElement) || !inp.value.trim()) later(); } }, // 읽는 동안에는 사라지지 않게
-      ready ? h('span', { title: ready.text }, `다음 할 일이 나왔어요: ${ready.text}`) : form, chips,
+      ready ? h('span', { class: ready.pum ? 'fl-ready' : '', title: ready.text }, `다음 할 일이 나왔어요: ${ready.text}`) : form, chips,
+      ready && window.Pumui.canPick(ready) && !window.Pumui.wayOf(ready) ? window.Flow.payPick(ready, () => offer(item)) : null,
+      ready?.pum ? h('button', { class: 'gtd-b', type: 'button', title: '이 할 일을 빼고, 여기서 끝내요', onclick: () => {
+        state.checklist = state.checklist.filter((x) => x.id !== ready.id);
+        save('checklist'); renderList(); window.Today?.render(); window.Calendar?.refresh();
+        hide();
+      } }, '빼기') : null,
       item.msgKey ? h('span', null, `${item.from || '보낸 사람'}에게 답장할까요?`) : null,
       item.msgKey ? h('button', { class: `gtd-b${ready ? ' main' : ''}`, type: 'button', onclick: () => { commit?.(); hide(); window.CoolMsg?.openFromTodo(item, { reply: true }); } }, '답장하기') : null,
       item.msgKey || ready ? h('button', { class: 'gtd-b', type: 'button', onclick: hide }, '닫기') : null);

@@ -100,13 +100,7 @@
     opened.delete(it.id); asking = null;
     save('checklist'); renderList(); window.Today?.render();
   }
-  // 확인할 날 기본값: 사흘 뒤, 주말이면 월요일
-  function checkDay() {
-    const d = new Date(); d.setDate(d.getDate() + 3);
-    if (d.getDay() === 6) d.setDate(d.getDate() + 2);
-    if (d.getDay() === 0) d.setDate(d.getDate() + 1);
-    return ymd(d);
-  }
+  const { checkDay } = window.Flow;
   function askWho(li, it) {
     const box = el('form', 'gtd-ask');
     const who = el('input', 'field');

@@ -41,7 +41,7 @@
     };
     for (const c of list) {
       const p = c.prev != null && byId.get(c.prev);
-      if (p && p !== item && c !== item) add(p, c.text);
+      if (p && p !== item && c !== item && !c.pum) add(p, c.text);
     }
     for (const p of list) if (p !== item && p.next) add(p, p.next);
     return [...found.values()].sort((a, b) => b.score - a.score);
@@ -120,8 +120,9 @@
   }
 
   // ---------- 3) 보통 이어지는 일 ----------
+  // 품의는 추천하지 않고 pumui.js 가 바로 이어 줌
   const USUAL = [
-    [/(안내문|통신문|안내장|계획서?|보고서|기안|품의|공문).{0,8}(작성|만들|쓰기)/, '결재 올리기'],
+    [/(안내문|통신문|안내장|계획서?|보고서|기안|공문).{0,8}(작성|만들|쓰기)/, '결재 올리기'],
     [/(안내문|통신문|안내장).{0,12}(결재|상신)/, '가정에 안내문 보내기'],
     [/(동의서|신청서|회신서|조사서|희망서).{0,12}(배부|발송|보내|나눠|안내)/, '회신 모으기'],
     [/(수합|취합|모으기|걷기|수요\s*조사|희망\s*조사)/, '모은 결과 정리해서 내기'],
@@ -139,7 +140,7 @@
     return out;
   }
 
-  const api = { suggest, _actions: actions };
+  const api = { suggest, noWhen, _actions: actions };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.FlowSuggest = api;
 })(typeof window !== 'undefined' ? window : globalThis);

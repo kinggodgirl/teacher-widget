@@ -40,6 +40,17 @@
     }));
   };
 
+  // 품의의 결제 방법 고르기 (pumui.js). 할 일 줄과 체크 뒤 칸에서 함께 씀
+  F.payPick = (it, then) => {
+    const now = window.Pumui.wayOf(it);
+    return h('div', { class: 'fl-pay', role: 'group', 'aria-label': '결제 방법' }, [['online', '온라인 주문', '결제한 뒤 배송 기다림, 배송 후 운반으로 이어져요'], ['visit', '직접 결제', '직접 가서 결제하면 끝나요']]
+      .map(([way, name, tip]) => h('button', { class: `gtd-b${way === now ? ' on' : ''}`, type: 'button', title: tip, 'aria-pressed': String(way === now), onclick: () => {
+        window.Pumui.setWay(it, way);
+        save('checklist'); renderList(); window.Today?.render(); window.Calendar?.refresh();
+        then?.();
+      } }, name)));
+  };
+
   // ---------- 할 일 줄 (gtd/gtd.js 가 부름) ----------
   let asking = null;
   F.ask = (it) => { asking = it ? it.id : null; };
@@ -47,9 +58,11 @@
     if (li.hidden) return;
     const kids = F.childrenOf(list(), it.id);
     const next = [...(it.next ? [`${it.next}${it.nextDue ? ` (${DueQuick.label(it.nextDue)})` : ''}`] : []), ...kids.map((x) => x.text)];
+    if (open && !it.done && !next.length) { const step = window.Pumui.after(it); if (step) next.push(step.text); }
     const prev = open || it.done ? F.parentOf(list(), it) : null;
     const row = (name, text) => h('div', { class: 'fl-line', title: text }, h('b', null, name), text);
     if (prev) li.append(row('앞', prev.text));
+    if (!it.done && !it.next && window.Pumui.canPick(it) && (open || !it.pum || !window.Pumui.wayOf(it))) li.append(F.payPick(it));
     if (asking !== it.id) { for (const t of next) li.append(row('다음', t)); return; }
     const inp = h('input', { class: 'field', value: it.next || '', placeholder: '이 일을 끝내면 할 일 (예: 결재 올리기)', autocomplete: 'off' });
     const put = (text, pick) => {

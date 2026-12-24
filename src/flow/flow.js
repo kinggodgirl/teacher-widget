@@ -4,11 +4,21 @@
 // - 체크를 풀면 저절로 나왔던 일(auto)은 손대지 않았을 때만 다시 들어갑니다. 그러려고 나온 글을 nextUsed 에 남겨 둡니다.
 // - 이어 적은 일의 sug = { shown: [{ t, w }](그때 보인 추천), pick(고른 추천의 글) }. 미리 적어 둔 동안에는 앞의 일의 nextSug.
 //   추천 규칙(suggest.js)을 선생님과 함께 고칠 때 보려고 남기는 기록이고, '추천 기록'을 켜야만 내보냅니다.
+// - 품의는 미리 적지 않아도 다음 단계가 나옵니다(pumui.js). 나온 뒤에는 앞의 일에 pumUsed 가 남아 두 번 나오지 않습니다.
 // - 체크는 오늘 화면·할 일·달력·폰 어디서든 할 수 있어서, 목록을 그릴 때마다(renderer.js renderList) settle 로 맞춥니다.
 (function (root) {
+  const pumui = () => (typeof module !== 'undefined' && module.exports ? require('./pumui') : root.Pumui);
   const pad = (n) => String(n).padStart(2, '0');
   const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const line = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+
+  // 기다리는 일을 확인할 날: 사흘 뒤, 주말이면 월요일
+  function checkDay(now = new Date()) {
+    const d = new Date(now); d.setDate(d.getDate() + 3);
+    if (d.getDay() === 6) d.setDate(d.getDate() + 2);
+    if (d.getDay() === 0) d.setDate(d.getDate() + 1);
+    return ymd(d);
+  }
 
   // 앞의 일 번호 바로 다음 번호. 두 PC가 폰의 같은 체크를 함께 받아도 번호가 같아 하나로 합쳐집니다.
   function nextId(list, id) {
@@ -24,6 +34,14 @@
   const childrenOf = (list, id) => list.filter((x) => x.prev === id);
   const parentOf = (list, x) => (x.prev == null ? null : list.find((p) => p.id === x.prev && p !== x) || null);
 
+  // 방금 체크한 품의의 다음 단계. 예전에 끝내 둔 품의에서는 나오지 않게 오늘 끝낸 것만 봄 (doneAt 은 조금 뒤 gtd.js 가 적음)
+  function pumStep(list, p, now) {
+    if (p.pumUsed || p.nextUsed || (p.doneAt != null && ymd(new Date(p.doneAt)) !== ymd(now))) return null;
+    if (!p.fav && childrenOf(list, p.id).length) return null; // 직접 이어 적었으면 그것만
+    return pumui().after(p);
+  }
+  const untouched = (c) => !c.done && !c.next && !c.nextUsed && !c.pumUsed;
+
   // 끝낸 일의 '미리 적은 다음 할 일'을 꺼내고, 체크를 푼 일의 것은 다시 넣기. 바뀌면 changed: true
   function settle(list, now = new Date()) {
     let out = list;
@@ -36,9 +54,22 @@
         out = [...out, child];
         p.nextUsed = p.next; delete p.next;
         changed = true;
-      } else if (!p.done && p.nextUsed) {
+      } else if (p.done) {
+        const step = pumStep(out, p, now);
+        if (!step) continue;
+        const child = Object.assign(make(out, p, step.text, step.gtd ? checkDay(now) : ymd(now), now), step, { auto: true });
+        out = [...out, child];
+        p.pumUsed = child.text;
+        changed = true;
+      } else if (p.pumUsed) {
         const c = out.find((x) => x.prev === p.id && x.auto);
-        if (c && !c.done && !c.gtd && !c.next && !c.nextUsed && c.text === line(p.nextUsed)) {
+        if (c && untouched(c) && c.text === p.pumUsed && c.gtd === pumui().after(p)?.gtd) out = out.filter((x) => x !== c);
+        else if (c) delete c.auto;
+        delete p.pumUsed;
+        changed = true;
+      } else if (p.nextUsed) {
+        const c = out.find((x) => x.prev === p.id && x.auto);
+        if (c && untouched(c) && !c.gtd && c.text === line(p.nextUsed)) {
           out = out.filter((x) => x !== c);
           if (!p.next) p.next = p.nextUsed;
         } else if (c) delete c.auto;
@@ -50,8 +81,10 @@
   }
   // ★ 자주 하는 일의 체크가 다음 날 저절로 풀릴 때: 나온 일은 그대로 두고, 다음번에 또 나오게
   function rearm(list, p) {
-    if (!p.nextUsed) return;
+    if (!p.nextUsed && !p.pumUsed) return;
     for (const c of childrenOf(list, p.id)) delete c.auto;
+    delete p.pumUsed;
+    if (!p.nextUsed) return;
     if (!p.next) p.next = p.nextUsed;
     delete p.nextUsed; delete p.nextDue;
   }
@@ -140,7 +173,7 @@ ${sugs.length ? '4. 맨 아래 추천 기록을 보고, 추천 규칙에서 고�
 ${body || '\n(고른 기간에 넣을 일이 없어요.)\n'}`;
   }
 
-  const api = { settle, rearm, make, childrenOf, parentOf, flows, toText, describe };
+  const api = { settle, checkDay, rearm, make, childrenOf, parentOf, flows, toText, describe };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Flow = api;
 })(typeof window !== 'undefined' ? window : globalThis);
