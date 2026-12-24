@@ -13,8 +13,9 @@
   const saveSoon = debounce(() => save('coolmsgDraft'), 500);
   function keep(part) { state.coolmsgDraft = { ...draft(), ...part }; saveSoon(); }
 
-  const label = (p) => (p.id ? `${p.name} (${p.id})` : p.name);
-  const same = (a, b) => (a.id || b.id ? a.id === b.id : a.name === b.name);
+  const extra = (p) => [p.dept, p.id].filter(Boolean).join(' ');
+  const label = (p) => `${p.name} ${extra(p)}`.trim();
+  const same = (a, b) => (a.id || b.id ? a.id === b.id : label(a) === label(b));
   const whoText = (to) => `${to[0].name} 선생님${to.length > 1 ? ` 외 ${to.length - 1}명` : ''}`;
 
   function close() { $('#coolNew')?.remove(); }
@@ -55,10 +56,10 @@
       const list = found();
       pick = Math.min(pick, Math.max(0, list.length - 1));
       hits.hidden = !who.value.trim();
-      hits.replaceChildren(...(list.length ? list.map((p, i) => h('button', { type: 'button', class: i === pick ? 'on' : '', onclick: () => choose(p) }, p.name, h('small', {}, p.id)))
+      hits.replaceChildren(...(list.length ? list.map((p, i) => h('button', { type: 'button', class: i === pick ? 'on' : '', onclick: () => choose(p) }, p.name, h('small', {}, extra(p))))
         : [h('p', {}, '쪽지를 주고받은 적이 있는 사람 중에는 없어요.')]));
     }
-    function choose(p) { if (!p) return; setTo([...to, { name: p.name, id: p.id }]); who.value = ''; pick = 0; drawHits(); who.focus(); }
+    function choose(p) { if (!p) return; setTo([...to, { name: p.name, id: p.id, dept: p.dept }]); who.value = ''; pick = 0; drawHits(); who.focus(); }
     who.addEventListener('input', () => { pick = 0; drawHits(); });
     who.addEventListener('keydown', (e) => {
       if (e.isComposing) return; // 한글 조합 중의 Enter

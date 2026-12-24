@@ -187,7 +187,7 @@ function readRecent({ customDir, limit = 40, afterKey = 0, sinceKey = 0 } = {}) 
 }
 
 // ---------- 보낸 쪽지 (tbl_send) ----------
-// 열 이름은 버전마다 다를 수 있어 후보 중 있는 것을 골라 씁니다. 받는 사람은 '이름(id)' 여러 명이 이어진 글로 보고 나눕니다.
+// 열 이름은 버전마다 다를 수 있어 후보 중 있는 것을 골라 씁니다. 받는 사람은 여러 명이 이어진 글이라 나눕니다.
 const SEND_COLS = {
   key: ['MessageKey', 'SendKey'],
   to: ['Receiver', 'Receivers', 'ReceiverList', 'Recipient', 'RecvList', 'RecvUser', 'ReceiverName'],
@@ -196,13 +196,16 @@ const SEND_COLS = {
   text: ['MessageText', 'Message', 'Contents'],
   files: ['FilePath'],
 };
+// 실제 PC(5.73.80.2)의 Receiver 는 '12) 교무기획부(김교무); 3학년(이담임);' 처럼 괄호 안이 이름입니다. '이름(id)' 모양도 읽습니다.
 function parseReceivers(s) {
   const out = [];
-  for (const part of String(s || '').split(/[;,|\r\n]+/)) {
-    const p = part.trim();
+  for (const part of String(s || '').split(/;/.test(s) ? /[;\r\n]+/ : /[,|\r\n]+/)) {
+    const p = part.trim().replace(/^\d+\)\s*/, '');
     if (!p) continue;
     const m = p.match(/^(.*?)\s*\(([^()]*)\)$/);
-    out.push(m ? { name: m[1].trim() || m[2], id: m[2] } : { name: p, id: '' });
+    if (!m) out.push({ name: p, id: '', dept: '' });
+    else if (/[가-힣]/.test(m[2])) out.push({ name: m[2].trim(), id: '', dept: m[1].trim() });
+    else out.push({ name: m[1].trim() || m[2], id: m[2], dept: '' });
   }
   return out;
 }
@@ -246,19 +249,23 @@ function people({ customDir } = {}) {
     return withCopy(file, (db) => {
       const now = new Date();
       const since = `${now.getFullYear() - 1}/${String(now.getMonth() + 1).padStart(2, '0')}/01`;
-      const all = new Map();
-      const add = (s, recent) => {
-        for (const p of parseReceivers(s)) {
-          if (!p.id) continue; // 아이디가 없으면 같은 이름을 가릴 수 없음
-          const x = all.get(p.id) || { name: p.name, id: p.id, n: 0 };
-          x.n += Number(recent) || 0;
-          all.set(p.id, x);
-        }
+      const all = new Map(); const byName = new Map();
+      const add = (p, n) => {
+        // 보낸 쪽지에는 아이디가 없음: 그 이름이 한 사람뿐이면 같은 사람으로 보고 부서만 채움
+        const named = byName.get(p.name) || [];
+        const key = p.id || (named.length === 1 && named[0].id ? named[0].id : `${p.name}/${p.dept}`);
+        let x = all.get(key);
+        if (!x) { x = { name: p.name, id: p.id, dept: p.dept, n: 0 }; all.set(key, x); byName.set(p.name, [...named, x]); }
+        if (!x.dept) x.dept = p.dept;
+        x.n += Number(n) || 0;
       };
-      for (const r of db.prepare('SELECT Sender s, SUM(ReceiveDate >= ?) n FROM tbl_recv GROUP BY Sender').all(since)) add(r.s, r.n);
+      for (const r of db.prepare('SELECT Sender s, SUM(ReceiveDate >= ?) n FROM tbl_recv GROUP BY Sender').all(since)) {
+        for (const p of parseReceivers(r.s)) if (p.id || p.dept) add(p, r.n); // 괄호가 없는 것은 사람이 아닌 알림
+      }
       const cols = db.prepare('PRAGMA table_info(tbl_send)').all().map((r) => r.name);
       if (cols.includes('Receiver') && cols.includes('SendDate')) {
-        for (const r of db.prepare('SELECT Receiver s, SUM(SendDate >= ?) n FROM tbl_send GROUP BY Receiver').all(since)) add(r.s, r.n);
+        const q = db.prepare('SELECT Receiver s, SUM(SendDate >= ?) n FROM tbl_send GROUP BY Receiver ORDER BY MAX(MessageKey) DESC'); // 부서는 최근 것으로
+        for (const r of q.all(since)) for (const p of parseReceivers(r.s)) add(p, r.n);
       }
       return { ok: true, people: [...all.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'ko')) };
     }, { reuse: true });

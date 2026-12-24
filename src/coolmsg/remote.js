@@ -169,7 +169,7 @@ function init({ customDir, getWin, getData, saveData }) {
 
   // 새 쪽지: 쿨메신저 새 쪽지 창에 받는 사람·제목·글·파일을 넣음. opts.send 면 모두 맞는지 확인한 뒤 보내기까지
   ipcMain.handle('coolmsg:compose', (_e, m, opts) => queue(async () => {
-    const to = (Array.isArray(m && m.to) ? m.to : []).map((p) => ({ name: String(p.name || '').slice(0, 60), id: String(p.id || '').slice(0, 60) })).filter((p) => p.name);
+    const to = (Array.isArray(m && m.to) ? m.to : []).map((p) => ({ name: String(p.name || '').slice(0, 60), id: String(p.id || '').slice(0, 60), dept: String(p.dept || '').slice(0, 60) })).filter((p) => p.name);
     const text = String((m && m.text) || '').slice(0, 20000);
     if (!to.length || !text.trim()) return { ok: false, error: '받는 사람과 내용을 써 주세요.' };
     const chk = checkFiles(m.files);

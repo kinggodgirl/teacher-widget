@@ -19,12 +19,13 @@ recv.run(1, '옛사람(old)', '2001/01/01 09:00:00 (월)');
 recv.run(2, '김교무(kim)', `${y}/12/31 09:00:00 (화)`);
 recv.run(3, '알림', `${y}/12/31 09:00:00 (화)`);
 const send = db.prepare('INSERT INTO tbl_send VALUES (?,?,?)');
-send.run(1, '김교무(kim2);이보건(lee)', `${y}/12/31 10:00:00 (화)`);
-send.run(2, '이보건(lee)', `${y}/12/31 10:00:00 (화)`);
+send.run(1, '1) 교무부(김교무); 보건실(이보건);', `${y}/12/31 10:00:00 (화)`);
+send.run(2, '2) 보건실(이보건);', `${y}/12/31 10:00:00 (화)`);
 db.close();
 const p = reader.people({ customDir: dir });
 assert.ok(p.ok, p.error);
-assert.deepStrictEqual(p.people.map((x) => x.id), ['lee', 'kim', 'kim2', 'old']); // 많이 주고받은 순, 같은 이름은 따로
+assert.deepStrictEqual(p.people.map(({ name, id, dept }) => [name, id, dept]), [['김교무', 'kim', '교무부'], ['이보건', '', '보건실'], ['옛사람', 'old', '']]);
+assert.deepStrictEqual(reader.parseReceivers('김교무(kim),이보건(lee)').map((x) => x.id), ['kim', 'lee']);
 
 const a = path.join(dir, 'a.txt'); fs.writeFileSync(a, 'hi');
 const e = path.join(dir, 'empty.txt'); fs.writeFileSync(e, '');
