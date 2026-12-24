@@ -25,3 +25,10 @@
 }
 .fl-name { grid-column: 1 / -1; color: var(--text); overflow-wrap: anywhere; }
 .fl-none { font-size: 12px; }
+.fl-places { display: flex; flex-wrap: wrap; gap: 4px; max-width: 100%; }
+.fl-places[hidden] { display: none; }
+.fl-open {
+  border: 1px solid var(--edge, var(--line)); border-radius: 6px; background: var(--panel); color: var(--text); padding: 2px 8px;
+  font-size: 12px; line-height: 1.5; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fl-open:hover { border-color: var(--main); }

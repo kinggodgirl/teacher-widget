@@ -46,15 +46,28 @@
   async function send(d, it, role, opts) {
     const r = await window.api.coolFileTo(d.key, it.i, role.dir, opts);
     if (!r || !r.ok) return r || { ok: false };
+    it.f.work = role.dir;
     it.got();
     it.f.filed = [...(r.moved ? [] : it.f.filed.filter((x) => x !== role.dir)), role.dir];
     return r;
+  }
+  // 넣은 폴더 바로 열기
+  function placesRow(d, note) {
+    const box = h('div', { class: 'fl-places' });
+    const draw = (list) => {
+      box.replaceChildren(...(list || []).map((p) => h('button', { class: 'fl-open', title: `${p.dir === p.label ? '' : `${p.dir} › `}${p.label} 폴더 열기`,
+        async onclick() { const r = await window.api.coolOpenPlace(d.key, p.dir); if (r && !r.ok) note.textContent = r.error; } }, `📂 ${p.label}`)));
+      box.hidden = !box.childElementCount;
+    };
+    draw(d.places);
+    return { box, refresh: async () => draw(await window.api.coolPlaces(d.key)) };
   }
   const verb = (r) => (r.moved ? '옮겼어요' : r.already ? '이미 있어요' : '넣었어요');
   const lock = (list, on) => list.forEach((x) => { x.disabled = on; });
 
   function row({ d, f, i, chip, note, got, fail }) {
     const parts = { ...f.parts };
+    const places = placesRow(d, note);
     const [, ext] = FileName.splitExt(f.name);
     const t = tools({
       d, parts, moved: !!f.moved, label: '이름 고치기',
@@ -66,17 +79,18 @@
         try {
           const r = await send(d, { f, i, got }, role, { parts: { ...parts }, ...t.state });
           if (!r.ok) return fail(r);
-          t.mark();
+          t.mark(); places.refresh();
           note.textContent = `${r.where}에 ${verb(r)}: ${r.name}${r.warn ? ` · ${r.warn}` : ''}`;
         } finally { lock(all, false); }
       },
     });
-    return h('div', { class: 'fl-row' }, chip, t.nodes);
+    return h('div', { class: 'fl-row' }, chip, t.nodes, places.box);
   }
 
   // 체크한 파일이 하나뿐이면 폴더 없이 파일로 넣음
   function group({ d, items, note, fail }) {
     const parts = { ...d.folder };
+    const places = placesRow(d, note);
     items.forEach((it) => {
       it.box = h('input', { type: 'checkbox', checked: true, title: '넣을 파일로 고르기', 'aria-label': `${it.f.name} 넣기`, onchange: () => { t.show(); t.mark?.(); } });
     });
@@ -109,12 +123,12 @@
           }
           note.textContent = p.length === 1 ? `${last.where}에 ${verb(last)}: ${last.name}` : `${last.where} 폴더에 ${n}개를 ${last.moved ? '옮겼어요' : '넣었어요'}.`;
           if (warns.length) note.textContent += ` · ${warns.join(' · ')}`;
-        } finally { lock(all, false); t.mark(); }
+        } finally { lock(all, false); t.mark(); if (n) places.refresh(); }
       },
     });
     return h('div', { class: 'fl-row' },
       h('div', { class: 'fl-files' }, items.map((it) => h('div', { class: 'fl-file' }, d.roles.length ? it.box : null, it.chip))),
-      t.nodes);
+      t.nodes, places.box);
   }
 
   window.Filing = { row, group };

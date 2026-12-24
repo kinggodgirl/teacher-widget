@@ -14,12 +14,12 @@
     return senderOk && titleOk;
   }
 
-  const OPEN_TIP = '눌러서 열기 · 오른쪽 단추: 폴더에서 보기';
+  const openTip = (work) => `${work ? `${work}에 넣은 파일 열기` : '눌러서 열기'} · 오른쪽 단추: 폴더에서 보기`;
   function fileChip(key, f, i, note) {
     const b = el('button', `cd-file${f.found ? '' : ' miss'}`);
     b.append(el('span', '', `📎 ${f.name}`));
     if (f.size) b.append(el('small', '', ` ${fmtSize(f.size)}`));
-    b.title = f.found ? OPEN_TIP : '아직 안 받은 파일이에요. 누르면 쿨메신저로 받아서 열어요.';
+    b.title = f.found ? openTip(f.work) : '아직 안 받은 파일이에요. 누르면 쿨메신저로 받아서 열어요.';
     b.addEventListener('click', async () => {
       if (b.disabled) return;
       const miss = b.classList.contains('miss');
@@ -27,8 +27,15 @@
       b.disabled = true;
       try {
         const r = await api.coolOpenFile(key, i);
+        if (r && r.moved) { // 넣은 파일이 그 자리에 없어 폴더를 엶
+          note.textContent = `${r.error} `;
+          const org = el('button', 'link', '받은 원본 열기');
+          org.addEventListener('click', async () => { const x = await api.coolOpenFile(key, i, { original: true }); if (x && !x.ok) showNote(note, key, x); });
+          note.append(org);
+          return;
+        }
         if (r && !r.ok) return showNote(note, key, r);
-        if (miss) { b.classList.remove('miss'); b.title = OPEN_TIP; note.textContent = '받아서 열었어요.'; }
+        if (miss) { b.classList.remove('miss'); b.title = openTip(f.work); note.textContent = '받아서 열었어요.'; }
         if (r && r.warn) note.textContent = r.warn;
       } finally { b.disabled = false; }
     });
@@ -78,7 +85,7 @@
       const note = el('div', 'cd-file-note');
       const items = d.files.map((f, i) => {
         const chip = fileChip(d.key, f, i, note);
-        const got = () => { chip.classList.remove('miss'); chip.title = OPEN_TIP; };
+        const got = () => { chip.classList.remove('miss'); chip.title = openTip(f.work); };
         return { f, i, chip, got };
       });
       const fail = (r) => showNote(note, d.key, r);

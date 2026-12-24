@@ -46,17 +46,26 @@ const c2 = put(src, math, { ...parts, dept: '교무부' }, { date, prev: c1.path
 assert.deepStrictEqual(ls(math), ['[평가계획] 1학년 수학_양식_261224_받음_교무부.hwp']);
 // 같은 날 다른 판은 -2, 앞 판은 그대로
 fs.writeFileSync(src, 'B');
-put(src, math, { ...parts, dept: '교무부' }, { date, prev: c2.path });
+put(src, math, { ...parts, dept: '교무부' }, { date });
 assert.deepStrictEqual(ls(math), ['[평가계획] 1학년 수학_양식_261224-2_받음_교무부.hwp', '[평가계획] 1학년 수학_양식_261224_받음_교무부.hwp']);
 assert.strictEqual(fs.readFileSync(c2.path, 'utf8'), 'A');
 
 // 옮기기: 원본이 없어짐. 옮긴 파일을 다시 다른 폴더로, 같은 폴더에서 이름만
 const m1 = put(src, home, parts, { date, move: true });
-assert.deepStrictEqual([fs.existsSync(src), m1.left, fs.readFileSync(m1.path, 'utf8')], [false, false, 'B']);
+assert.deepStrictEqual([fs.existsSync(src), !!m1.left, fs.readFileSync(m1.path, 'utf8')], [false, false, 'B']);
 assert.strictEqual(put(m1.path, home, parts, { date, move: true }).path, m1.path);
 assert.ok(fs.existsSync(m1.path), '제자리로 옮겨도 안 지워짐');
 const m2 = put(m1.path, home, { ...parts, content: '최종' }, { date });
 assert.deepStrictEqual(ls(home), [path.basename(m2.path)]);
+
+// 고친 작업본: 다시 눌러도 원본으로 되돌리거나 하나 더 만들지 않고, 이름만 바꿔도 고친 내용 그대로
+const club = path.join(year, '6_교원 개인'); fs.writeFileSync(src, 'C');
+const w1 = put(src, club, parts, { date }); fs.writeFileSync(w1.path, '고침');
+assert.strictEqual(put(src, club, parts, { date, prev: w1.path }).path, w1.path);
+const w2 = put(src, club, { ...parts, dept: '교무부' }, { date, prev: w1.path });
+assert.deepStrictEqual([ls(club), fs.readFileSync(w2.path, 'utf8'), fs.readFileSync(src, 'utf8')], [[path.basename(w2.path)], '고침', 'C']);
+const w3 = put(src, club, { ...parts, dept: '교무부' }, { date, prev: w2.path, move: true });
+assert.deepStrictEqual([w3.left, fs.existsSync(src)], ['differs', true], '내용이 다른 원본은 지우지 않음');
 
 // 첨부 여러 개: 쪽지 제목으로 지은 폴더
 const f1 = FileName.guessFolder('< 평가계에서 알립니다 > ☑️ 요약 1. 교과협의록');

@@ -24,27 +24,27 @@ const samePath = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toL
 
 // src 를 dir 바로 아래에 규칙대로 지은 이름으로 넣음. 덮어쓰지 않음
 // - 같은 이름이 있으면: 내용까지 같으면 이미 있는 것, 다르면 날짜 뒤에 -2, -3
-// - prev: 이 첨부를 전에 같은 업무 폴더에 넣은 파일. 내용이 그대로면 하나 더 만들지 않고 이름(과 자리)만 바꿈
+// - prev: 이 첨부를 전에 같은 업무 폴더에 넣은 파일(작업본). 하나 더 만들지 않고 이름(과 자리)만 바꿈. 그새 고쳤어도 고친 내용 그대로
 // - src 가 벌써 이 폴더에 있으면(전에 옮긴 파일) 역시 이름만 바꿈
 // - move: 학생 개인정보 파일. 옮긴 내용을 확인한 뒤에만 원본을 지움
 function put(src, dir, parts, { date, move = false, prev = '' } = {}) {
   const ext = path.extname(src);
-  const usePrev = prev && !samePath(prev, src) && same(prev, src);
+  const usePrev = prev && !samePath(prev, src) && fs.existsSync(prev);
   const from = usePrev ? prev : src;
   let to = ''; let already = false;
   for (let no = 1; no < 100 && !to; no++) {
     const p = path.join(dir, FileName.build(parts, { date, ext, no }));
-    if (samePath(p, from) || same(p, src)) { to = p; already = true; break; }
+    if (samePath(p, from) || same(p, from)) { to = p; already = true; break; }
     try { fs.copyFileSync(from, p, fs.constants.COPYFILE_EXCL); to = p; } catch (e) { if (e.code !== 'EEXIST') throw e; }
   }
   if (!to) throw new Error('같은 이름의 파일이 너무 많아요.');
   const drop = [];
   if (usePrev && !samePath(prev, to)) drop.push(prev);
   if ((move || samePath(path.dirname(src), dir)) && !samePath(src, to)) drop.push(src);
-  let left = false; // 지우지 못한 원본 (한글에서 열어 둔 경우 등)
+  let left = ''; // 지우지 않은 원본. locked: 한글에서 열어 둔 경우 등, differs: 작업본과 내용이 다름
   for (const p of drop) {
-    if (!same(p, to)) { left = true; continue; }
-    try { fs.unlinkSync(p); } catch { left = true; }
+    if (!same(p, to)) { left ||= 'differs'; continue; }
+    try { fs.unlinkSync(p); } catch { left = 'locked'; }
   }
   return { path: to, already, left };
 }

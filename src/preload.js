@@ -28,7 +28,9 @@ contextBridge.exposeInMainWorld('api', {
   coolSetHotkey: (acc) => ipcRenderer.invoke('coolmsg:setHotkey', acc),
   onCoolNew: (fn) => ipcRenderer.on('coolmsg:new', (_e, v) => fn(v)),
   coolDetail: (key) => ipcRenderer.invoke('coolmsg:detail', key), // 원래 모양·첨부 (coolmsg/attach.js)
-  coolOpenFile: (key, i) => ipcRenderer.invoke('coolmsg:openFile', key, i),
+  coolOpenFile: (key, i, opts) => ipcRenderer.invoke('coolmsg:openFile', key, i, opts), // 넣은 파일(작업본) 먼저, opts.original: 원본
+  coolPlaces: (key) => ipcRenderer.invoke('coolmsg:places', key), // 이 쪽지 첨부를 넣은 폴더들
+  coolOpenPlace: (key, dir) => ipcRenderer.invoke('coolmsg:openPlace', key, dir),
   coolFileTo: (key, i, role, opts) => ipcRenderer.invoke('coolmsg:fileTo', key, i, role, opts), // 업무 폴더에 넣기 (filing/)
   coolRevealFile: (key, i) => ipcRenderer.invoke('coolmsg:revealFile', key, i),
   coolPickFilesDir: () => ipcRenderer.invoke('coolmsg:pickFilesDir'),
