@@ -426,26 +426,13 @@
   // ---------- 설정 ----------
   const KEYNAME = { Control: 'Ctrl', Alt: 'Alt', Shift: 'Shift', Super: 'Win' };
   const pretty = (acc) => (acc ? acc.split('+').map((k) => KEYNAME[k] || k).join(' + ') : '꺼짐');
-  function buildSettings() {
-    const anchor = [...document.querySelectorAll('#settings h3')].find((h) => h.textContent.includes('교시 시간'));
-    const sec = el('div'); sec.id = 'coolSettings';
-    sec.innerHTML = `
-      <h3>쿨메신저 → 할 일</h3>
-      <div class="row">할 일 적기 단축키 <button id="coolHotkey" class="small" title="눌러서 새 단축키 입력"></button>
-        <button id="coolHotkeyOff" class="link">끄기</button></div>
-      <p class="cool-help">어디서든 단축키를 누르면 할 일 적는 창이 떠요. 글을 드래그로 고르고 누르면 그 글이 채워져요. 글을 위젯 위로 끌어다 놓아도 됩니다.</p>
-      <label class="row"><input type="checkbox" id="coolWatch"> 새 쪽지가 오면 쪽지 탭에 표시</label>
-      <label class="row"><input type="checkbox" id="coolNotify"> 새 쪽지가 오면 화면 오른쪽 아래에 팝업 띄우기 (수업 시간에는 개수만)</label>
-      <label class="row">쪽지 폴더 <input id="coolDir" class="field" style="flex:1;width:auto;padding:4px 8px" placeholder="비워 두면 자동으로 찾아요"></label>
-      <div class="row">마감일 배운 것 <span id="dueLearned" class="cool-help"></span>
-        <button id="dueReset" class="link" title="배운 것을 지우고 처음 규칙으로">처음으로</button></div>`;
-    if (anchor) anchor.before(sec); else $('#settings').prepend(sec);
-    const hk = $('#coolHotkey');
+  // 단축키 칸: 눌러서 새 단축키 입력, 끄기
+  function bindHotkey(hk, off, { get, set, name }) {
     const show = (acc) => { hk.textContent = pretty(acc); };
-    api.coolGetHotkey().then(show);
+    get().then(show);
     let recording = false;
     hk.addEventListener('click', () => { recording = true; hk.textContent = '새 단축키를 누르세요…'; hk.classList.add('rec'); });
-    hk.addEventListener('blur', () => { if (recording) { recording = false; hk.classList.remove('rec'); api.coolGetHotkey().then(show); } });
+    hk.addEventListener('blur', () => { if (recording) { recording = false; hk.classList.remove('rec'); get().then(show); } });
     hk.addEventListener('keydown', async (e) => {
       if (!recording) return;
       e.preventDefault();
@@ -457,16 +444,38 @@
       if (!code) return;
       const acc = [...mods, code].join('+');
       recording = false; hk.classList.remove('rec');
-      const r = await api.coolSetHotkey(acc);
-      if (r.ok) { state.settings.coolmsgHotkey = acc; show(acc); }
+      const r = await set(acc);
+      if (r.ok) { state.settings[name] = acc; show(acc); }
       else { hk.textContent = '다른 프로그램이 쓰는 키예요'; setTimeout(() => show(r.current), 1800); }
       hk.blur();
     });
-    $('#coolHotkeyOff').addEventListener('click', async () => {
-      const r = await api.coolSetHotkey(''); state.settings.coolmsgHotkey = 'off'; show(r.current);
+    off.addEventListener('click', async () => {
+      const r = await set(''); state.settings[name] = 'off'; show(r.current);
     });
+  }
+  function buildSettings() {
+    const anchor = [...document.querySelectorAll('#settings h3')].find((h) => h.textContent.includes('교시 시간'));
+    const sec = el('div'); sec.id = 'coolSettings';
+    sec.innerHTML = `
+      <h3>쿨메신저 → 할 일</h3>
+      <div class="row">할 일 적기 단축키 <button id="coolHotkey" class="small" title="눌러서 새 단축키 입력"></button>
+        <button id="coolHotkeyOff" class="link">끄기</button></div>
+      <p class="cool-help">어디서든 단축키를 누르면 할 일 적는 창이 떠요. 글을 드래그로 고르고 누르면 그 글이 채워져요. 글을 위젯 위로 끌어다 놓아도 됩니다.</p>
+      <div class="row">오늘 날짜 넣기 단축키 <button id="dateHotkey" class="small" title="눌러서 새 단축키 입력"></button>
+        <button id="dateHotkeyOff" class="link">끄기</button></div>
+      <p class="cool-help">파일 이름을 적을 때처럼 커서가 있는 자리에 오늘 날짜(예: 261224)를 넣어요.</p>
+      <label class="row"><input type="checkbox" id="coolWatch"> 새 쪽지가 오면 쪽지 탭에 표시</label>
+      <label class="row"><input type="checkbox" id="coolNotify"> 새 쪽지가 오면 화면 오른쪽 아래에 팝업 띄우기 (수업 시간에는 개수만)</label>
+      <label class="row"><input type="checkbox" id="coolMonthDir"> 받은 파일을 달마다 새 폴더에 저장 (9_쿨메세지 아래 이번 달 폴더)</label>
+      <label class="row">쪽지 폴더 <input id="coolDir" class="field" style="flex:1;width:auto;padding:4px 8px" placeholder="비워 두면 자동으로 찾아요"></label>
+      <div class="row">마감일 배운 것 <span id="dueLearned" class="cool-help"></span>
+        <button id="dueReset" class="link" title="배운 것을 지우고 처음 규칙으로">처음으로</button></div>`;
+    if (anchor) anchor.before(sec); else $('#settings').prepend(sec);
+    bindHotkey($('#coolHotkey'), $('#coolHotkeyOff'), { get: api.coolGetHotkey, set: api.coolSetHotkey, name: 'coolmsgHotkey' });
+    bindHotkey($('#dateHotkey'), $('#dateHotkeyOff'), { get: api.dateGetHotkey, set: api.dateSetHotkey, name: 'dateHotkey' });
     $('#coolWatch').addEventListener('change', (e) => { state.settings.coolmsgWatch = e.target.checked; save('settings'); if (!e.target.checked) setFresh(0); });
     $('#coolNotify').addEventListener('change', (e) => { state.settings.coolmsgNotify = e.target.checked; save('settings'); });
+    $('#coolMonthDir').addEventListener('change', (e) => { state.settings.coolmsgMonthDir = e.target.checked; save('settings'); });
     $('#dueReset').addEventListener('click', () => {
       if (!state.dueModel) return;
       delete state.dueModel; window.api.save({ dueModel: null }); fillSettings();
@@ -475,6 +484,7 @@
   }
   function fillSettings() {
     $('#coolWatch').checked = state.settings.coolmsgWatch !== false;
+    $('#coolMonthDir').checked = state.settings.coolmsgMonthDir !== false;
     $('#coolNotify').checked = state.settings.coolmsgNotify !== false;
     $('#coolDir').value = state.settings.coolmsgDir || '';
     const n = state.dueModel?.n || 0;

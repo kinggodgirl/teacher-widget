@@ -95,7 +95,7 @@ function init({ getWin, getData, saveData }) {
   });
 
   // 쪽지 원래 모양 보기·첨부파일 열기 (attach.js)
-  require('./attach').init({ getWin, getData, saveData });
+  const attach = require('./attach').init({ getWin, getData, saveData });
   // 쿨메신저 창을 대신 눌러 읽음 처리·답장창 열기 (remote.js)
   require('./remote').init({ customDir, getWin, getData, saveData });
 
@@ -139,6 +139,8 @@ function init({ getWin, getData, saveData }) {
       dbCopy.cleanOldCopies();
       setTimeout(poll, 5000);
       setInterval(poll, POLL_MS);
+      attach.keepMonth(); // 저장 폴더를 이번 달로. 켜 둔 채 달이 바뀔 수 있어 10분마다 다시 봄
+      setInterval(() => attach.keepMonth(), 10 * 60 * 1000);
     },
     stop() { popup.close(); globalShortcut.unregisterAll(); dbCopy.dropCopy(); },
     poll,

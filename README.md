@@ -105,7 +105,10 @@ npm run dist     # Windows용 빌드 (dist 폴더, 설치형+포터블). 설치�
 - 쿨메신저 관리함이 닫혀 있어 읽음으로 못 바꾼 쪽지는 기억해 두었다가(data.json `coolmsgReadLater`), 가장 최근 쪽지를 열어 관리함이 열린 뒤 이어서 바꿉니다. 열린 관리함은 다른 창 뒤로 보냅니다.
 - 쿨메신저 관리함 목록이 비어 있으면 관리함을 닫았다 다시 열어 이어서 합니다. 그래도 읽음으로 못 바꾼 쪽지는 기억해 두었다가 다음 읽음 처리 때 한 번 더 해 봅니다. 조작이 어디까지 갔는지는 `userData\coolmsg-remote.log`에 남습니다(이름·제목·글은 적지 않음).
 - ⚙ 설정의 "답장을 위젯에서 바로 보내기"(처음엔 꺼짐)를 켜면 답장 칸의 보내기가 5초 뒤 쿨메신저로 보냅니다. 받는 사람이 그 쪽지를 보낸 사람 한 명이고 본문이 쓴 글과 같을 때만 보내고, 아니면 답장창만 열어 둡니다. (`src/coolmsg/send.js`, `cool-remote.ps1`)
-- 📎 옆 📁 기본·❗ 중요·📖 참조를 누르면 쿨메신저 저장 폴더 아래 그 쪽지를 받은 달의 폴더(예: `10_12월\중요`)에 복사합니다. 달 폴더가 없으면 만들고, 덮어쓰지 않습니다. 단추는 `src/coolmsg/recv-files.js`의 `SLOTS`에서 정합니다.
+- 📎 아래 업무 폴더 단추(수학·담임·보직 …)를 누르면 올해 학년도 폴더의 그 폴더 바로 아래에 정리한 이름으로 복사합니다. 원본은 월 폴더에 그대로 남습니다. **학생 개인정보**를 켜고 누르면 복사하지 않고 옮깁니다. 단추는 `10_YYYY학년도` 안의 번호 붙은 폴더를 그때그때 읽어 만듭니다(쿨메세지 폴더는 뺌). (1.36.0)
+- 이름 규칙은 `[종류] 대상_내용_YYMMDD_받음_부서`입니다. 종류와 대상은 원래 파일 이름에 있는 말로 채우고, 날짜는 쪽지 받은 날입니다. **이름 고치기**에서 바꿀 수 있고, 부서는 한 번 적으면 그 사람 쪽지에 계속 채워집니다. 같은 이름이 있으면 덮어쓰지 않고 `261224-2`로 넣습니다. 종류 후보는 `src/filing/file-name.js`의 `TYPES`에서 고칩니다.
+- 받은 파일은 `10_YYYY학년도\9_쿨메세지\NN_M월` 한 곳에 모읍니다. 위젯이 켜질 때와 달이 바뀔 때 폴더를 만들고 쿨메신저의 저장 폴더 설정(`DownPath`)을 그 폴더로 바꿉니다. 설정이 학년도 폴더 안을 가리키는 PC에서만 바꾸고, ⚙ 설정에서 끌 수 있습니다. (1.36.0)
+- **Ctrl+Alt+D**를 누르면 어디서든 커서 자리에 오늘 날짜(예: 261224)를 넣습니다. ⚙ 설정에서 바꾸거나 끌 수 있습니다. (`src/date-key.js`, 1.36.0)
 - 쪽지로 만든 할 일의 📨 단추로 열어도 같은 모양으로 보입니다(1.18.0 이후 추가한 할 일부터).
 - 쪽지 본문 속 스크립트는 걷어 내고, 스크립트가 돌지 않는 틀 안에 보여 줍니다. 링크는 기본 브라우저로 열립니다.
 
@@ -186,6 +189,7 @@ npm run dist     # Windows용 빌드 (dist 폴더, 설치형+포터블). 설치�
 - 달력: `src/calendar/` (index.html에 css·js 한 줄씩, 내 일정은 data.json의 calEvents)
 - 쿨메신저 → 할 일: `src/coolmsg/` (설명은 `coolmsg/INTEGRATION.md`)
   - 마감일 고르기·배우기: `src/coolmsg/duedate.js` (`learn`, 가중치는 data.json의 `dueModel`), 쪽지 자세히 보기: `coolmsg/panel.js`, 원래 모양·첨부 열기: `coolmsg/attach.js`(메인)·`coolmsg/rich.js`(화면)
+  - 첨부를 업무 폴더에 넣기: `src/filing/` (`file-name.js` 이름 짓기·`filing.js` 복사와 옮기기·`filing-ui.js` 화면), 넣은 기록은 data.json의 `coolmsgFiled`, 저장 자리는 `coolmsg/recv-files.js`
 - 할 일의 관련 파일·링크: `src/todo-links.js`·`todo-links.css`(화면), `src/todo-links-main.js`(파일 열기), 할 일의 `links` 값
 - 급식·일정: `src/neis.js`, `src/school.js`, `src/school.css`
 - 자동 업데이트(설치형만): `src/updater.js` (electron-updater, GitHub Releases), 빌드·배포 `.github/workflows/release.yml`

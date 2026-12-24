@@ -35,27 +35,6 @@
     b.addEventListener('contextmenu', async (e) => { e.preventDefault(); const r = await api.coolRevealFile(key, i); if (r && !r.ok) showNote(note, key, r); });
     return b;
   }
-  // 📎 옆 이모지 단추: 누른 폴더에 넣기 (아직 안 받은 파일이면 받아서)
-  function slotButtons(key, i, slots, chip, note) {
-    const btns = slots.map((s, j) => {
-      const b = el('button', 'cd-slot', s.icon);
-      b.title = `${s.name} 폴더에 넣기`;
-      b.setAttribute('aria-label', b.title);
-      b.addEventListener('click', async () => {
-        const miss = chip.classList.contains('miss');
-        note.textContent = miss ? '쿨메신저로 받는 중…' : '넣는 중…';
-        const all = [chip, ...btns]; all.forEach((x) => { x.disabled = true; });
-        try {
-          const r = await api.coolFileTo(key, i, j);
-          if (!r || !r.ok) return showNote(note, key, r || {});
-          chip.classList.remove('miss'); chip.title = OPEN_TIP; b.classList.add('done');
-          note.textContent = `${s.icon} ${r.where}에 ${r.already ? '이미 있어요' : '넣었어요'}.${r.warn ? ` ${r.warn}` : ''}`;
-        } finally { all.forEach((x) => { x.disabled = false; }); }
-      });
-      return b;
-    });
-    return btns;
-  }
   function showNote(note, key, r) {
     note.textContent = r.error || '열지 못했어요.';
     if (r.needDir || r.missing) {
@@ -99,9 +78,8 @@
       const note = el('div', 'cd-file-note');
       d.files.forEach((f, i) => {
         const chip = fileChip(d.key, f, i, note);
-        const one = el('span', 'cd-one');
-        one.append(chip, ...slotButtons(d.key, i, d.slots || [], chip, note));
-        wrap.append(one);
+        const got = () => { chip.classList.remove('miss'); chip.title = OPEN_TIP; };
+        wrap.append(window.Filing.row({ d, f, i, chip, note, got, fail: (r) => showNote(note, d.key, r) }));
       });
       if (d.files.some((f) => !f.found)) note.textContent = '흐린 파일은 아직 안 받은 파일이에요. 누르면 쿨메신저로 받아서 열어요.';
       const frag = document.createDocumentFragment();
