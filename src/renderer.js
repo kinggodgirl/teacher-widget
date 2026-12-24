@@ -170,7 +170,7 @@ function renderList() {
     span.addEventListener('blur', () => {
       const v = span.textContent.trim();
       if (!v) { state.checklist = state.checklist.filter((x) => x !== item); renderList(); }
-      else item.text = v;
+      else if (v !== item.text) { item.text = v; window.CoolMsg?.teachTitle(item); } // 고친 제목에서 배우기
       save('checklist');
     });
     const del = document.createElement('button');
@@ -332,6 +332,7 @@ $('#btnHide').addEventListener('click', () => window.api.hide());
   state = { ...state, ...saved, settings: { ...state.settings, ...(saved.settings || {}) } };
   state.skin = { ...Skins.DEFAULT_SKIN, ...(saved.skin || {}) };
   Skins.apply(state.skin);
+  window.CoolMsg?.bootTitles(); // 이미 쪽지로 만든 할 일에서 제목 미리 배우기 (coolmsg/panel.js)
   renderTimetable(); renderList(); applyLock();
   showTab(localStorage.getItem('tab') || 'timetable');
   setInterval(tick, 15000);

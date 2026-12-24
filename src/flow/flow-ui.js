@@ -127,18 +127,32 @@
 
   function drawText() {
     if (text == null) text = make();
-    const area = h('textarea', { class: 'field', spellcheck: false, 'aria-label': '내보낼 글', oninput: () => { text = area.value; } });
-    area.value = text;
+    textScreen({
+      title: '나갈 글 확인', tip: '이 글이 그대로 나가요. 이름이나 민감한 내용은 여기서 바로 지우거나 고치세요. 위젯이 직접 보내지는 않아요.',
+      text, name: '업무흐름', onedit: (v) => { text = v; }, back: drawPick,
+    });
+  }
+  // 나갈 글을 보고 고쳐서 복사·저장하는 화면만 (coolmsg/panel.js 의 가린 글)
+  F.preview = (o) => {
+    close();
+    box = h('div', { id: 'flowExport', role: 'dialog', 'aria-label': o.title });
+    document.body.append(box);
+    document.addEventListener('keydown', onKey, true);
+    textScreen(o);
+  };
+  function textScreen({ title, tip, text: value, name, onedit, back }) {
+    const area = h('textarea', { class: 'field', spellcheck: false, 'aria-label': '내보낼 글', oninput: () => onedit?.(area.value) });
+    area.value = value;
     const say = h('span', { role: 'status' });
     const copy = async () => { say.textContent = (await window.api.flow.copy(area.value)) ? '복사했어요. AI 대화창에 붙여 넣으세요.' : '복사하지 못했어요.'; };
     const saveFile = async () => {
-      const r = await window.api.flow.save(area.value, `업무흐름-${iso()}.md`);
+      const r = await window.api.flow.save(area.value, `${name}-${iso()}.md`);
       say.textContent = r && r.error ? `저장하지 못했어요. ${r.error}` : r ? `${r} 파일로 저장했어요.` : '';
     };
-    box.replaceChildren(head('나갈 글 확인'),
-      h('p', { class: 'fl-tip' }, '이 글이 그대로 나가요. 이름이나 민감한 내용은 여기서 바로 지우거나 고치세요. 위젯이 직접 보내지는 않아요.'),
+    box.replaceChildren(head(title),
+      h('p', { class: 'fl-tip' }, tip),
       area, h('div', { class: 'fl-say' }, say),
-      h('div', { class: 'fl-foot' }, h('button', { class: 'gtd-b', type: 'button', onclick: drawPick }, '다시 고르기'),
+      h('div', { class: 'fl-foot' }, back ? h('button', { class: 'gtd-b', type: 'button', onclick: back }, '다시 고르기') : h('span'),
         h('button', { class: 'gtd-b', type: 'button', onclick: saveFile }, '파일로 저장'),
         h('button', { class: 'gtd-b main', type: 'button', onclick: copy }, '복사하기')));
     area.focus(); area.setSelectionRange(0, 0); area.scrollTop = 0;

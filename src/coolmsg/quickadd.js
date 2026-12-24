@@ -32,6 +32,22 @@ function setKind(k) {
   $('#text').placeholder = k === 'event' ? '일정 내용' : '할 일';
   showDue();
 }
+// 제목 추천 단추 (title-suggest.js). 칸에 든 것은 눌린 모양으로
+const WHY = { 전에: '비슷한 쪽지에 전에 적은 제목이에요', 제목: '쪽지 제목을 다듬었어요', 본문: '쪽지 본문에서 부탁한 일이에요', 원래: '쪽지 제목 그대로예요' };
+function drawTitles(list) {
+  const box = $('#titles');
+  box.hidden = list.length < 2;
+  box.replaceChildren(...(box.hidden ? [] : list).map((s) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.title = `${s.text}\n${WHY[s.why]}`; b.dataset.t = s.text;
+    const why = document.createElement('i'); why.textContent = s.why;
+    const text = document.createElement('span'); text.textContent = s.text;
+    b.append(why, text);
+    b.addEventListener('click', () => { $('#text').value = suggest.todo = s.text; markTitle(); $('#text').focus(); });
+    return b;
+  }));
+}
+function markTitle() { for (const b of $('#titles').children) b.setAttribute('aria-pressed', String(b.dataset.t === $('#text').value.trim())); }
 function fillEvent(e) {
   date = e.date || DueQuick.today();
   dateRow.set(date);
@@ -41,7 +57,10 @@ function fillEvent(e) {
 window.quick.onInit((p) => {
   payload = p;
   const lines = String(p.text || '').trim();
-  suggest.todo = p.suggest || DueDate.suggestTitle(p.title, lines);
+  let titles = [];
+  try { titles = p.event ? [] : TitleSuggest.suggest(p.title, lines, p.titleModel); } catch (e) { console.error('제목 추천을 못 만듦:', e); } // 추천이 안 돼도 추가는 할 수 있게
+  suggest.todo = titles[0]?.text || DueDate.suggestTitle(p.title, lines);
+  drawTitles(titles);
   $('#text').value = suggest.todo;
   DueDate.useModel(p.dueModel || null); // 위젯이 배운 가중치로 고르기
   due = DueDate.parseDue(`${p.title || ''}\n${lines}`, p.date) || DueQuick.today();
@@ -62,11 +81,13 @@ window.quick.onInit((p) => {
   $('#full').textContent = lines;
   $('#fullBox').style.display = lines && lines !== $('#text').value ? '' : 'none';
   setKind(p.event || p.kind === 'event' ? 'event' : 'todo');
+  markTitle();
   $('#text').focus(); $('#text').select();
 });
 for (const b of $('#kind').children) b.addEventListener('click', () => { setKind(b.dataset.k); $('#text').focus(); });
 // 직접 적을 때: '금요일까지'처럼 쓰면 그 날짜로 (위젯의 할 일 칸과 같게)
 $('#text').addEventListener('input', () => {
+  markTitle();
   if (kind === 'event' || picked || String(payload?.text || '').trim()) return;
   due = DueDate.parseDue($('#text').value) || DueQuick.today();
   dueRow.set(due); showDue();

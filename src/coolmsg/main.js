@@ -6,6 +6,7 @@ const reader = require('./reader');
 const dbCopy = require('./db-copy');
 const { captureText } = require('./capture');
 const notify = require('./notify');
+const sample = require('./title-sample');
 
 const DEFAULT_HOTKEY = 'Control+Alt+T';
 const POLL_MS = 15 * 1000; // 파일이 바뀌었는지만 보고, 바뀌었을 때만 읽음
@@ -21,7 +22,7 @@ function init({ getWin, getData, saveData }) {
     if (quickWin && !quickWin.isDestroyed()) quickWin.close();
     const pt = screen.getCursorScreenPoint();
     const wa = screen.getDisplayNearestPoint(pt).workArea;
-    const W = 460, H = 320;
+    const W = 460, H = 380; // 제목 추천이 두세 줄이어도 단추가 안 잘리게
     quickWin = new BrowserWindow({
       width: W, height: H,
       x: Math.min(Math.max(pt.x - W / 2, wa.x), wa.x + wa.width - W),
@@ -32,7 +33,7 @@ function init({ getWin, getData, saveData }) {
     });
     quickWin.loadFile(path.join(__dirname, 'quickadd.html'));
     quickWin.webContents.once('did-finish-load', () => {
-      quickWin.webContents.send('quick:init', { ...payload, periods: settings().times || null, eventModel: getData().eventModel || null }); // 일정 뽑기: '6교시'를 시각으로, 고쳐서 배운 것
+      quickWin.webContents.send('quick:init', { ...payload, periods: settings().times || null, eventModel: getData().eventModel || null, titleModel: getData().titleModel || null }); // 일정 뽑기: '6교시'를 시각으로, 고쳐서 배운 것
       quickWin.show(); quickWin.focus();
     });
     quickWin.on('blur', () => { /* 다른 창을 눌러도 바로 닫지 않음: 원문을 다시 보며 고칠 수 있게 */ });
@@ -88,6 +89,14 @@ function init({ getWin, getData, saveData }) {
     const r = reader.search(String(q || '').slice(0, 200), { customDir: customDir(), offset: Math.max(0, Number(offset) || 0) });
     if (r.ok) r.seenKey = getData().coolmsgSeen || 0;
     return r;
+  });
+  // 제목 규칙을 다듬을 때 볼 글: 이름·숫자·드문 말을 가려서 (title-sample.js). 화면에 보여 주기만 하고 보내지 않음
+  ipcMain.handle('coolmsg:titleSample', () => {
+    const r = reader.everything({ customDir: customDir() });
+    if (!r.ok) return r;
+    const d = getData();
+    const mine = String(settings().teacherName || '').trim();
+    return { ok: true, ...sample.make(r.messages, { names: [...r.names, mine], todos: d.checklist, model: d.titleModel }) };
   });
   ipcMain.handle('coolmsg:seen', (_e, key) => {
     const d = getData();
