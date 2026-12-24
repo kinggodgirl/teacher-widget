@@ -53,4 +53,17 @@ const at = (d) => new Date(2026, 11, d, 9, 0).getTime();
   assert.ok(F.toText(list, { now, who: true }).includes('박부장의 답'));
   assert.ok(F.toText(list, { now }).includes('옛날 일 (완료, 날짜 모름'));
 }
+{ // 추천 기록: 켰을 때만, 뺀 일은 빼고
+  const shown = [{ t: '명단 보내기', w: '쪽지' }, { t: '결재', w: '전에' }];
+  const p = { id: 1, text: '신청서 배부', done: true, doneAt: at(23), next: '명단 보내기', nextSug: { shown, pick: '명단 보내기' } };
+  const { list } = F.settle([p], now);
+  list.push({ id: 5, prev: 1, text: '직접 쓴 일', done: false, sug: { shown } });
+  assert.ok(!F.toText(list, { now }).includes('추천'));
+  let t = F.toText(list, { now, sug: true });
+  assert.ok(t.includes('- "신청서 배부" 다음: 추천을 고름 "명단 보내기"[쪽지]. 안 고른 추천: 결재[전에]'), t);
+  assert.ok(t.includes('직접 적음 "직접 쓴 일". 안 고른 추천: 명단 보내기[쪽지], 결재[전에]'), t);
+  list[1].text = '학생 명단 보내기';
+  assert.ok(F.toText(list, { now, sug: true }).includes('고쳐 넣음 "명단 보내기"[쪽지] → "학생 명단 보내기"'));
+  assert.ok(!F.toText(list, { now, sug: true, skip: new Set([1]) }).includes('추천 기록'));
+}
 console.log('flow ok');
