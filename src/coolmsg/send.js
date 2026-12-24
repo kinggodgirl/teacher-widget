@@ -21,7 +21,7 @@
     return x;
   }
 
-  // m: 쪽지, text: 답장 글, run(): 쿨메신저 조작 { ok, sent, pasted, why, error }, onEnd(결과): 'sent'|'cancel'|'fail'|'unknown'
+  // m: 쪽지(새 쪽지면 { key, who: '누구에게' }), text: 답장 글, run(): 쿨메신저 조작 { ok, sent, pasted, why, error }, onEnd(결과): 'sent'|'cancel'|'fail'|'unknown'
   function start(m, text, run, onEnd = () => {}) {
     if (active) return false;
     active = m.key;
@@ -30,7 +30,7 @@
     const label = el('span', '', '');
     const cancel = el('button', 'small', '취소');
     b.append(label, cancel);
-    const who = m.sender ? `${m.sender} 선생님` : '보낸 사람';
+    const who = m.who || (m.sender ? `${m.sender} 선생님` : '보낸 사람');
     let left = WAIT;
     const paint = () => { label.textContent = `${who}께 ${left}초 뒤 보내요`; };
     paint();
@@ -65,5 +65,5 @@
     return true;
   }
 
-  window.CoolSend = { isOn, start, busy: () => !!active, draft: (key) => drafts.get(key) || '', keepDraft: (key, t) => { if (t) drafts.set(key, t); else drafts.delete(key); } };
+  window.CoolSend = { isOn, start, busy: () => !!active, busyWith: (key) => active === key, draft: (key) => drafts.get(key) || '', keepDraft: (key, t) => { if (t) drafts.set(key, t); else drafts.delete(key); } };
 })();

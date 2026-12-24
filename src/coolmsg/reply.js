@@ -52,33 +52,38 @@
     const go = async () => {
       const text = ta.value.trim();
       if (!text || send.disabled) return;
+      const paths = files.get().map((f) => f.path);
+      const chk = await api.coolCheckFiles(paths);
+      if (chk && chk.error) { note.textContent = chk.error; return; }
       if (direct) {
-        const ok = CoolSend.start(m, text, () => api.coolReply(pick(m), text, { send: true }), (how) => {
-          ta.disabled = send.disabled = false;
-          if (how === 'sent') { ta.value = ''; m.unread = false; window.CoolMsg?.rerender(); }
+        const ok = CoolSend.start(m, text, () => api.coolReply(pick(m), text, { send: true, files: paths }), (how) => {
+          ta.disabled = send.disabled = false; files.lock(false);
+          if (how === 'sent') { ta.value = ''; files.set([]); m.unread = false; window.CoolMsg?.rerender(); }
         });
-        if (ok) ta.disabled = send.disabled = true;
+        if (ok) { ta.disabled = send.disabled = true; files.lock(true); }
         else note.textContent = '앞의 답장을 보내는 중이에요. 끝난 뒤 다시 눌러 주세요.';
         return;
       }
       send.disabled = true; note.textContent = '쿨메신저 답장창을 여는 중… 잠깐 마우스·키보드를 쉬어 주세요.';
       try {
-        const r = await api.coolReply(pick(m), text);
+        const r = await api.coolReply(pick(m), text, { files: paths });
         if (r && r.ok) {
           m.unread = false; window.CoolMsg?.rerender();
           note.textContent = r.pasted === false
             ? '답장창을 열었어요. 글은 복사해 두었으니 본문에 Ctrl+V 로 붙여 넣고 보내기를 눌러 주세요.'
             : '쿨메신저 답장창에 넣었어요. 받는 사람과 내용을 보고 보내기를 눌러 주세요.';
-          ta.value = ''; window.CoolSend?.keepDraft(m.key, '');
+          ta.value = ''; files.set([]); window.CoolSend?.keepDraft(m.key, '');
         } else note.textContent = (r && r.error) || '쿨메신저 답장창을 열지 못했어요.';
       } finally { send.disabled = false; }
     };
     send.addEventListener('click', go);
     ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); go(); } if (e.key !== 'Escape') e.stopPropagation(); // 1·2·3·4 분류 단축키가 글쓰기를 가로채지 않게
     });
-    wrap.append(ta, send);
+    const files = window.CoolFiles.create({ zone: box });
+    files.note.classList.add('cr-files');
+    wrap.append(ta, window.TW.h('div', { class: 'cr-acts' }, files.btn, send));
     const row = box.querySelector('.cd-btns');
-    if (row) row.before(wrap, note); else box.append(wrap, note);
+    if (row) row.before(wrap, files.row, files.note, note); else box.append(wrap, files.row, files.note, note);
     if (opts.reply) ta.focus();
     if (m.unread) {
       if (syncOn()) markRead(m, note);

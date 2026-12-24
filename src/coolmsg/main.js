@@ -96,6 +96,8 @@ function init({ getWin, getData, saveData }) {
 
   // 쪽지 원래 모양 보기·첨부파일 열기 (attach.js)
   require('./attach').init({ getWin, getData, saveData });
+  // 새 쪽지의 받는 사람 후보·붙일 파일 (outgoing.js)
+  require('./outgoing').init({ customDir, getWin });
   // 쿨메신저 창을 대신 눌러 읽음 처리·답장창 열기 (remote.js)
   require('./remote').init({ customDir, getWin, getData, saveData });
 

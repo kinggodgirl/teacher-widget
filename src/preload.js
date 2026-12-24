@@ -34,6 +34,10 @@ contextBridge.exposeInMainWorld('api', {
   coolViewer: (key) => ipcRenderer.invoke('coolmsg:openViewer', key),
   coolMarkRead: (m) => ipcRenderer.invoke('coolmsg:markRead', m), // 쿨메신저 읽음·답장 (coolmsg/remote.js)
   coolReply: (m, text, opts) => ipcRenderer.invoke('coolmsg:reply', m, text, opts), // opts.send: 확인 뒤 바로 보내기
+  coolPeople: () => ipcRenderer.invoke('coolmsg:people'), // 새 쪽지 쓰기 (coolmsg/outgoing.js)
+  coolPickFiles: () => ipcRenderer.invoke('coolmsg:pickFiles'),
+  coolCheckFiles: (paths) => ipcRenderer.invoke('coolmsg:checkFiles', paths),
+  coolCompose: (msg, opts) => ipcRenderer.invoke('coolmsg:compose', msg, opts),
   onCoolRead: (fn) => ipcRenderer.on('coolmsg:read', (_e, keys) => fn(keys)), // 미뤄 둔 읽음이 끝남
   onCoolOpen: (fn) => ipcRenderer.on('coolmsg:open', (_e, key) => fn(key)), // 새 쪽지 알림을 누름
   onTodoAdd: (fn) => ipcRenderer.on('todo:add', (_e, item) => fn(item)),

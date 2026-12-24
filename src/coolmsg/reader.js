@@ -238,6 +238,35 @@ function readSent({ customDir, limit = 60, afterKey = 0 } = {}) {
   }
 }
 
+// 쪽지를 주고받은 사람들 (새 쪽지의 받는 사람 후보). 최근 1년에 많이 주고받은 순, 그 전에만 주고받은 사람은 뒤로
+function people({ customDir } = {}) {
+  const file = findDb(customDir);
+  if (!file) return { ok: false, error: '쿨메신저 쪽지 파일을 찾지 못했어요.' };
+  try {
+    return withCopy(file, (db) => {
+      const now = new Date();
+      const since = `${now.getFullYear() - 1}/${String(now.getMonth() + 1).padStart(2, '0')}/01`;
+      const all = new Map();
+      const add = (s, recent) => {
+        for (const p of parseReceivers(s)) {
+          if (!p.id) continue; // 아이디가 없으면 같은 이름을 가릴 수 없음
+          const x = all.get(p.id) || { name: p.name, id: p.id, n: 0 };
+          x.n += Number(recent) || 0;
+          all.set(p.id, x);
+        }
+      };
+      for (const r of db.prepare('SELECT Sender s, SUM(ReceiveDate >= ?) n FROM tbl_recv GROUP BY Sender').all(since)) add(r.s, r.n);
+      const cols = db.prepare('PRAGMA table_info(tbl_send)').all().map((r) => r.name);
+      if (cols.includes('Receiver') && cols.includes('SendDate')) {
+        for (const r of db.prepare('SELECT Receiver s, SUM(SendDate >= ?) n FROM tbl_send GROUP BY Receiver').all(since)) add(r.s, r.n);
+      }
+      return { ok: true, people: [...all.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'ko')) };
+    }, { reuse: true });
+  } catch (e) {
+    return { ok: false, error: e.message || String(e) };
+  }
+}
+
 // 쪽지 하나의 원래 모양(HTML)과 첨부 정보
 function readOne(key, { customDir } = {}) {
   const file = findDb(customDir);
@@ -349,4 +378,4 @@ function search(q, { customDir, limit = 100, offset = 0 } = {}) {
   }
 }
 
-module.exports = { readRecent, readSent, parseReceivers, search, isUnread, unreadKeys, countSent, readOne, findDb, fileStamp, decodeBody, parseAttachFull, _recentPart: recentPart };
+module.exports = { readRecent, readSent, people, parseReceivers, search, isUnread, unreadKeys, countSent, readOne, findDb, fileStamp, decodeBody, parseAttachFull, _recentPart: recentPart };

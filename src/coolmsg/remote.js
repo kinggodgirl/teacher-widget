@@ -11,6 +11,7 @@ const os = require('os');
 const path = require('path');
 const reader = require('./reader');
 const readLater = require('./read-later');
+const { checkFiles } = require('./outgoing');
 
 let scriptPath = null;
 function script() {
@@ -135,29 +136,49 @@ function init({ customDir, getWin, getData, saveData }) {
     return r;
   }));
 
+  // 창이 안 닫혔어도 보낸 쪽지가 늘었으면 보낸 것
+  async function confirmSent(r, before) {
+    if (r.sent !== 'unknown' || before == null) return r;
+    for (let i = 0; i < 6; i++) {
+      if (reader.countSent({ customDir: customDir() }) > before) { r.sent = true; break; }
+      await new Promise((res) => setTimeout(res, 500));
+    }
+    return r;
+  }
+
   ipcMain.handle('coolmsg:reply', (_e, m, text, opts) => queue(async () => {
     const msg = clean(m);
     const body = String(text || '').slice(0, 20000);
     if (!msg.key || !body.trim()) return { ok: false, error: '답장할 글이 없어요.' };
+    const chk = checkFiles(opts && opts.files);
+    if (!chk.ok) return chk;
     const raw = locate(msg.key);
     if (!raw.ok) return raw;
     // 바로 보내기: 받는 사람(그 쪽지를 보낸 사람 한 명)과 본문이 맞을 때만 스크립트가 보내기를 누름
     if (opts && opts.send === true) {
       const before = reader.countSent({ customDir: customDir() });
-      const r = await runPs('reply', { ...raw.find, text: body, send: true, sender: raw.sender, senderId: raw.senderId }, 90000);
+      const r = await runPs('reply', { ...raw.find, text: body, files: chk.files, send: true, sender: raw.sender, senderId: raw.senderId }, 3 * 60 * 1000);
       if (!r.ok) return r.killed ? { ...r, sent: 'unknown' } : r; // 도중에 멈췄으면 보내졌을 수도 있음
-      // 답장창이 안 닫혔어도 보낸 쪽지가 늘었으면 보낸 것
-      if (r.sent === 'unknown' && before != null) {
-        for (let i = 0; i < 6; i++) {
-          if (reader.countSent({ customDir: customDir() }) > before) { r.sent = true; break; }
-          await new Promise((res) => setTimeout(res, 500));
-        }
-      }
+      await confirmSent(r, before);
       if (r.sent === true) flushLater();
       return r;
     }
     // 클립보드는 스크립트가 저장했다가 되돌림. 붙여 넣지 못하면 답장 글을 클립보드에 남겨 둠(pasted:false)
-    return runPs('reply', { ...raw.find, text: body });
+    return runPs('reply', { ...raw.find, text: body, files: chk.files }, 3 * 60 * 1000);
+  }));
+
+  // 새 쪽지: 쿨메신저 새 쪽지 창에 받는 사람·제목·글·파일을 넣음. opts.send 면 모두 맞는지 확인한 뒤 보내기까지
+  ipcMain.handle('coolmsg:compose', (_e, m, opts) => queue(async () => {
+    const to = (Array.isArray(m && m.to) ? m.to : []).map((p) => ({ name: String(p.name || '').slice(0, 60), id: String(p.id || '').slice(0, 60) })).filter((p) => p.name);
+    const text = String((m && m.text) || '').slice(0, 20000);
+    if (!to.length || !text.trim()) return { ok: false, error: '받는 사람과 내용을 써 주세요.' };
+    const chk = checkFiles(m.files);
+    if (!chk.ok) return chk;
+    const send = !!(opts && opts.send === true);
+    const before = send ? reader.countSent({ customDir: customDir() }) : null;
+    const r = await runPs('compose', { to, title: String(m.title || '').slice(0, 200), text, files: chk.files, send }, 3 * 60 * 1000);
+    if (send && !r.ok && r.killed) return { ...r, sent: 'unknown' };
+    return send ? confirmSent(r, before) : r;
   }));
 }
 
