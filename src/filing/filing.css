@@ -7,35 +7,35 @@
 .fl-roles { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .fl-role {
   border: 1px solid var(--edge, var(--line)); border-radius: 6px; background: var(--panel); color: var(--text);
-  padding: 2px 8px; font-size: 12px; line-height: 1.5; cursor: pointer; white-space: nowrap;
+  padding: 2px 8px; font-size: var(--fs-sm, 13px); line-height: 1.5; cursor: pointer; white-space: nowrap;
 }
 .fl-role:hover { border-color: var(--main); }
 .fl-role.done { background: color-mix(in srgb, var(--main) 22%, var(--panel)); }
 .fl-role.done::before { content: '✓ '; }
 .fl-role:disabled { opacity: .5; cursor: default; }
-.fl-edit { font-size: 12px; }
-.fl-move { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: var(--text); white-space: nowrap; cursor: pointer; }
+.fl-edit { font-size: var(--fs-sm, 13px); }
+.fl-move { display: inline-flex; align-items: center; gap: 3px; font-size: var(--fs-sm, 13px); color: var(--text); white-space: nowrap; cursor: pointer; }
 .fl-move input { margin: 0; }
 .fl-form { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
 .fl-form[hidden] { display: none; }
-.fl-form label { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text); white-space: nowrap; }
+.fl-form label { display: flex; align-items: center; gap: 4px; font-size: var(--fs-sm, 13px); color: var(--text); white-space: nowrap; }
 .fl-form input, .fl-form select {
-  flex: 1; min-width: 0; width: 100%; font: inherit; font-size: 12px; padding: 3px 6px;
+  flex: 1; min-width: 0; width: 100%; font: inherit; font-size: var(--fs-sm, 13px); padding: 3px 6px;
   border: 1px solid var(--edge, var(--line)); border-radius: 6px; background: var(--bg, #fff); color: var(--text);
 }
 .fl-name { grid-column: 1 / -1; color: var(--text); overflow-wrap: anywhere; }
-.fl-none { font-size: 12px; }
+.fl-none { font-size: var(--fs-sm, 13px); }
 .fl-places { display: flex; flex-wrap: wrap; gap: 4px; max-width: 100%; }
 .fl-places[hidden] { display: none; }
 .fl-open {
   border: 1px solid var(--edge, var(--line)); border-radius: 6px; background: var(--panel); color: var(--text); padding: 2px 8px;
-  font-size: 12px; line-height: 1.5; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--fs-sm, 13px); line-height: 1.5; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .fl-open:hover { border-color: var(--main); }
 .fl-inner { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; }
 .fl-one[hidden] { display: none; }
 .fl-three { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 4px; margin-top: 2px; }
-.fl-sent { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; font-size: 12px; }
+.fl-sent { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; font-size: var(--fs-sm, 13px); }
 .fl-sent[hidden] { display: none; }
 /* 첨부가 많거나 이름 고치기를 펴도 아래 단추까지 닿게 */
 #coolDetail .cd-box { overflow-y: auto; }

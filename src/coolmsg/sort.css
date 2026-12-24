@@ -1,17 +1,18 @@
 /* 쿨메신저 쪽지 분류 (sort.js) */
 .cs-views { display: flex; gap: 3px; margin-bottom: 6px; flex-wrap: wrap; }
-.cs-views button { flex: 1; padding: 3px 2px; font-size: 12px; white-space: nowrap; }
-.cs-views button i { font-style: normal; font-size: 10px; opacity: .7; }
-.cs-views button.on { background: var(--main); border-color: var(--main); font-weight: 700; color: var(--main-text, #fff); }
+.cs-views button { flex: 1; letter-spacing: -.4px; padding: 0 3px; font-size: var(--fs-sm, 13px); white-space: nowrap; }
+.cs-views button i { font-style: normal; font-size: var(--fs-cap, 12px); opacity: .9; }
+.cs-views button.on { background: var(--on); border-color: var(--on); font-weight: 700; color: var(--on-text); }
 
 .cm-acts { position: absolute; top: 5px; right: 6px; display: flex; gap: 3px; }
 .cm-acts .cm-add { position: static; }
-.cs-skip { padding: 2px 7px; font-size: 12px; color: var(--muted); }
+.cm-acts .small { height: 26px; line-height: 24px; padding: 0 8px; }
+.cs-skip { padding: 2px 7px; font-size: var(--fs-sm, 13px); color: var(--muted); }
 .cool-msg:has(.cs-skip) .cm-head { padding-right: 112px; }
 .cool-msg:has(.cs-done) .cm-head { padding-right: 160px; }
 .cool-msg:has(.cs-done):not(:has(.cs-skip:not(.cs-done))) .cm-head { padding-right: 112px; }
 .cool-msg:has(.cm-add.added) .cm-head { padding-right: 84px; }
-#coolList .cm-head { flex-wrap: wrap; row-gap: 2px; }
+#coolList .cm-head { flex-wrap: wrap; row-gap: 5px; }
 #coolList .cm-head > * { white-space: nowrap; }
 
 /* 분류 단추가 다섯 개라 카드 아랫줄에 둠 (받은 때와 제목을 가리지 않게) */
@@ -23,29 +24,29 @@
 .cool-msg.u-soon { box-shadow: inset 4px 0 0 #f08c2e; }
 .cool-msg.u-week { box-shadow: inset 4px 0 0 #e8c33a; }
 .cool-msg.u-now .cm-due { background: #e5484d; color: #fff; }
-.cool-msg.u-soon .cm-due { background: #f8b26a; }
+.cool-msg.u-soon .cm-due { background: #f8b26a; color: #2b2b2b; }
 
-.cool-msg.cs-skipped { opacity: .5; }
-.cool-msg.cs-skipped:hover { opacity: .85; }
+.cool-msg.cs-skipped { opacity: .75; }
+.cool-msg.cs-skipped:hover { opacity: 1; }
 .cool-msg.cs-top { border-color: var(--main); }
-.cs-tag { margin-left: 5px; padding: 0 4px; border-radius: 4px; font-size: 10px; background: var(--soft); color: var(--muted); }
+.cs-tag { margin-left: 5px; padding: 0 4px; border-radius: 4px; font-size: var(--fs-cap, 12px); background: var(--soft); color: var(--muted); }
 .cs-tag.top { background: var(--main); color: var(--main-text, #fff); }
 
 #csToast {
-  display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; margin-bottom: 6px;
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: var(--fs-sm, 13px); margin-bottom: 6px;
   padding: 5px 8px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line);
 }
 
 /* 자세히 창: 분류 단추가 ☆·+ 할 일을 대신함 */
 #coolDetail .cd-btns .cs-dup { display: none; }
-.cs-detail { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12px; }
+.cs-detail { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: var(--fs-sm, 13px); }
 .cs-detail { gap: 3px; }
 .cs-detail .small { padding-left: 5px; padding-right: 5px; } /* 분류 여섯 개가 한 줄에 */
 .cs-detail .cs-label { color: var(--muted); margin-right: 2px; }
-.cs-detail button.on { background: var(--main); color: var(--main-text, #fff); border-color: var(--main); }
+.cs-detail button.on { background: var(--on); color: var(--on-text); border-color: var(--on); }
 
 /* 설정 */
 .cs-rules-row { align-items: flex-start; }
 #csRules { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
-.cs-rule { font-size: 11px; padding: 1px 2px 1px 6px; border-radius: 10px; background: var(--soft); }
-.cs-rule.top { background: var(--accent); color: #333; }
+.cs-rule { font-size: var(--fs-cap, 12px); padding: 1px 2px 1px 6px; border-radius: 10px; background: var(--soft); }
+.cs-rule.top { background: var(--accent); color: var(--accent-text); }

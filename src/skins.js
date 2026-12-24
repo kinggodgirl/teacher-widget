@@ -17,7 +17,7 @@
     },
     sky: {
       name: '하늘 물방울',
-      vars: { main: '#86c9e6', mainText: '#ffffff', accent: '#ffe7a0', text: '#2d4a5a', muted: '#7d9fb0',
+      vars: { main: '#86c9e6', mainText: '#17394a', accent: '#ffe7a0', text: '#23404f', muted: '#7d9fb0',
         line: '#c3e4f2', bg: '#e9f7fd', soft: '#dbf2fb', today: '#f4fbff' },
       pattern: 'radial-gradient(circle, rgba(255,255,255,.95) 2.5px, transparent 3.2px)',
       patternSize: '16px 16px',
@@ -70,6 +70,40 @@
   const VAR_NAMES = { main: '--main', mainText: '--main-text', accent: '--accent', text: '--text', muted: '--muted',
     line: '--line', bg: '--bg', soft: '--soft', today: '--today' };
 
+  // ---------- 읽히는 진하기 ----------
+  // 스킨마다 바탕이 달라서, 흐린 글씨와 강조 글씨는 바탕과의 대비를 재서 모자라면 글씨 색 쪽으로 당깁니다.
+  const parse = (c) => {
+    const s = String(c).trim();
+    if (s[0] === '#') {
+      const h = s.length === 4 ? s.slice(1).replace(/./g, '$&$&') : s.slice(1);
+      return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).concat(1);
+    }
+    const n = (s.match(/[\d.]+/g) || [0, 0, 0]).map(Number);
+    return [n[0], n[1], n[2], n[3] ?? 1];
+  };
+  const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);
+  const lum = (c) => {
+    const [r, g, b] = c.map((v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)]; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const toHex = (c) => '#' + c.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+  // color 를 text 쪽으로 조금씩 섞어 grounds 모두와 min 이상 벌어지는 첫 색
+  function readable(color, text, grounds, min) {
+    const [a, b] = [parse(color), parse(text)];
+    for (let k = 0; k < 1; k += 0.05) {
+      const c = [0, 1, 2].map((i) => a[i] * (1 - k) + b[i] * k);
+      if (grounds.every((g) => contrast(c, g) >= min)) return toHex(c);
+    }
+    return toHex(b);
+  }
+  // 색칠한 칸 위의 글씨: 스킨 글씨 색이 읽히면 그대로, 아니면 검정·흰색 가운데 또렷한 쪽
+  function textOn(fill, text, ground) {
+    const f = over(parse(fill), ground);
+    if (contrast(parse(text), f) >= 7) return text;
+    return ['#1f1f1f', '#ffffff'].sort((x, y) => contrast(parse(y), f) - contrast(parse(x), f))[0];
+  }
+
   function apply(skin) {
     const s = { ...DEFAULT_SKIN, ...skin };
     const p = PRESETS[s.preset] || PRESETS.green;
@@ -78,6 +112,24 @@
     for (const [k, css] of Object.entries(VAR_NAMES)) root.setProperty(css, vars[k]);
     const alpha = s.panelAlpha ?? p.panelAlpha;
     root.setProperty('--panel', `rgba(${p.panel},${alpha})`);
+    const bg = parse(vars.bg);
+    const panel = over([...p.panel.split(',').map(Number), alpha], bg);
+    const grounds = [bg, panel, over(parse(vars.soft), bg)];
+    // 막대 색: 막대 글씨가 안 읽히면 막대를 조금 더 진하게(글씨가 어두우면 더 밝게)
+    const main = readable(vars.main, lum(parse(vars.mainText)) > 0.4 ? '#000000' : '#ffffff', [parse(vars.mainText)], 4.5);
+    vars.main = main;
+    root.setProperty('--main', main);
+    const dark = lum(bg) < 0.2;
+    root.setProperty('--danger-ink', readable(dark ? '#ff8f80' : '#c8372d', vars.text, grounds, 4.5));
+    root.setProperty('--warn-ink', readable(dark ? '#ffb65c' : '#c46f17', vars.text, grounds, 4.5));
+    root.setProperty('--sat-ink', readable(dark ? '#8fb4ff' : '#3a6fd0', vars.text, grounds, 4.5));
+    // 켜진 탭·단추: 어두운 스킨은 막대 색이 바탕에 묻혀서 밝은 판으로 바꿈
+    root.setProperty('--on', dark ? toHex(over([...parse(vars.text).slice(0, 3), 0.88], bg)) : main);
+    root.setProperty('--on-text', dark ? toHex(bg) : vars.mainText);
+    if (dark) root.setProperty('--ctl', toHex(over([...parse(vars.text).slice(0, 3), 0.1], bg))); else root.removeProperty('--ctl');
+    root.setProperty('--muted', readable(vars.muted, vars.text, grounds, 5.5));
+    root.setProperty('--ink', readable(vars.main, vars.text, grounds, 5.5));
+    root.setProperty('--accent-text', textOn(vars.accent, vars.text, panel));
     root.setProperty('--radius', `${p.radius}px`);
     root.setProperty('--font', fontCss(s.font));
     if (s.bgImage) {
@@ -96,5 +148,5 @@
   // 지금 보이는 색 (프리셋 + 사용자 변경)
   const colorsOf = (skin) => ({ ...(PRESETS[skin.preset] || PRESETS.green).vars, ...skin.custom });
 
-  window.Skins = { PRESETS, FONTS, DEFAULT_SKIN, apply, colorsOf, fontCss, cssFamily, LOCAL };
+  window.Skins = { PRESETS, FONTS, DEFAULT_SKIN, apply, colorsOf, fontCss, cssFamily, LOCAL, readable, textOn, contrast, parse };
 })();

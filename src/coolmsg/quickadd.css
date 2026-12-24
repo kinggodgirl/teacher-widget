@@ -1,38 +1,38 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body {
-  font: 13px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: #2b2b2b;
+  font: 14px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: #2b2b2b;
   background: #fff; border: 2px solid #2f5d50; border-radius: 8px; overflow: hidden;
 }
 form { padding: 10px 12px; }
 .head { font-weight: 700; color: #2f5d50; margin-bottom: 8px; -webkit-app-region: drag; user-select: none; }
-#src { font-weight: 400; color: #8a8372; font-size: 12px; margin-left: 4px; }
-#text { width: 100%; font: inherit; font-size: 14px; padding: 7px 8px; border: 1px solid #d8d2c2; border-radius: 6px; }
+#src { font-weight: 400; color: #666051; font-size: 13px; margin-left: 4px; }
+#text { width: 100%; font: inherit; font-size: 15px; padding: 7px 8px; border: 1px solid #aaa28e; border-radius: 6px; }
 .row { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
 .sp { flex: 1; }
-input[type=date] { font: inherit; padding: 3px 4px; border: 1px solid #d8d2c2; border-radius: 4px; }
-button { font: inherit; padding: 5px 10px; border: 1px solid #d8d2c2; border-radius: 6px; background: #f6f3ec; cursor: pointer; }
+input[type=date] { font: inherit; padding: 3px 4px; border: 1px solid #aaa28e; border-radius: 4px; }
+button { font: inherit; padding: 5px 10px; border: 1px solid #aaa28e; border-radius: 6px; background: #f6f3ec; cursor: pointer; }
 button.primary { background: #2f5d50; color: #fff; border-color: #2f5d50; }
-button.link { border: 0; background: none; color: #8a8372; text-decoration: underline; padding: 0 2px; }
-details { margin-top: 8px; color: #8a8372; }
+button.link { border: 0; background: none; color: #666051; text-decoration: underline; padding: 0 2px; }
+details { margin-top: 8px; color: #666051; }
 pre { white-space: pre-wrap; font: inherit; max-height: 120px; overflow: auto; background: #faf8f3; padding: 6px; margin: 4px 0 0; border-radius: 4px; color: #2b2b2b; }
 /* 담임(조종례) 표시 */
 #hrBox { display: flex; align-items: center; gap: 3px; margin-left: 6px; cursor: pointer; }
 #hr { margin: 0; accent-color: #2f5d50; }
 /* 마감일 단추 줄 */
-.lbl { color: #8a8372; font-size: 12px; }
-#dueText { color: #2f5d50; font-size: 12px; font-weight: 700; }
-.dq-b { padding: 5px 8px; font-size: 12px; }
+.lbl { color: #666051; font-size: 13px; }
+#dueText { color: #2f5d50; font-size: 13px; font-weight: 700; }
+.dq-b { padding: 5px 7px; font-size: 12px; }
 /* 할 일 ↔ 일정 */
 .head { display: flex; align-items: center; }
 #src { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #kind { display: flex; flex: none; -webkit-app-region: no-drag; }
 #kind[hidden] { display: none; }
-#kind button { padding: 3px 10px; font-size: 12px; }
+#kind button { padding: 3px 10px; font-size: 13px; }
 #kind button:first-child { border-radius: 6px 0 0 6px; }
 #kind button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
 #kind button.on { background: #2f5d50; color: #fff; border-color: #2f5d50; font-weight: 700; }
 body.event .for-todo, body:not(.event) .for-event { display: none !important; }
 .lbl { flex: none; }
-input[type=time], #place { font: inherit; padding: 4px 6px; border: 1px solid #d8d2c2; border-radius: 6px; }
+input[type=time], #place { font: inherit; padding: 4px 6px; border: 1px solid #aaa28e; border-radius: 6px; }
 #place { flex: 1; min-width: 0; }

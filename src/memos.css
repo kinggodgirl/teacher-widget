@@ -1,7 +1,7 @@
 /* 메모 탭: 스티커 메모 여러 장 (memos.js) */
 #memo.on { display: block; height: auto; }
 .mm-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.mm-count { color: var(--muted); font-size: 11px; }
+.mm-count { color: var(--muted); font-size: var(--fs-cap, 12px); }
 .mm-empty { color: var(--muted); text-align: center; padding: 16px 6px; background: var(--panel); border-radius: var(--radius); margin: 0; }
 .mm-board { columns: 150px; column-gap: 8px; }
 .mm-note {
@@ -11,10 +11,10 @@
 .mm-note.pin { box-shadow: 0 0 0 2px var(--mm-bar), 0 3px 8px rgba(0,0,0,.15); }
 .mm-bar { display: flex; align-items: center; gap: 1px; background: var(--mm-bar); padding: 1px 3px; min-height: 20px; }
 .mm-sp { flex: 1; }
-.mm-b { border: 0; background: none; padding: 0 3px; font-size: 11px; line-height: 18px; opacity: .35; color: #333; }
-.mm-note:hover .mm-b, .mm-b.on { opacity: .9; }
+.mm-b { border: 0; background: none; padding: 0 3px; font-size: var(--fs-cap, 12px); line-height: 18px; opacity: .65; color: #333; }
+.mm-note:hover .mm-b, .mm-b.on { opacity: 1; }
 .mm-b:hover { opacity: 1; }
-.mm-when { font-size: 9px; color: rgba(0,0,0,.45); margin-right: 2px; white-space: nowrap; }
+.mm-when { font-size: 11px; color: rgba(0,0,0,.72); margin-right: 2px; white-space: nowrap; }
 .mm-palette { display: flex; gap: 4px; padding: 5px 6px 0; flex-wrap: wrap; }
 .mm-sw { width: 18px; height: 18px; border-radius: 50%; border: 2px solid; padding: 0; }
 .mm-sw.on { outline: 2px solid #555; outline-offset: 1px; }
@@ -22,4 +22,4 @@
   display: block; width: 100%; min-height: 70px; resize: none; border: 0; outline: none; background: transparent;
   padding: 6px 8px 8px; font: inherit; line-height: 1.5; color: #333; overflow: auto;
 }
-.mm-note textarea::placeholder { color: rgba(0,0,0,.35); }
+.mm-note textarea::placeholder { color: rgba(0,0,0,.6); }

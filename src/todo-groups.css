@@ -4,7 +4,7 @@
 #list li.tg-head b { font-weight: 700; }
 #list li.tg-head i { font-style: normal; }
 #list li.tg-today b { color: var(--ink); }
-#list li.tg-over b { color: var(--danger); }
+#list li.tg-over b { color: var(--danger-ink); }
 #list li.tg-head .tg-act { margin-left: auto; padding: 2px 8px; font-size: var(--fs-cap); }
 
 #list li { position: relative; }
