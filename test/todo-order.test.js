@@ -33,4 +33,10 @@ for (let i = 0; i < 200; i++) { l = move(l, 2, 1); assert.strictEqual(order(l), 
 // 맨 아래로 옮긴 뒤 새로 적은 일은 그 아래
 l = move([it(1, d), it(2, d)], 0, 1);
 assert.strictEqual(order([...l, it(3, d)]), '2 1 3');
+// 품의: 같은 마감일 안에서 먼저 모이고, 마감이 다르거나 ★면 섞이지 않음. 끌기도 품의끼리만
+const p = (n, due, more) => it(n, due, { text: `[품의] ${n}`, ...more });
+assert.strictEqual(order([it(1, d), p(2, d), it(3, d), p(4, d), p(5, '2026-12-23'), it(6, '2026-12-21')]), '6 [품의] 2 [품의] 4 1 3 [품의] 5');
+assert.strictEqual(order([it(1, d, { fav: true }), p(2, d, { fav: true })]), '1 [품의] 2');
+assert.notStrictEqual(O.bucket(p(1, d)), O.bucket(it(1, d)));
+assert.strictEqual(O.bucket(p(1, d)), O.bucket(p(2, d)));
 console.log('ok');

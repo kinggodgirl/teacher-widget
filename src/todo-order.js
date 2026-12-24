@@ -1,17 +1,19 @@
 // 할 일 순서 규칙 (화면 없이 계산만. 할 일 탭·오늘 화면이 함께 씀)
 // - ★ 자주 하는 일이 맨 위, 그다음 마감 빠른 순, 마감 없는 일은 맨 뒤.
 // - 마감이 같은 일끼리는 적은 순서. 끌어서 옮긴 일은 그 자리의 순번(ord)을 따릅니다.
+// - 마감이 같으면 품의(제목에 '품의')끼리 먼저 모으고, 끌기도 품의는 품의끼리만 됩니다. (2026-12-25)
 // 폰(phone/app.js 의 byOrder)에도 같은 규칙이 있으니 고칠 때 함께 고쳐야 합니다.
 (function (root) {
   // 번호(id)는 적은 시각: Date.now() 또는 Date.now()*1000+난수(폰, 번호 다시 붙인 옛 자료)
   const born = (x) => (typeof x.id !== 'number' ? 0 : x.id > 1e14 ? x.id / 1000 : x.id);
   const rank = (x) => (Number.isFinite(x.ord) ? x.ord : born(x));
-  // 끌어서 순서를 바꿀 수 있는 묶음: ★끼리, 같은 마감일끼리
-  const bucket = (x) => (x.fav ? '★' : x.due || '');
+  // 끌어서 순서를 바꿀 수 있는 묶음: ★끼리, 같은 마감일의 품의끼리, 나머지끼리
+  const pum = (x) => String(x.text || '').includes('품의');
+  const bucket = (x) => (x.fav ? '★' : `${x.due || ''}${pum(x) ? '품의' : ''}`);
   const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
   function compare(a, b) {
     if (!a.fav !== !b.fav) return a.fav ? -1 : 1;
-    if (!a.fav) { const d = cmp(a.due || '9999', b.due || '9999'); if (d) return d; }
+    if (!a.fav) { const d = cmp(a.due || '9999', b.due || '9999'); if (d) return d; if (pum(a) !== pum(b)) return pum(a) ? -1 : 1; }
     return rank(a) - rank(b);
   }
 

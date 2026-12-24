@@ -207,10 +207,11 @@
     }
     return list;
   }
-  // 할 일 순서: ★ → 마감 빠른 순 → 적은 순서(PC에서 끌어 옮겼으면 ord). PC src/todo-order.js 의 compare 와 같은 규칙
+  // 할 일 순서: ★ → 마감 빠른 순 → 품의끼리 먼저 → 적은 순서(PC에서 끌어 옮겼으면 ord). PC src/todo-order.js 의 compare 와 같은 규칙
   const rank = (x) => (Number.isFinite(x.ord) ? x.ord : typeof x.id !== 'number' ? 0 : x.id > 1e14 ? x.id / 1000 : x.id);
+  const pum = (x) => String(x.text || '').includes('품의');
   const byOrder = (a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0)
-    || (a.fav ? 0 : (a.due || '9999').localeCompare(b.due || '9999')) || rank(a) - rank(b);
+    || (a.fav ? 0 : (a.due || '9999').localeCompare(b.due || '9999') || (pum(b) ? 1 : 0) - (pum(a) ? 1 : 0)) || rank(a) - rank(b);
   const visible = (x) => x.gtd !== 'some' && !(x.gtd === 'wait' && x.due && x.due > todayStr());
   // compact: 오늘 화면의 할 일 카드 안에 넣는 작은 칸(적을 때만 마감 단추가 보임)
   function addBox(compact) {

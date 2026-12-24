@@ -7,7 +7,7 @@ const now = new Date(2026, 11, 24, 10, 0); // 목요일
 // 품의를 올리는 일인지, 무엇을 사는지
 for (const [t, want] of [
   ['과학실 물품 품의', '과학실 물품'], ['복사용지 품의 올리기', '복사용지'], ['금요일까지 체육대회 상품 품의서 작성', '체육대회 상품'],
-  ['품의: 토너', '토너'], ['품의하기', ''], ['간식 품의 결재 올리기', '간식'],
+  ['품의: 토너', '토너'], ['품의하기', ''], ['[품의] 간식', '간식'], ['[품의] 간식 품의', '간식'], ['[품의]', ''], ['[품의] 간식 결제', null], ['간식 품의 결재 올리기', '간식'],
   ['과학실 물품 구입', null], ['품의서 양식 받기', null], ['품의한 물건 배송 확인', null], ['품의 결재 기다림', null], ['', null],
 ]) assert.strictEqual(P.subject(t), want, t);
 
@@ -16,8 +16,8 @@ const check = (list, x) => { x.done = true; return F.settle(list, now).list; };
   let list = [{ id: 100, text: '과학실 물품 품의', done: false }];
   assert.strictEqual(F.settle(list, now).changed, false);
   for (const [text, gtd, who, due] of [
-    ['과학실 물품 결재 기다림', 'wait', '결재', '2026-12-28'], ['과학실 물품 결제', undefined, undefined, '2026-12-24'],
-    ['과학실 물품 배송 기다림', 'wait', '배송', '2026-12-28'], ['과학실 물품 배송 후 운반', undefined, undefined, '2026-12-24'],
+    ['[품의] 과학실 물품 결재 기다림', 'wait', '결재', '2026-12-28'], ['[품의] 과학실 물품 결제', undefined, undefined, '2026-12-24'],
+    ['[품의] 과학실 물품 배송 기다림', 'wait', '배송', '2026-12-28'], ['[품의] 과학실 물품 배송 후 운반', undefined, undefined, '2026-12-24'],
   ]) {
     const n = list.length; const last = list.at(-1);
     list = check(list, last);
@@ -41,7 +41,7 @@ const check = (list, x) => { x.done = true; return F.settle(list, now).list; };
     assert.strictEqual(p.text, text);
     let list = check([p], p);
     list = check(list, list[1]);
-    assert.strictEqual(list[2].text, '간식 직접 가서 결제');
+    assert.strictEqual(list[2].text, '[품의] 간식 직접 가서 결제');
     assert.strictEqual(check(list, list[2]).length, 3);
   }
 }
@@ -52,10 +52,12 @@ const check = (list, x) => { x.done = true; return F.settle(list, now).list; };
   const pay = list[2];
   assert.ok(P.canPick(pay) && !P.wayOf(pay));
   P.setWay(pay, 'visit');
-  assert.deepStrictEqual([pay.text, P.after(pay)], ['간식 직접 가서 결제', null]);
+  assert.deepStrictEqual([pay.text, P.after(pay)], ['[품의] 간식 직접 가서 결제', null]);
   P.setWay(pay, 'online');
+  assert.strictEqual(pay.text, '[품의] 간식 결제');
+  for (const t of ['학생 간식 결제', '[품의] 학생 간식 결제']) { pay.text = t; assert.strictEqual(P.after(pay).text, '[품의] 학생 간식 배송 기다림'); }
   pay.text = '학생 간식 결제';
-  assert.strictEqual(P.after(pay).text, '학생 간식 배송 기다림');
+  assert.strictEqual(P.after(pay).text, '[품의] 학생 간식 배송 기다림');
 }
 { // 체크를 풀면 도로 들어가고, 이미 손댄 단계는 남음. 다시 체크해도 겹치지 않음
   const p = { id: 1, text: '토너 품의', done: false };
@@ -86,4 +88,8 @@ const check = (list, x) => { x.done = true; return F.settle(list, now).list; };
   assert.strictEqual((list = F.settle(list, now).list).length, 2);
   assert.strictEqual(check(list, p).length, 3);
 }
+// 이름 없는 품의, 1.44.0에서 [품의] 없이 나온 단계
+assert.strictEqual(P.after({ text: '품의하기' }).text, '[품의] 결재 기다림');
+assert.strictEqual(P.after({ text: '품의 결재 기다림', pum: { s: 'ask', b: '' } }).text, '[품의] 결제');
+assert.strictEqual(P.after({ text: '토너 결재 기다림', pum: { s: 'ask', b: '토너' } }).text, '[품의] 토너 결제');
 console.log('pumui ok');
