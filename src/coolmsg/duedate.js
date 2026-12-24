@@ -212,7 +212,7 @@
     return { label: `D-${diff}`, cls: diff <= 3 ? 'soon' : '', diff };
   }
 
-  const api = { parseDue, parseDueInfo, suggestTitle, dday, learn, useModel, learnedWords, _candidates: candidates, _findAll: findAll };
+  const api = { parseDue, parseDueInfo, suggestTitle, dday, learn, useModel, learnedWords, _candidates: candidates, _findAll: findAll, _features: featuresOf };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.DueDate = api;
 })(typeof window !== 'undefined' ? window : globalThis);

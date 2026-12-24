@@ -32,7 +32,7 @@ function init({ getWin, getData, saveData }) {
     });
     quickWin.loadFile(path.join(__dirname, 'quickadd.html'));
     quickWin.webContents.once('did-finish-load', () => {
-      quickWin.webContents.send('quick:init', { ...payload, periods: settings().times || null }); // periods: '6교시'를 시각으로
+      quickWin.webContents.send('quick:init', { ...payload, periods: settings().times || null, eventModel: getData().eventModel || null }); // 일정 뽑기: '6교시'를 시각으로, 고쳐서 배운 것
       quickWin.show(); quickWin.focus();
     });
     quickWin.on('blur', () => { /* 다른 창을 눌러도 바로 닫지 않음: 원문을 다시 보며 고칠 수 있게 */ });
