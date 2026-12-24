@@ -59,9 +59,18 @@
       if (it && (it.done || kindOf(it) !== 'wait')) { b.textContent = it.done ? '답 받음' : '할 일에 있음'; b.disabled = true; }
       b.addEventListener('click', () => { if (it) { state.checklist = state.checklist.filter((x) => x !== it); changed(); } else wait(m); });
       acts.append(b);
+      let tidy = null;
+      if (m.files?.length && window.Filing?.sent) {
+        const t = el('button', 'small', '보낸 파일 정리');
+        t.title = '내 PC에 있는 보낸 파일의 이름을 정리해 업무 폴더에 남겨요. 상대가 받은 파일은 그대로예요';
+        tidy = el('div', 'fl-sent'); tidy.hidden = true;
+        t.addEventListener('click', () => { tidy.hidden = !tidy.hidden; if (!tidy.hidden) window.Filing.sent(tidy, m.key); });
+        acts.append(t);
+      }
       card.append(head, el('div', 'cm-title', m.title || DueDate.suggestTitle('', m.text)), text);
       if (it && !b.disabled && it.due) card.append(el('div', 'cm-wait', `기다림에 넣었어요. ${DueQuick.label(it.due)}에 오늘 화면에 떠요.`));
       card.append(acts);
+      if (tidy) card.append(tidy);
       return card;
     }));
   }

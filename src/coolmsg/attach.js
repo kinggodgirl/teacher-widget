@@ -71,7 +71,7 @@ function init({ getWin, getData, saveData }) {
   }
 
   // ---------- 업무 폴더에 넣은 기록 ----------
-  // data.json coolmsgFiled: [{ k: 쪽지 번호, i: 첨부 순서, dir: 폴더 이름, to: 넣은 파일, moved }]
+  // data.json coolmsgFiled: [{ k: 쪽지 번호, i: 첨부 순서, dir: 업무 폴더 이름, to: 넣은 파일, moved, folder: 여러 개를 묶은 폴더 }]
   const filedOf = (key, idx) => (getData().coolmsgFiled || []).filter((x) => x.k === Number(key) && x.i === Number(idx) && fs.existsSync(x.to));
   function remember(rec) {
     const d = getData();
@@ -81,7 +81,35 @@ function init({ getWin, getData, saveData }) {
   }
   // 옮긴 파일은 월 폴더에 없으니 넣은 자리에서 찾음
   const find = (dirs, key, idx, f) => filedOf(key, idx).find((x) => x.moved)?.to || locate(dirs, f.name, f.size);
+  // 작업본: 이 첨부를 마지막으로 넣은 파일. 이름이 바뀌었거나 지워져 없을 수도 있음(ok: false)
+  function workOf(key, idx) {
+    const rec = (getData().coolmsgFiled || []).filter((x) => x.k === Number(key) && x.i === Number(idx)).pop();
+    return rec ? { ...rec, ok: fs.existsSync(rec.to) } : null;
+  }
+  // 이 쪽지의 첨부를 넣은 폴더들 (업무 폴더마다 하나, 마지막에 넣은 것 먼저). 묶음 폴더면 그 폴더
+  function filedPlaces(key) {
+    const out = new Map();
+    for (const x of (getData().coolmsgFiled || []).filter((y) => y.k === Number(key)).reverse()) {
+      const folder = x.folder || path.dirname(x.to);
+      if (!isDir(folder)) continue;
+      const old = out.get(x.dir);
+      if (!old) out.set(x.dir, { dir: x.dir, folder, files: [x.to] });
+      else if (old.folder === folder) old.files.push(x.to);
+    }
+    return [...out.values()].map((x) => ({ ...x, label: path.basename(x.folder) }));
+  }
+  const placeList = (key) => filedPlaces(key).map(({ dir, label }) => ({ dir, label })); // 화면에는 이름만
+  function openPlace(key, dir) {
+    const p = filedPlaces(key).find((x) => x.dir === dir);
+    if (!p) return { ok: false, error: '넣은 폴더를 찾지 못했어요. 폴더가 옮겨졌거나 이름이 바뀌었을 수 있어요.' };
+    const one = p.files.length === 1 && p.label === p.dir && fs.existsSync(p.files[0]);
+    if (one) shell.showItemInFolder(p.files[0]); else shell.openPath(p.folder); // 업무 폴더에 바로 넣은 한 개면 그 파일을 골라 보여 줌
+    return { ok: true };
+  }
   const deptOf = (sender) => (getData().coolmsgDept || {})[sender] || '';
+
+  const folderOf = (r) => { const p = FileName.guessFolder(r.title); return { ...p, dept: deptOf(r.sender) || p.dept }; };
+  const partsOf = (name, r) => ({ ...FileName.guess(name, { title: r.title }), dept: deptOf(r.sender) || FileName.guessFolder(r.title).dept });
 
   function detail(key) {
     const r = reader.readOne(key, { customDir: memoDir() });
@@ -91,11 +119,12 @@ function init({ getWin, getData, saveData }) {
     const roles = filing.roles(work && work.yearDir);
     const files = r.files.map((f, i) => {
       const done = filedOf(key, i);
-      return { name: f.name, size: f.size, found: !!find(dirs, key, i, f), parts: { ...FileName.guess(f.name), dept: deptOf(r.sender) },
+      return { name: f.name, size: f.size, found: !!find(dirs, key, i, f) || !!workOf(key, i)?.ok, work: workOf(key, i)?.dir || '', parts: partsOf(f.name, r),
         filed: done.map((x) => x.dir), moved: done.some((x) => x.moved) };
     });
     return { ok: true, key: r.key, title: r.title, sender: r.sender, date: r.date, rich: !!r.html,
       doc: frameDoc(r.html || textToHtml(r.text)), files, filesDir: dirs[0] || null,
+      places: placeList(key), folder: folderOf(r),
       roles, year: work ? path.basename(work.yearDir) : '', depts: [...new Set(Object.values(getData().coolmsgDept || {}))] };
   }
 
@@ -110,7 +139,7 @@ function init({ getWin, getData, saveData }) {
     const p = find(dirs, key, idx, f);
     if (!p) return { error: `'${f.name}' 파일이 아직 이 컴퓨터에 없어요.`, missing: true, file: f, count: r.files.length };
     // 이름은 같은데 크기가 다르면 예전에 받은 다른 판이거나 선생님이 고친 파일일 수 있어 화면에서 알림
-    return { path: p, date: r.date, sender: r.sender, warn: f.size && fs.statSync(p).size !== f.size ? '쪽지의 첨부와 크기가 다른 같은 이름 파일이에요. 고치신 파일이거나 예전 파일일 수 있어요.' : '' };
+    return { path: p, date: r.date, sender: r.sender, title: r.title, warn: f.size && fs.statSync(p).size !== f.size ? '쪽지의 첨부와 크기가 다른 같은 이름 파일이에요. 고치신 파일이거나 예전 파일일 수 있어요.' : '' };
   }
 
   // 아직 없는 파일이면 쿨메신저가 받게 한 뒤 엶. 같은 파일을 연달아 눌러도 한 번만 받음
@@ -135,28 +164,52 @@ function init({ getWin, getData, saveData }) {
     return r;
   }
   // 받아서(이미 있으면 그대로) 업무 폴더 바로 아래에 정리한 이름으로 복사. move 면 옮김(학생 개인정보)
+  // folder(칸별 글)가 있으면 그 이름의 폴더를 만들어 그 안에 넣음 (첨부가 여러 개인 쪽지. 화면이 하나씩 차례로 부름)
   // roleDir 은 지금 있는 업무 폴더 이름일 때만 받음 (화면이 임의의 자리에 쓸 수 없게)
   async function fileTo(key, idx, roleDir, opts) {
-    const { parts, move, deptTyped } = opts || {};
+    const { parts, folder, move, deptTyped } = opts || {};
     const work = places(coolDownPath());
     if (!work || !filing.roles(work.yearDir).some((x) => x.dir === roleDir)) return { ok: false, error: '업무 폴더를 찾지 못했어요. 쪽지를 다시 열어 주세요.' };
-    const r = await ensureFile(key, idx);
+    let r = await ensureFile(key, idx);
     if (!r.path) return { ok: false, ...r };
     if (move && r.warn) return { ok: false, error: `${r.warn} 원본을 잘못 옮기지 않으려고 멈췄어요.` };
-    const at = new Date(r.date || NaN);
-    const p = parts || { ...FileName.guess(fileName(key, idx)), dept: deptOf(r.sender) };
+    const got = new Date(r.date || NaN);
+    const date = isNaN(got) ? new Date() : got;
+    const p = parts || partsOf(fileName(key, idx), r);
+    const role = path.join(work.yearDir, roleDir);
+    let into = role;
     try {
       const prev = filedOf(key, idx).find((x) => x.dir === roleDir);
-      const c = filing.put(r.path, path.join(work.yearDir, roleDir), p, { date: isNaN(at) ? new Date() : at, move: !!move, prev: prev && prev.to });
-      remember({ k: Number(key), i: Number(idx), dir: roleDir, to: c.path, moved: !!move || path.dirname(r.path) === path.dirname(c.path) || undefined });
-      if (parts && deptTyped) rememberDept(r.sender, FileName.field(parts.dept, 20));
+      if (folder) into = folderFor(key, roleDir, role, { ...folder, type: '', asIs: '' }, date);
+      if (!fs.existsSync(r.path)) r = fileOf(key, idx); // 폴더 이름이 바뀌어 옮겨 둔 파일의 자리도 바뀜
+      const mv = !!move || !!(prev && prev.moved); // 전에 옮긴 파일을 같은 업무 폴더 안에서 다시 넣으면 역시 옮김
+      const c = filing.put(r.path, into, p, { date, move: mv, prev: prev ? prevPath(key, idx, roleDir) : '' });
+      remember({ k: Number(key), i: Number(idx), dir: roleDir, to: c.path, moved: mv || undefined, folder: folder ? into : undefined });
+      if (deptTyped) rememberDept(r.sender, FileName.field((folder || p).dept, 20));
       // 같은 파일이 다른 폴더(예전 기본·중요 등)에도 있으면 알림만 함
       const also = move && !c.left ? locate(filesDirs(), fileName(key, idx), fs.statSync(c.path).size) : null;
       const twin = also && filing.same(also, c.path) ? also : null;
-      const warn = c.left ? '원본을 지우지 못해 원래 자리에도 남아 있어요. 파일이 열려 있으면 닫고 다시 눌러 주세요.'
+      const warn = c.left === 'differs' ? '넣은 파일을 이미 고치셔서 원본과 내용이 달라요. 원본은 지우지 않고 월 폴더에 두었어요.'
+        : c.left ? '원본을 지우지 못해 원래 자리에도 남아 있어요. 파일이 열려 있으면 닫고 다시 눌러 주세요.'
         : twin ? `같은 파일이 ${path.relative(work.root, path.dirname(twin))}에도 남아 있어요.` : r.warn;
-      return { ok: true, already: c.already, moved: !!move, where: roleDir, name: path.basename(c.path), warn };
-    } catch (e) { return { ok: false, error: `${roleDir}에 넣지 못했어요: ${e.message}` }; }
+      return { ok: true, already: c.already, moved: !!move, where: folder ? path.join(roleDir, path.basename(into)) : roleDir, name: path.basename(c.path), warn };
+    } catch (e) {
+      if (into !== role) { try { fs.rmdirSync(into); } catch { /* 비어 있지 않으면 그대로 */ } }
+      return { ok: false, error: `${roleDir}에 넣지 못했어요: ${e.message}` };
+    }
+  }
+  const prevPath = (key, idx, roleDir) => filedOf(key, idx).find((x) => x.dir === roleDir)?.to || '';
+  // 이 쪽지의 묶음 폴더. 이름이 바뀌었으면 폴더 이름을 바꾸고 기록도 따라감
+  function folderFor(key, roleDir, role, parts, date) {
+    const d = getData();
+    const mine = (d.coolmsgFiled || []).filter((x) => x.k === Number(key) && x.dir === roleDir && x.folder && fs.existsSync(x.folder));
+    const cur = mine.length ? mine[mine.length - 1].folder : '';
+    const now = filing.folder(role, parts, { date, cur });
+    if (cur && now !== cur) {
+      d.coolmsgFiled = d.coolmsgFiled.map((x) => (x.folder === cur ? { ...x, folder: now, to: path.join(now, path.basename(x.to)) } : x));
+      saveData(d);
+    }
+    return now;
   }
   const fileName = (key, idx) => reader.readOne(key, { customDir: memoDir() }).files?.[Number(idx)]?.name || '';
   // 보낸 사람의 부서: 한 번 적으면 다음 쪽지부터 채워 둠 (비우면 잊음)
@@ -167,17 +220,32 @@ function init({ getWin, getData, saveData }) {
     if (dept) all[sender] = dept; else delete all[sender];
     d.coolmsgDept = all; saveData(d);
   }
-  async function openFile(key, idx) {
+  // 업무 폴더에 넣은 첨부는 작업본을 엶. 작업본이 그 자리에 없으면, 원본을 대신 열어 거기에 고치게 되지 않도록 폴더를 엶
+  async function openFile(key, idx, { original = false } = {}) {
+    const w = original ? null : workOf(key, idx);
+    if (w && w.ok) {
+      const err = await shell.openPath(w.to);
+      return err ? { ok: false, error: err } : { ok: true, work: w.dir };
+    }
+    if (w && openPlace(key, w.dir).ok) {
+      return { ok: false, moved: true, error: `${w.dir}에 넣은 파일의 이름이나 자리가 바뀐 것 같아 폴더를 열었어요.` };
+    }
     const r = await ensureFile(key, idx);
     if (!r.path) return { ok: false, ...r };
     const err = await shell.openPath(r.path);
     return err ? { ok: false, error: err } : { ok: true, warn: r.warn };
   }
 
+  require('../filing/sent-main').init({ ipcMain, getData, saveData, memoDir });
+
   ipcMain.handle('coolmsg:detail', (_e, key) => detail(key));
-  ipcMain.handle('coolmsg:openFile', (_e, key, idx) => openFile(key, idx));
+  ipcMain.handle('coolmsg:openFile', (_e, key, idx, opts) => openFile(key, idx, { original: !!(opts && opts.original) }));
+  ipcMain.handle('coolmsg:places', (_e, key) => placeList(key));
+  ipcMain.handle('coolmsg:openPlace', (_e, key, dir) => openPlace(key, dir));
   ipcMain.handle('coolmsg:fileTo', (_e, key, idx, role, opts) => fileTo(key, idx, role, opts));
   ipcMain.handle('coolmsg:revealFile', (_e, key, idx) => {
+    const w = workOf(key, idx);
+    if (w && w.ok) { shell.showItemInFolder(w.to); return { ok: true }; }
     const r = fileOf(key, idx);
     if (r.path) { shell.showItemInFolder(r.path); return { ok: true }; }
     const dir = filesDir();
@@ -208,7 +276,10 @@ function init({ getWin, getData, saveData }) {
   const fmtSize = (n) => (!n ? '' : n >= 1048576 ? `${(n / 1048576).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`);
   function viewerDoc(d) {
     const when = d.date ? new Date(d.date).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }) : '';
-    const files = d.files.map((f, i) => `<a class="f${f.found ? '' : ' miss'}" href="twfile:${i}" title="${f.found ? '눌러서 열기' : '아직 이 컴퓨터에 없는 파일 (누르면 쿨메신저로 받아서 열기)'}">📎 ${esc(f.name)} <small>${fmtSize(f.size)}</small></a>${d.roles.map((s, j) => `<a class="s" href="twfile:${i}/${j}" title="${esc(s.dir)}에 복사">${esc(s.label)}</a>`).join('')}`).join('');
+    const many = d.files.length > 1;
+    const roles = (i) => d.roles.map((s, j) => `<a class="s" href="twfile:${i}/${j}" title="${esc(s.dir)}에 복사">${esc(s.label)}</a>`).join('');
+    const files = d.files.map((f, i) => `<a class="f${f.found ? '' : ' miss'}" href="twfile:${i}" title="${f.found ? '눌러서 열기' : '아직 이 컴퓨터에 없는 파일 (누르면 쿨메신저로 받아서 열기)'}">📎 ${esc(f.name)} <small>${fmtSize(f.size)}</small></a>${many ? '' : roles(i)}`).join('') + (many ? `<span class="all">폴더로 묶어 넣기 ${roles('all')}</span>` : '')
+      + (d.places.length ? `<span class="all">넣은 폴더 ${d.places.map((p, j) => `<a class="s" href="twfile:open/${j}" title="폴더 열기">📂 ${esc(p.label)}</a>`).join('')}</span>` : '');
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(d.title || '쪽지')}</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; frame-src 'self' about: data:; img-src data: file: https: http:">
 <style>
@@ -219,6 +290,7 @@ header{background:#fff;border-bottom:1px solid #d6dbe2;padding:10px 14px}
 .f{display:inline-block;padding:3px 9px;border:1px solid #b8c4d6;border-radius:12px;background:#f5f8fc;color:#1a3d7c;text-decoration:none}
 .f:hover{background:#e3ecf9}.f.miss{color:#888;border-style:dashed}.f small{color:#888}
 .s{text-decoration:none;color:#1a3d7c;padding:3px 7px;border:1px solid #b8c4d6;border-radius:6px;background:#fff}.s:hover{background:#e3ecf9}
+.all{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:#555}
 .files a.dir{color:#555;border:0;background:none;text-decoration:underline}
 iframe{flex:1;border:0;background:#fff;margin:8px;border:1px solid #d6dbe2}
 </style></head><body><header><div class="t">${esc(d.title || '(제목 없음)')}</div>
@@ -240,6 +312,22 @@ ${d.files.length ? `<div class="files">${files}<a class="f dir" href="twfile:dir
       if (url.startsWith('data:')) return;
       e.preventDefault();
       if (url === 'twfile:dir') { const dir = filesDir(); if (dir) shell.openPath(dir); return; }
+      const open = url.match(/^twfile:open\/(\d+)$/);
+      if (open) {
+        const r = openPlace(d.key, d.places[+open[1]]?.dir);
+        if (!r.ok) dialog.showMessageBox(w, { type: 'info', message: r.error, buttons: ['확인'] });
+        return;
+      }
+      const all = url.match(/^twfile:all\/(\d+)$/);
+      if (all) {
+        const role = d.roles[+all[1]]?.dir;
+        (async () => {
+          let n = 0; let r;
+          for (let i = 0; i < d.files.length; i++) { r = await fileTo(d.key, i, role, { folder: d.folder }); if (!r.ok) break; n++; }
+          if (!w.isDestroyed()) dialog.showMessageBox(w, { type: 'info', message: r.ok ? `${r.where}에 ${n}개를 넣었어요.` : `${d.files.length}개 중 ${n}개를 넣고 멈췄어요.\n${r.error}`, buttons: ['확인'] });
+        })();
+        return;
+      }
       const to = url.match(/^twfile:(\d+)\/(\d+)$/);
       if (to) {
         fileTo(d.key, +to[1], d.roles[+to[2]]?.dir).then((r) => { if (!w.isDestroyed()) dialog.showMessageBox(w, { type: 'info', message: r.ok ? `${r.where}에 ${r.already ? '이미 있어요' : '넣었어요'}.\n${r.name}${r.warn ? `\n\n${r.warn}` : ''}` : r.error, buttons: ['확인'] }); });
