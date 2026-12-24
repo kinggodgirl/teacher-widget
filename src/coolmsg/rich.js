@@ -76,11 +76,14 @@
     if (d.files.length) {
       const wrap = el('div', 'cd-files rich');
       const note = el('div', 'cd-file-note');
-      d.files.forEach((f, i) => {
+      const items = d.files.map((f, i) => {
         const chip = fileChip(d.key, f, i, note);
         const got = () => { chip.classList.remove('miss'); chip.title = OPEN_TIP; };
-        wrap.append(window.Filing.row({ d, f, i, chip, note, got, fail: (r) => showNote(note, d.key, r) }));
+        return { f, i, chip, got };
       });
+      const fail = (r) => showNote(note, d.key, r);
+      if (items.length > 1) wrap.append(window.Filing.group({ d, items, note, fail })); // 여러 개면 폴더 하나로 묶음
+      else wrap.append(window.Filing.row({ d, ...items[0], note, fail }));
       if (d.files.some((f) => !f.found)) note.textContent = '흐린 파일은 아직 안 받은 파일이에요. 누르면 쿨메신저로 받아서 열어요.';
       const frag = document.createDocumentFragment();
       frag.append(wrap, note);

@@ -24,12 +24,12 @@ const samePath = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toL
 
 // src 를 dir 바로 아래에 규칙대로 지은 이름으로 넣음. 덮어쓰지 않음
 // - 같은 이름이 있으면: 내용까지 같으면 이미 있는 것, 다르면 날짜 뒤에 -2, -3
-// - prev: 이 첨부를 전에 이 폴더에 넣은 파일. 내용이 그대로면 하나 더 만들지 않고 이름만 바꿈
+// - prev: 이 첨부를 전에 같은 업무 폴더에 넣은 파일. 내용이 그대로면 하나 더 만들지 않고 이름(과 자리)만 바꿈
 // - src 가 벌써 이 폴더에 있으면(전에 옮긴 파일) 역시 이름만 바꿈
 // - move: 학생 개인정보 파일. 옮긴 내용을 확인한 뒤에만 원본을 지움
 function put(src, dir, parts, { date, move = false, prev = '' } = {}) {
   const ext = path.extname(src);
-  const usePrev = prev && samePath(path.dirname(prev), dir) && !samePath(prev, src) && same(prev, src);
+  const usePrev = prev && !samePath(prev, src) && same(prev, src);
   const from = usePrev ? prev : src;
   let to = ''; let already = false;
   for (let no = 1; no < 100 && !to; no++) {
@@ -49,4 +49,24 @@ function put(src, dir, parts, { date, move = false, prev = '' } = {}) {
   return { path: to, already, left };
 }
 
-module.exports = { roles, put, same };
+// 첨부가 여러 개인 쪽지를 담을 폴더: roleDir 바로 아래에 규칙대로 지은 이름
+// - cur: 이 쪽지로 전에 만든 폴더. 이름을 고쳤으면 새로 만들지 않고 이름만 바꿈
+// - 다른 쪽지의 같은 이름 폴더와는 섞지 않고 날짜 뒤에 -2, -3
+function folder(roleDir, parts, { date, cur = '' } = {}) {
+  const at = (no) => path.join(roleDir, FileName.build(parts, { date, no }));
+  if (cur && fs.existsSync(cur)) {
+    for (let no = 1; no < 100; no++) if (samePath(at(no), cur)) return cur;
+  } else cur = '';
+  for (let no = 1; no < 100; no++) {
+    const p = at(no);
+    if (fs.existsSync(p) && !(fs.statSync(p).isDirectory() && !fs.readdirSync(p).length)) continue;
+    if (cur) {
+      if (fs.existsSync(p)) fs.rmdirSync(p); // 빈 폴더
+      fs.renameSync(cur, p);
+    } else fs.mkdirSync(p, { recursive: true });
+    return p;
+  }
+  throw new Error('같은 이름의 폴더가 너무 많아요.');
+}
+
+module.exports = { roles, put, folder, same };

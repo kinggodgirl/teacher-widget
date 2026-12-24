@@ -1,6 +1,6 @@
 // node test/filing.test.js : 첨부 이름 정리와 업무 폴더에 넣기
 const FileName = require('../src/filing/file-name.js');
-const { roles, put } = require('../src/filing/filing.js');
+const { roles, put, folder } = require('../src/filing/filing.js');
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -57,6 +57,18 @@ assert.strictEqual(put(m1.path, home, parts, { date, move: true }).path, m1.path
 assert.ok(fs.existsSync(m1.path), '제자리로 옮겨도 안 지워짐');
 const m2 = put(m1.path, home, { ...parts, content: '최종' }, { date });
 assert.deepStrictEqual(ls(home), [path.basename(m2.path)]);
+
+// 첨부 여러 개: 쪽지 제목으로 지은 폴더
+const f1 = FileName.guessFolder('< 평가계에서 알립니다 > ☑️ 요약 1. 교과협의록');
+assert.strictEqual(FileName.build(f1, { date }), '평가계에서 알립니다 요약 1. 교과협의록_261224_받음');
+assert.strictEqual(FileName.build(FileName.guessFolder('🌸'), { date }), '첨부_261224_받음');
+assert.strictEqual(FileName.guessFolder('제출 12/23.수요일').content, '제출 12 23.수요일', '제목의 점 뒤를 확장자로 보지 않음');
+const etc = path.join(year, '99_기타');
+const d1 = folder(etc, f1, { date }); fs.writeFileSync(path.join(d1, 'a'), '1');
+assert.strictEqual(folder(etc, f1, { date, cur: d1 }), d1);
+const d2 = folder(etc, f1, { date }); assert.ok(d2.includes('_261224-2_'), '다른 쪽지와 섞지 않음');
+const d3 = folder(etc, { ...f1, dept: '평가부' }, { date, cur: d1 });
+assert.deepStrictEqual([fs.existsSync(d1), fs.readdirSync(d3), path.basename(d3).endsWith('_평가부')], [false, ['a'], true], '이름만 바꿈');
 
 fs.rmSync(root, { recursive: true });
 console.log('ok');

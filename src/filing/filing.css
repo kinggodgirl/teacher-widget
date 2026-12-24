@@ -1,6 +1,9 @@
 /* 쪽지 첨부를 업무 폴더에 넣는 줄 (filing-ui.js) */
 .fl-row { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-.fl-row + .fl-row { border-top: 1px solid var(--line); padding-top: 4px; }
+.fl-files { width: 100%; display: flex; flex-direction: column; gap: 3px; }
+.fl-file { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.fl-file input { flex: none; margin: 0; }
+.fl-file .cd-file { min-width: 0; }
 .fl-roles { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .fl-role {
   border: 1px solid var(--edge, var(--line)); border-radius: 6px; background: var(--panel); color: var(--text);

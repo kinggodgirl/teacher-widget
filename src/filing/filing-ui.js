@@ -1,69 +1,121 @@
-// 쪽지 첨부 한 개의 줄: 📎 파일 + 업무 폴더 단추 + 이름 고치기 (coolmsg/rich.js 가 부름)
-// 폴더 단추를 누르면 바로 들어갑니다. 이름은 저절로 정리하고, 고치고 싶을 때만 '이름'을 폅니다.
+// 쪽지 첨부를 업무 폴더에 넣는 화면 (coolmsg/rich.js 가 부름)
+// - 하나면 row: 📎 파일 + 업무 폴더 단추
+// - 둘 이상이면 group: 파일 목록 + 단추 한 묶음. 쪽지 이름의 폴더 하나에 모두 넣음
+// 폴더 단추를 누르면 바로 들어갑니다. 이름은 저절로 정리하고, 고치고 싶을 때만 '이름 고치기'를 폅니다.
 (function () {
   const { h } = window.TW;
   const FileName = window.FileName;
+  const dateOf = (d) => (d.date ? new Date(d.date) : new Date());
 
-  function row({ d, f, i, chip, note, got, fail }) {
-    const parts = { ...f.parts };
-    let move = !!f.moved;
-    let deptTyped = false;
-    const [, ext] = FileName.splitExt(f.name);
-    const date = d.date ? new Date(d.date) : new Date();
-    const btns = [];
-    const preview = h('div', { class: 'fl-name' });
-    const show = () => {
-      const name = FileName.build(parts, { date, ext });
-      preview.textContent = `넣을 이름: ${name}`;
-      btns.forEach((b, k) => { b.title = `${d.roles[k].dir}에 ${move ? '옮기기 (원본은 월 폴더에서 빠져요)' : '복사'}\n${name}`; });
-    };
-
-    for (const role of d.roles) {
-      const b = h('button', { class: `fl-role${f.filed.includes(role.dir) ? ' done' : ''}` }, role.label);
-      b.addEventListener('click', async () => {
-        note.textContent = chip.classList.contains('miss') ? '쿨메신저로 받는 중…' : '넣는 중…';
-        const all = [chip, ...btns]; all.forEach((x) => { x.disabled = true; });
-        try {
-          const r = await window.api.coolFileTo(d.key, i, role.dir, { parts: { ...parts }, move, deptTyped });
-          if (!r || !r.ok) return fail(r || {});
-          got();
-          if (r.moved) btns.forEach((x) => x.classList.remove('done'));
-          b.classList.add('done');
-          note.textContent = `${r.where}에 ${r.moved ? '옮겼어요' : r.already ? '이미 있어요' : '넣었어요'}: ${r.name}${r.warn ? ` · ${r.warn}` : ''}`;
-        } finally { all.forEach((x) => { x.disabled = false; }); }
-      });
-      btns.push(b);
+  // 단추 줄 + 이름 고치는 칸. nameOf(): 지금 넣을 이름, press(role): 넣기
+  function tools({ d, parts, moved, done, nameOf, label, openPreview, press }) {
+    if (!d.roles.length) {
+      return { nodes: d.year ? [h('div', { class: 'fl-none' }, `${d.year}에 업무 폴더(1_수학처럼 번호로 시작하는 폴더)가 없어요.`)] : [], state: {}, show() {} };
     }
+    const state = { move: moved, deptTyped: false };
+    const preview = h('div', { class: 'fl-name' });
+    const btns = d.roles.map((role) => h('button', { class: `fl-role${done(role) ? ' done' : ''}`, onclick: () => press(role) }, role.label));
+    const show = () => {
+      const { what, name } = nameOf();
+      preview.textContent = `${what}: ${name}`;
+      btns.forEach((b, k) => { b.title = `${d.roles[k].dir}에 ${state.move ? '옮기기 (원본은 월 폴더에서 빠져요)' : '복사'}\n${name}`; });
+    };
+    const mark = () => btns.forEach((b, k) => b.classList.toggle('done', done(d.roles[k])));
 
-    // 이름 고치기 (접혀 있음)
-    const input = (key, label, props) => h('label', null, label,
-      h('input', { type: 'text', value: parts[key] || '', ...props, oninput: (e) => { parts[key] = e.target.value; show(); } }));
-    const listId = `fl-depts-${i}`;
+    const input = (key, text, props, typed) => h('label', null, text,
+      h('input', { type: 'text', value: parts[key] || '', ...props, oninput: (e) => { parts[key] = e.target.value; typed?.(); show(); } }));
     const type = h('select', { onchange: (e) => { parts.type = e.target.value; show(); } },
       h('option', { value: '' }, '없음'), FileName.TYPES.map((t) => h('option', { value: t }, t)));
     type.value = parts.type;
-    // 부서는 보낸 사람 것이라, 한 첨부에 적으면 같은 쪽지의 다른 첨부에도 채움
-    const dept = input('dept', '보낸 부서', { placeholder: '교무부', list: listId });
-    dept.querySelector('input').addEventListener('input', () => { deptTyped = true; (d.deptRows || []).forEach((fill) => fill(parts.dept)); });
-    (d.deptRows ||= []).push((v) => { if (deptTyped) return; parts.dept = v; dept.querySelector('input').value = v; show(); });
     const form = h('div', { class: 'fl-form', hidden: true },
       h('label', null, '종류', type),
       input('target', '대상', { placeholder: '1학년 수학' }),
       input('content', '내용'),
-      dept,
-      h('datalist', { id: listId }, d.depts.map((x) => h('option', { value: x }))),
-      preview);
-    const edit = h('button', { class: 'link fl-edit', 'aria-expanded': 'false', title: '넣기 전에 이름 고치기' }, '이름 고치기');
+      input('dept', '보낸 부서', { placeholder: '교무부', list: 'fl-depts' }, () => { state.deptTyped = true; }),
+      h('datalist', { id: 'fl-depts' }, d.depts.map((x) => h('option', { value: x }))),
+      openPreview ? null : preview);
+    const edit = h('button', { class: 'link fl-edit', 'aria-expanded': 'false', title: '넣기 전에 이름 고치기' }, label);
     edit.addEventListener('click', () => { form.hidden = !form.hidden; edit.setAttribute('aria-expanded', String(!form.hidden)); });
     const priv = h('label', { class: 'fl-move', title: '복사하지 않고 옮겨요. 월 폴더에는 남지 않아요.' },
-      h('input', { type: 'checkbox', checked: move, onchange: (e) => { move = e.target.checked; show(); } }), '학생 개인정보');
-
+      h('input', { type: 'checkbox', checked: moved, onchange: (e) => { state.move = e.target.checked; show(); } }), '학생 개인정보');
     show();
-    const tools = d.roles.length
-      ? h('div', { class: 'fl-roles' }, btns, edit, priv)
-      : d.year ? h('div', { class: 'fl-none' }, `${d.year}에 업무 폴더(1_수학처럼 번호로 시작하는 폴더)가 없어요.`) : null;
-    return h('div', { class: 'fl-row' }, chip, tools, d.roles.length ? form : null);
+    return { nodes: [h('div', { class: 'fl-roles' }, btns, edit, priv), openPreview ? preview : null, form].filter(Boolean), state, btns, show, mark };
   }
 
-  window.Filing = { row };
+  // 첨부 하나를 넣고 화면의 기록을 고침
+  async function send(d, it, role, opts) {
+    const r = await window.api.coolFileTo(d.key, it.i, role.dir, opts);
+    if (!r || !r.ok) return r || { ok: false };
+    it.got();
+    it.f.filed = [...(r.moved ? [] : it.f.filed.filter((x) => x !== role.dir)), role.dir];
+    return r;
+  }
+  const verb = (r) => (r.moved ? '옮겼어요' : r.already ? '이미 있어요' : '넣었어요');
+  const lock = (list, on) => list.forEach((x) => { x.disabled = on; });
+
+  function row({ d, f, i, chip, note, got, fail }) {
+    const parts = { ...f.parts };
+    const [, ext] = FileName.splitExt(f.name);
+    const t = tools({
+      d, parts, moved: !!f.moved, label: '이름 고치기',
+      done: (role) => f.filed.includes(role.dir),
+      nameOf: () => ({ what: '넣을 이름', name: FileName.build(parts, { date: dateOf(d), ext }) }),
+      async press(role) {
+        note.textContent = chip.classList.contains('miss') ? '쿨메신저로 받는 중…' : '넣는 중…';
+        const all = [chip, ...t.btns]; lock(all, true);
+        try {
+          const r = await send(d, { f, i, got }, role, { parts: { ...parts }, ...t.state });
+          if (!r.ok) return fail(r);
+          t.mark();
+          note.textContent = `${r.where}에 ${verb(r)}: ${r.name}${r.warn ? ` · ${r.warn}` : ''}`;
+        } finally { lock(all, false); }
+      },
+    });
+    return h('div', { class: 'fl-row' }, chip, t.nodes);
+  }
+
+  // 체크한 파일이 하나뿐이면 폴더 없이 파일로 넣음
+  function group({ d, items, note, fail }) {
+    const parts = { ...d.folder };
+    items.forEach((it) => {
+      it.box = h('input', { type: 'checkbox', checked: true, title: '넣을 파일로 고르기', 'aria-label': `${it.f.name} 넣기`, onchange: () => { t.show(); t.mark?.(); } });
+    });
+    const picked = () => items.filter((it) => it.box.checked);
+    const alone = (it) => ({ ...it.f.parts, dept: parts.dept });
+    const t = tools({
+      d, parts, moved: items.every((it) => it.f.moved), label: '폴더 이름 고치기', openPreview: true,
+      done: (role) => picked().length > 0 && picked().every((it) => it.f.filed.includes(role.dir)),
+      nameOf: () => {
+        const p = picked();
+        if (!p.length) return { what: '넣을 파일', name: '없음 (파일 앞 칸을 체크해 주세요)' };
+        if (p.length === 1) return { what: '파일 하나만 넣기', name: FileName.build(alone(p[0]), { date: dateOf(d), ext: FileName.splitExt(p[0].f.name)[1] }) };
+        return { what: `${p.length}개를 담을 폴더`, name: FileName.build(parts, { date: dateOf(d) }) };
+      },
+      async press(role) {
+        const p = picked();
+        if (!p.length) { note.textContent = '넣을 파일을 체크해 주세요.'; return; }
+        const all = [...items.flatMap((it) => [it.chip, it.box]), ...t.btns]; lock(all, true);
+        const warns = []; let n = 0; let last;
+        try {
+          for (const it of p) {
+            note.textContent = `${it.chip.classList.contains('miss') ? '쿨메신저로 받는 중' : '넣는 중'}… (${n + 1}/${p.length})`;
+            const r = await send(d, it, role, { ...(p.length > 1 ? { folder: { ...parts } } : { parts: alone(it) }), ...t.state });
+            if (!r.ok) { // 다시 누르면 이어서 넣음
+              fail({ ...r, error: `${n ? `${p.length}개 중 ${n}개를 넣고 멈췄어요. ` : ''}${it.f.name}: ${r.error || '넣지 못했어요.'}` });
+              return;
+            }
+            n++; last = r;
+            if (r.warn) warns.push(`${it.f.name}: ${r.warn}`);
+          }
+          note.textContent = p.length === 1 ? `${last.where}에 ${verb(last)}: ${last.name}` : `${last.where} 폴더에 ${n}개를 ${last.moved ? '옮겼어요' : '넣었어요'}.`;
+          if (warns.length) note.textContent += ` · ${warns.join(' · ')}`;
+        } finally { lock(all, false); t.mark(); }
+      },
+    });
+    return h('div', { class: 'fl-row' },
+      h('div', { class: 'fl-files' }, items.map((it) => h('div', { class: 'fl-file' }, d.roles.length ? it.box : null, it.chip))),
+      t.nodes);
+  }
+
+  window.Filing = { row, group };
 })();
