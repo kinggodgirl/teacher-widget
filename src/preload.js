@@ -45,6 +45,10 @@ contextBridge.exposeInMainWorld('api', {
     pick: () => ipcRenderer.invoke('links:pick'),
     pathForFile: (f) => { try { return webUtils.getPathForFile(f); } catch { return ''; } },
   },
+  flow: { // 업무 흐름 글 복사·저장 (flow/flow-ui.js)
+    copy: (text) => ipcRenderer.invoke('flow:copy', text),
+    save: (text, name) => ipcRenderer.invoke('flow:save', text, name),
+  },
   phone: { // 폰으로 보내기 (phone-sync-ui.js)
     status: () => ipcRenderer.invoke('phone:status'),
     exportNow: () => ipcRenderer.invoke('phone:exportNow'),

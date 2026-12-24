@@ -56,6 +56,11 @@
   reviewLink.type = 'button';
   reviewLink.addEventListener('click', () => startReview());
   $('#clearDone').before(reviewLink);
+  // 이어진 할 일을 클로드 같은 AI에게 보여 줄 글로 (flow/flow-ui.js)
+  const flowLink = el('button', 'link', '흐름 내보내기');
+  flowLink.type = 'button';
+  flowLink.addEventListener('click', () => window.Flow.openExport());
+  $('#clearDone').before(flowLink);
   // 완료 보관함 열기 / 닫기
   const doneLink = el('button', 'link gtd-done-link', '');
   doneLink.type = 'button';
@@ -67,7 +72,7 @@
     if (sure) { sure = false; return; }
     e.stopImmediatePropagation();
     sure = true;
-    $('#clearDone').textContent = '한 번 더 누르면 모두 지워요';
+    $('#clearDone').textContent = '한 번 더 누르면 흐름 기록까지 지워요';
     setTimeout(() => { sure = false; afterRender(); }, 3000);
   }, true);
   // '담임' 보기에서 적은 일은 바로 담임 표시 (renderer.js 가 먼저 목록에 넣음)
@@ -86,7 +91,7 @@
       return b;
     }));
   }
-  function setView(k) { view = k; asking = null; renderList(); }
+  function setView(k) { view = k; asking = null; window.Flow.ask(null); renderList(); }
 
   // ---------- 분류 ----------
   function set(it, k) {
@@ -136,11 +141,12 @@
       row.append(b);
     };
     if (k !== 'next') add('다음 행동', '할 일 목록에 둡니다', () => set(it, 'next'), k === 'in' ? 'main' : '');
-    if (k === 'in') add('바로 완료', '2분 안에 끝나는 일이면 지금 하고 체크', () => { it.done = true; delete it.gtd; save('checklist'); renderList(); window.Today?.render(); });
-    if (k !== 'wait') add('기다림', '남에게 넘기고 답을 기다립니다', () => { asking = it.id; renderList(); });
-    else add('고치기', '누구에게·확인할 날 바꾸기', () => { asking = it.id; renderList(); });
+    if (k === 'in') add('바로 완료', '2분 안에 끝나는 일이면 지금 하고 체크', () => { it.done = true; delete it.gtd; save('checklist'); renderList(); window.Today?.render(); window.DoneReply?.offer(it); });
+    if (k !== 'wait') add('기다림', '남에게 넘기고 답을 기다립니다', () => { asking = it.id; window.Flow.ask(null); renderList(); });
+    else add('고치기', '누구에게·확인할 날 바꾸기', () => { asking = it.id; window.Flow.ask(null); renderList(); });
     if (k !== 'some') add('언젠가', '지금은 안 하지만 남겨 둡니다', () => set(it, 'some'));
     add(it.hr ? '담임 빼기' : '담임', '조종례 때 전할 일로 표시합니다', () => toggleHr(it), it.hr ? 'on' : '');
+    add(it.next ? '다음 할 일 고치기' : '다음 할 일', '이 일을 끝내면 할 일을 미리 적어 둡니다', () => { asking = null; window.Flow.ask(it); renderList(); });
     if (k === 'in' || k === 'some') add('버림', '목록에서 지웁니다', () => { state.checklist = state.checklist.filter((x) => x !== it); save('checklist'); renderList(); window.Today?.render(); }, 'drop');
     li.append(row);
   }
@@ -159,7 +165,7 @@
     if (!ready) return;
     if (it.done && it.doneAt == null) { it.doneAt = Date.now(); dirty = true; }
     else if (!it.done && it.doneAt != null) { delete it.doneAt; dirty = true; }
-    if (it.fav && it.done && it.doneAt && ymd(new Date(it.doneAt)) < todayStr()) { it.done = false; delete it.doneAt; dirty = true; }
+    if (it.fav && it.done && it.doneAt && ymd(new Date(it.doneAt)) < todayStr()) { it.done = false; delete it.doneAt; window.Flow.rearm(state.checklist, it); dirty = true; }
   }
   const items = new Map(); // li → 할 일 (완료 보기에서 날짜순으로 다시 늘어놓을 때)
   function dayLabel(t) {
@@ -193,7 +199,8 @@
         setTimeout(() => { if (just.delete(it)) { renderList(); window.Today?.render(); } }, 1500);
       } else { delete it.doneAt; just.delete(it); if (view === 'done') setTimeout(renderList, 300); }
       save('checklist');
-      window.DoneReply?.offer(it); // 쪽지로 받은 일이면 답장하기
+      if (window.Flow.sync()) renderList(); // 미리 적어 둔 다음 할 일 꺼내기·도로 넣기
+      window.DoneReply?.offer(it); // 다음 할 일 적기, 쪽지로 받은 일이면 답장하기
     });
     const k = kind(it);
     if (!inView(it)) li.hidden = true;
@@ -220,6 +227,7 @@
       if (asking === it.id) askWho(li, it);
       else if ((view !== 'next' && view !== 'hr') || opened.has(it.id)) actions(li, it);
     }
+    window.Flow.decorate(li, it, opened.has(it.id) || (view !== 'next' && view !== 'hr')); // 앞·다음 할 일
     if (!after) { after = true; queueMicrotask(() => { after = false; afterRender(); }); }
   }
   const EMPTY = {
@@ -299,7 +307,10 @@
     quit.addEventListener('click', () => stopReview(false));
     const text = el('div', 'gtd-review-t');
     text.append(el('b', null, `주간 검토 ${step + 1}/${STEPS.length} · ${name}`), el('small', null, tip));
-    reviewBar.replaceChildren(text, quit, next);
+    const flow = el('button', 'gtd-b', '흐름 내보내기');
+    flow.type = 'button'; flow.title = '이번에 한 일을 AI와 함께 점검할 글로 만들기';
+    flow.addEventListener('click', () => window.Flow.openExport());
+    reviewBar.replaceChildren(text, ...(last ? [flow] : []), quit, next);
   }
   function lastText() {
     const r = review();
