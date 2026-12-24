@@ -108,6 +108,9 @@ function init({ getWin, getData, saveData }) {
   }
   const deptOf = (sender) => (getData().coolmsgDept || {})[sender] || '';
 
+  const folderOf = (r) => { const p = FileName.guessFolder(r.title); return { ...p, dept: deptOf(r.sender) || p.dept }; };
+  const partsOf = (name, r) => ({ ...FileName.guess(name, { title: r.title }), dept: deptOf(r.sender) || FileName.guessFolder(r.title).dept });
+
   function detail(key) {
     const r = reader.readOne(key, { customDir: memoDir() });
     if (!r.ok) return r;
@@ -116,12 +119,12 @@ function init({ getWin, getData, saveData }) {
     const roles = filing.roles(work && work.yearDir);
     const files = r.files.map((f, i) => {
       const done = filedOf(key, i);
-      return { name: f.name, size: f.size, found: !!find(dirs, key, i, f) || !!workOf(key, i)?.ok, work: workOf(key, i)?.dir || '', parts: { ...FileName.guess(f.name), dept: deptOf(r.sender) },
+      return { name: f.name, size: f.size, found: !!find(dirs, key, i, f) || !!workOf(key, i)?.ok, work: workOf(key, i)?.dir || '', parts: partsOf(f.name, r),
         filed: done.map((x) => x.dir), moved: done.some((x) => x.moved) };
     });
     return { ok: true, key: r.key, title: r.title, sender: r.sender, date: r.date, rich: !!r.html,
       doc: frameDoc(r.html || textToHtml(r.text)), files, filesDir: dirs[0] || null,
-      places: placeList(key), folder: { ...FileName.guessFolder(r.title), dept: deptOf(r.sender) },
+      places: placeList(key), folder: folderOf(r),
       roles, year: work ? path.basename(work.yearDir) : '', depts: [...new Set(Object.values(getData().coolmsgDept || {}))] };
   }
 
@@ -136,7 +139,7 @@ function init({ getWin, getData, saveData }) {
     const p = find(dirs, key, idx, f);
     if (!p) return { error: `'${f.name}' 파일이 아직 이 컴퓨터에 없어요.`, missing: true, file: f, count: r.files.length };
     // 이름은 같은데 크기가 다르면 예전에 받은 다른 판이거나 선생님이 고친 파일일 수 있어 화면에서 알림
-    return { path: p, date: r.date, sender: r.sender, warn: f.size && fs.statSync(p).size !== f.size ? '쪽지의 첨부와 크기가 다른 같은 이름 파일이에요. 고치신 파일이거나 예전 파일일 수 있어요.' : '' };
+    return { path: p, date: r.date, sender: r.sender, title: r.title, warn: f.size && fs.statSync(p).size !== f.size ? '쪽지의 첨부와 크기가 다른 같은 이름 파일이에요. 고치신 파일이거나 예전 파일일 수 있어요.' : '' };
   }
 
   // 아직 없는 파일이면 쿨메신저가 받게 한 뒤 엶. 같은 파일을 연달아 눌러도 한 번만 받음
@@ -172,12 +175,12 @@ function init({ getWin, getData, saveData }) {
     if (move && r.warn) return { ok: false, error: `${r.warn} 원본을 잘못 옮기지 않으려고 멈췄어요.` };
     const got = new Date(r.date || NaN);
     const date = isNaN(got) ? new Date() : got;
-    const p = parts || { ...FileName.guess(fileName(key, idx)), dept: folder ? folder.dept : deptOf(r.sender) };
+    const p = parts || partsOf(fileName(key, idx), r);
     const role = path.join(work.yearDir, roleDir);
     let into = role;
     try {
       const prev = filedOf(key, idx).find((x) => x.dir === roleDir);
-      if (folder) into = folderFor(key, roleDir, role, folder, date);
+      if (folder) into = folderFor(key, roleDir, role, { ...folder, type: '', asIs: '' }, date);
       if (!fs.existsSync(r.path)) r = fileOf(key, idx); // 폴더 이름이 바뀌어 옮겨 둔 파일의 자리도 바뀜
       const mv = !!move || !!(prev && prev.moved); // 전에 옮긴 파일을 같은 업무 폴더 안에서 다시 넣으면 역시 옮김
       const c = filing.put(r.path, into, p, { date, move: mv, prev: prev ? prevPath(key, idx, roleDir) : '' });
@@ -232,6 +235,8 @@ function init({ getWin, getData, saveData }) {
     const err = await shell.openPath(r.path);
     return err ? { ok: false, error: err } : { ok: true, warn: r.warn };
   }
+
+  require('../filing/sent-main').init({ ipcMain, getData, saveData, memoDir });
 
   ipcMain.handle('coolmsg:detail', (_e, key) => detail(key));
   ipcMain.handle('coolmsg:openFile', (_e, key, idx, opts) => openFile(key, idx, { original: !!(opts && opts.original) }));

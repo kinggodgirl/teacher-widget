@@ -27,13 +27,13 @@ const samePath = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toL
 // - prev: 이 첨부를 전에 같은 업무 폴더에 넣은 파일(작업본). 하나 더 만들지 않고 이름(과 자리)만 바꿈. 그새 고쳤어도 고친 내용 그대로
 // - src 가 벌써 이 폴더에 있으면(전에 옮긴 파일) 역시 이름만 바꿈
 // - move: 학생 개인정보 파일. 옮긴 내용을 확인한 뒤에만 원본을 지움
-function put(src, dir, parts, { date, move = false, prev = '' } = {}) {
+function put(src, dir, parts, { date, move = false, prev = '', mark = '받음' } = {}) {
   const ext = path.extname(src);
   const usePrev = prev && !samePath(prev, src) && fs.existsSync(prev);
   const from = usePrev ? prev : src;
   let to = ''; let already = false;
   for (let no = 1; no < 100 && !to; no++) {
-    const p = path.join(dir, FileName.build(parts, { date, ext, no }));
+    const p = path.join(dir, FileName.build(parts, { date, ext, no, mark }));
     if (samePath(p, from) || same(p, from)) { to = p; already = true; break; }
     try { fs.copyFileSync(from, p, fs.constants.COPYFILE_EXCL); to = p; } catch (e) { if (e.code !== 'EEXIST') throw e; }
   }
@@ -69,4 +69,35 @@ function folder(roleDir, parts, { date, cur = '' } = {}) {
   throw new Error('같은 이름의 폴더가 너무 많아요.');
 }
 
-module.exports = { roles, put, folder, same };
+// 보낸 파일: 업무 폴더에 있던 내 파일의 이름만 바꿈. 같은 날 또 보냈으면 -2
+function rename(src, parts, { date, mark = '보냄' }) {
+  for (let no = 1; no < 100; no++) {
+    const p = path.join(path.dirname(src), FileName.build(parts, { date, ext: path.extname(src), no, mark }));
+    if (samePath(p, src)) return src;
+    if (fs.existsSync(p)) continue;
+    fs.renameSync(src, p);
+    return p;
+  }
+  throw new Error('같은 이름의 파일이 너무 많아요.');
+}
+
+// 파일이 들어 있는 업무 폴더 이름. 업무 폴더 안이 아니면 '' (쿨메세지 월 폴더의 원본도 '')
+function roleOf(yearDir, file) {
+  const rel = path.relative(yearDir, path.resolve(file));
+  const top = rel.split(path.sep)[0];
+  return !path.isAbsolute(rel) && rel !== top && roles(yearDir).some((r) => r.dir === top) ? top : '';
+}
+
+// 업무 폴더 바로 아래와 그 아래 묶음 폴더에서 이름·크기가 같은 파일 찾기 (보낸 기록에 경로가 없을 때)
+function findIn(yearDir, name, size) {
+  for (const r of roles(yearDir)) {
+    const dir = path.join(yearDir, r.dir);
+    for (const d of [dir, ...subdirs(dir).map((n) => path.join(dir, n))]) {
+      const p = path.join(d, path.basename(name));
+      try { if (fs.statSync(p).isFile() && (!size || fs.statSync(p).size === size)) return p; } catch { /* 없음 */ }
+    }
+  }
+  return '';
+}
+
+module.exports = { roles, put, folder, rename, roleOf, findIn, same, samePath };

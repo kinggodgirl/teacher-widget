@@ -63,14 +63,14 @@ function findDb(customDir) {
 }
 
 // FilePath: '|개수|총크기;개별크기;…||파일명|코드||파일명|코드|…|'
-const parseAttachFull = (s) => {
+const parseAttachFull = (s, { paths = false } = {}) => {
   const parts = String(s || '').split('|');
   if (parts.length < 5) return [];
-  const rest = parts.slice(3); const names = [];
-  for (let i = 0; i + 1 < rest.length; i += 3) if (rest[i + 1] && rest[i + 1].trim()) names.push(rest[i + 1]);
+  const rest = parts.slice(3); const names = []; const froms = [];
+  for (let i = 0; i + 1 < rest.length; i += 3) if (rest[i + 1] && rest[i + 1].trim()) { names.push(rest[i + 1]); froms.push(rest[i].trim()); }
   const nums = String(parts[2] || '').split(/[;,]/).map((x) => x.trim()).filter((x) => /^\d+$/.test(x)).map(Number);
   const sizes = nums.length === names.length + 1 ? nums.slice(1) : nums.length === names.length ? nums : [];
-  return names.map((name, i) => ({ name, size: sizes[i] || 0 }));
+  return names.map((name, i) => ({ name, size: sizes[i] || 0, ...(paths ? { from: froms[i] } : {}) })); // from: 보낸 PC에서의 자리
 };
 const parseAttach = (s) => parseAttachFull(s).map((f) => f.name);
 
@@ -187,7 +187,7 @@ function readRecent({ customDir, limit = 40, afterKey = 0, sinceKey = 0 } = {}) 
 }
 
 // ---------- 보낸 쪽지 (tbl_send) ----------
-// 열 이름은 버전마다 다를 수 있어 후보 중 있는 것을 골라 씁니다. 받는 사람은 '이름(id)' 여러 명이 이어진 글로 보고 나눕니다.
+// 열 이름은 버전마다 다를 수 있어 후보 중 있는 것을 골라 씁니다. 받는 사람은 여러 명이 이어진 글이라 나눕니다.
 const SEND_COLS = {
   key: ['MessageKey', 'SendKey'],
   to: ['Receiver', 'Receivers', 'ReceiverList', 'Recipient', 'RecvList', 'RecvUser', 'ReceiverName'],
@@ -196,17 +196,20 @@ const SEND_COLS = {
   text: ['MessageText', 'Message', 'Contents'],
   files: ['FilePath'],
 };
+// 실제 PC(5.73.80.2)의 Receiver 는 '12) 교무기획부(김교무); 3학년(이담임);' 처럼 괄호 안이 이름입니다. '이름(id)' 모양도 읽습니다.
 function parseReceivers(s) {
   const out = [];
-  for (const part of String(s || '').split(/[;,|\r\n]+/)) {
-    const p = part.trim();
+  for (const part of String(s || '').split(/;/.test(s) ? /[;\r\n]+/ : /[,|\r\n]+/)) {
+    const p = part.trim().replace(/^\d+\)\s*/, '');
     if (!p) continue;
     const m = p.match(/^(.*?)\s*\(([^()]*)\)$/);
-    out.push(m ? { name: m[1].trim() || m[2], id: m[2] } : { name: p, id: '' });
+    if (!m) out.push({ name: p, id: '', dept: '' });
+    else if (/[가-힣]/.test(m[2])) out.push({ name: m[2].trim(), id: '', dept: m[1].trim() });
+    else out.push({ name: m[1].trim() || m[2], id: m[2], dept: '' });
   }
   return out;
 }
-function readSent({ customDir, limit = 60, afterKey = 0 } = {}) {
+function readSent({ customDir, limit = 60, afterKey = 0, key = 0 } = {}) { // key: 그 쪽지 하나만, 받는 부서와 첨부 자리까지
   const file = findDb(customDir);
   if (!file) return { ok: false, error: '쿨메신저 쪽지 파일을 찾지 못했어요.' };
   try {
@@ -219,7 +222,7 @@ function readSent({ customDir, limit = 60, afterKey = 0 } = {}) {
       }
       const sel = Object.entries(pick).map(([k, c]) => (c ? `"${c}" AS "${k}"` : `'' AS "${k}"`)).join(', ');
       const del = cols.includes('DeletedDate') ? 'AND DeletedDate IS NULL' : '';
-      const rows = db.prepare(`SELECT ${sel} FROM tbl_send WHERE "${pick.key}" > ? ${del} ORDER BY "${pick.key}" DESC LIMIT ?`).all(afterKey, limit);
+      const rows = db.prepare(`SELECT ${sel} FROM tbl_send WHERE "${pick.key}" ${key ? '=' : '>'} ? ${del} ORDER BY "${pick.key}" DESC LIMIT ?`).all(key || afterKey, limit);
       return {
         ok: true,
         messages: rows.map((r) => {
@@ -229,6 +232,7 @@ function readSent({ customDir, limit = 60, afterKey = 0 } = {}) {
           return {
             key: Number(r.key), to: who.map((x) => x.name), toIds: who.map((x) => x.id), date: parseDate(r.date),
             title: String(r.title || '').trim(), text, full: whole !== text ? whole : undefined, files: parseAttach(r.files),
+            ...(key ? { who, fileInfo: parseAttachFull(r.files, { paths: true }) } : {}),
           };
         }),
       };

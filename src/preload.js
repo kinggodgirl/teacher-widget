@@ -20,6 +20,9 @@ contextBridge.exposeInMainWorld('api', {
   coolList: () => ipcRenderer.invoke('coolmsg:list'),
   coolSearch: (q, offset) => ipcRenderer.invoke('coolmsg:search', q, offset), // 지난 쪽지까지 검색
   coolSent: () => ipcRenderer.invoke('coolmsg:sent'), // 보낸 쪽지 (coolmsg/sent.js)
+  coolSentFiles: (key) => ipcRenderer.invoke('coolmsg:sentFiles', key), // 보낸 내 파일 정리 (filing/sent-main.js)
+  coolSentTidy: (key, i, role, parts) => ipcRenderer.invoke('coolmsg:sentTidy', key, i, role, parts),
+  coolSentReveal: (key, i) => ipcRenderer.invoke('coolmsg:sentReveal', key, i),
   coolSeen: (key) => ipcRenderer.invoke('coolmsg:seen', key),
   coolQuick: (payload) => ipcRenderer.invoke('coolmsg:quick', payload),
   dateGetHotkey: () => ipcRenderer.invoke('dateKey:get'), // 오늘 날짜 입력 단축키 (date-key.js)

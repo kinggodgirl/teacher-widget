@@ -7,20 +7,22 @@ const os = require('os');
 const path = require('path');
 
 const date = new Date(2026, 11, 24);
-const auto = (name, more) => FileName.build({ ...FileName.guess(name), ...more }, { date, ext: FileName.splitExt(name)[1] });
+const auto = (name, more, title) => FileName.build({ ...FileName.guess(name, { title }), ...more }, { date, ext: FileName.splitExt(name)[1] });
 
 // 확정된 예
 assert.strictEqual(auto('1학년 수학 평가계획 양식.hwp', { dept: '교무부' }), '[평가계획] 1학년 수학_양식_261224_받음_교무부.hwp');
 const cases = {
   '1학년_수학_평가계획(양식) (2).hwp': '[평가계획] 1학년 수학_(양식)_261224_받음.hwp',
   '2026학년도 겨울방학 운영계획 - 복사본.hwpx': '[계획] 2026학년도 겨울방학 운영계획_261224_받음.hwpx',
-  '261220_수행평가 활동지.pdf': '[활동지] 수행평가_261224_받음.pdf',
+  '261220_수행평가 활동지.pdf': '[수행평가] 활동지_261224_받음.pdf',
   '2026.12.20. 학부모 상담 명단.xlsx': '[명단] 학부모_상담_261224_받음.xlsx',
   '[긴급] 회의 자료.pdf': '긴급 회의 자료_261224_받음.pdf',
-  '[평가계획] 1학년 수학_양식_261201_받음_교무부.hwp': '[평가계획] 1학년 수학_양식_261224_받음.hwp',
+  '[평가계획] 1학년 수학_양식_261201_받음_교무부.hwp': '[평가계획] 1학년 수학_양식_261201_받음_교무부.hwp', // 이미 규칙에 맞음
+  '12월 교과협의록(○○과)_고사실시과.hwp': '[회의록] 12월 교과협의록(○○과) 고사실시과_261224_받음.hwp',
+  '1학년 명렬표.xlsx': '[명단] 1학년_명렬표_261224_받음.xlsx',
   '2학년 3반 출석부.v1.2.xlsx': '2학년 3반_출석부.v1.2_261224_받음.xlsx',
   '안내.hwp': '[안내] 안내_261224_받음.hwp',
-  '보고서식 991399.hwp': '보고서식 991399_261224_받음.hwp',
+  '보고서식 991399.hwp': '[보고] 보고서식 991399_261224_받음.hwp',
 };
 for (const [from, to] of Object.entries(cases)) assert.strictEqual(auto(from), to, from);
 assert.strictEqual(FileName.build({ type: '없는종류', content: 'a/b:c_[d]' }, { date, ext: '.hwp', no: 2 }), 'a b c d_261224-2_받음.hwp');
@@ -69,15 +71,31 @@ assert.deepStrictEqual([w3.left, fs.existsSync(src)], ['differs', true], '내용
 
 // 첨부 여러 개: 쪽지 제목으로 지은 폴더
 const f1 = FileName.guessFolder('< 평가계에서 알립니다 > ☑️ 요약 1. 교과협의록');
-assert.strictEqual(FileName.build(f1, { date }), '평가계에서 알립니다 요약 1. 교과협의록_261224_받음');
+assert.strictEqual(FileName.build(f1, { date }), '교과협의록_261224_받음_평가계');
 assert.strictEqual(FileName.build(FileName.guessFolder('🌸'), { date }), '첨부_261224_받음');
 assert.strictEqual(FileName.guessFolder('제출 12/23.수요일').content, '제출 12 23.수요일', '제목의 점 뒤를 확장자로 보지 않음');
+assert.strictEqual(FileName.build(FileName.guessFolder('[안내]'), { date }), '안내_261224_받음');
+assert.strictEqual(auto('붙임1.hwp', {}, '학부모 동의서 부탁드립니다'), '[신청서] 붙임1_261224_받음.hwp', '이름에 없으면 제목에서');
 const etc = path.join(year, '99_기타');
 const d1 = folder(etc, f1, { date }); fs.writeFileSync(path.join(d1, 'a'), '1');
 assert.strictEqual(folder(etc, f1, { date, cur: d1 }), d1);
 const d2 = folder(etc, f1, { date }); assert.ok(d2.includes('_261224-2_'), '다른 쪽지와 섞지 않음');
 const d3 = folder(etc, { ...f1, dept: '평가부' }, { date, cur: d1 });
 assert.deepStrictEqual([fs.existsSync(d1), fs.readdirSync(d3), path.basename(d3).endsWith('_평가부')], [false, ['a'], true], '이름만 바꿈');
+
+// 보낸 파일: 받는 곳, 이름만 바꾸기
+const who = (...a) => FileName.receivers(a.map(([dept, name]) => ({ dept, name })));
+assert.deepStrictEqual([who(['교무부', '김']), who(['', '김교무']), who(['1학년', '김'], ['1학년', '이']), who(['교무부', '김'], ['1학년', '이'], ['2학년', '박'], ['', '최'])],
+  ['교무부', '김교무', '1학년', '교무부 외 3명']);
+const { rename, roleOf, findIn } = require('../src/filing/filing.js');
+const s1 = path.join(math, '묶음'); fs.mkdirSync(s1); const s2 = path.join(s1, '[평가계획] 1학년 수학_양식_261221_받음_평가계.hwp'); fs.writeFileSync(s2, 'S');
+assert.deepStrictEqual([roleOf(year, s2), roleOf(year, path.join(month, 'x.hwp')), roleOf(year, path.join(root, 'x.hwp')), roleOf(year, math)], ['1_수학', '', '', '']);
+assert.strictEqual(findIn(year, path.basename(s2), 1), s2);
+const sp = { ...FileName.guess(path.basename(s2), { mark: '보냄' }), dept: '교무부' };
+assert.strictEqual(sp.asIs, '', '받음 이름은 보냄으로 바꿈');
+const s3 = rename(s2, sp, { date }); assert.strictEqual(path.basename(s3), '[평가계획] 1학년 수학_양식_261224_보냄_교무부.hwp');
+assert.strictEqual(rename(s3, sp, { date }), s3);
+fs.writeFileSync(s2, 'S2'); assert.ok(path.basename(rename(s2, sp, { date })).includes('_261224-2_보냄_'), '같은 날 다시 보내면 -2');
 
 fs.rmSync(root, { recursive: true });
 console.log('ok');
