@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, dialog, clipboard } = require('electron');
 const { importTimetable, writeTemplate, pickBestGrid } = require('./timetable-import');
 const path = require('path');
 const fs = require('fs');
@@ -109,6 +109,7 @@ function createTray() {
 }
 
 neis.register(ipcMain, app);
+require('./flow/main').init({ ipcMain, app, dialog, clipboard, getWin: () => win }); // 업무 흐름 글 복사·저장
 require('./search/main').init({ app, ipcMain, getWin: () => win, bringFront: () => bringFront() }); // 업무 폴더 맞춤 검색 (Everything)
 updater.register(ipcMain, () => win); // ⚙ 설정의 업데이트 확인 단추
 // 폰으로 보내기: OneDrive 폴더에 JSON 파일 쓰기 (phone-sync.js)
