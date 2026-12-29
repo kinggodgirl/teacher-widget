@@ -56,7 +56,7 @@ contextBridge.exposeInMainWorld('api', {
     pick: () => ipcRenderer.invoke('links:pick'),
     pathForFile: (f) => { try { return webUtils.getPathForFile(f); } catch { return ''; } },
   },
-  ai: { // 클로드에게 묻기 (ai/main.js)
+  ai: { // AI에게 묻기 (ai/main.js)
     tidy: (m) => ipcRenderer.invoke('ai:tidy', m),
     batch: (list) => ipcRenderer.invoke('ai:batch', list),
     next: (t) => ipcRenderer.invoke('ai:next', t),

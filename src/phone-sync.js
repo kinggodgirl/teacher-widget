@@ -9,6 +9,8 @@ const path = require('path');
 const fs = require('fs');
 const neis = require('./neis');
 const { evLine, evOrder } = require('./ui/dom');
+const Flow = require('./flow/flow');
+const Pumui = require('./flow/pumui');
 
 const FILE_NAME = 'teacher-widget-phone.json';
 const DEFAULT_SUBDIR = '교사위젯';
@@ -77,13 +79,28 @@ function classSlots(c, now = new Date()) {
   return { marks, notes };
 }
 
+// 이어진 할 일: 앞의 일(prev), 미리 적은 다음 할 일(next·nextDue), 이미 나온 다음 일(after),
+// 품의면 끝낼 때 저절로 나올 단계(step)와 결제 방법(pay: 'online'|'visit'|'' 아직 안 고름)
+function todoFlow(list, x) {
+  const parent = Flow.parentOf(list, x);
+  const after = Flow.childrenOf(list, x.id).slice(-5).map((c) => str(c.text, 300));
+  const step = !x.done && !x.next && !after.length ? Pumui.after(x) : null;
+  return {
+    ...(parent ? { prev: str(parent.text, 300) } : {}),
+    ...(typeof x.next === 'string' && x.next ? { next: str(x.next, 300), ...(typeof x.nextDue === 'string' ? { nextDue: x.nextDue.slice(0, 10) } : {}) } : {}),
+    ...(after.length ? { after } : {}),
+    ...(step ? { step: str(step.text, 300) } : {}),
+    ...(!x.done && !x.next && Pumui.canPick(x) ? { pay: Pumui.wayOf(x) || '' } : {}),
+  };
+}
+
 // data.json → 폰에 보낼 내용 (필요한 것만 골라 담기)
 function buildSnapshot(data, extra = {}) {
   const s = data.settings || {};
   const ps = s.phoneSync || {};
   const snap = {
     type: 'teacher-widget-phone',
-    version: 3, // 2: 할 일에 id·gtd·who (폰에서 적기), 3: 반에 id·marks·notes (폰에서 ○△✕·메모·분류)
+    version: 4, // 2: 할 일에 id·gtd·who (폰에서 적기), 3: 반에 id·marks·notes (폰에서 ○△✕·메모·분류), 4: 이어진 할 일·끝낸 때 (폰에서 다음 할 일·결제 방법·마감)
     generatedAt: new Date().toISOString(),
     appVersion: extra.appVersion || '',
     teacher: str(s.teacherName, 40),
@@ -109,6 +126,8 @@ function buildSnapshot(data, extra = {}) {
       ...(x.who ? { who: str(x.who, 40) } : {}),
       text: str(x.text, 500),
       done: !!x.done,
+      ...(x.done && x.doneAt ? { doneAt: x.doneAt } : {}),
+      ...todoFlow(all, x),
       ...(x.fav ? { fav: true } : {}),
       ...(x.hr ? { hr: true } : {}),
       ...(Number.isFinite(x.ord) ? { ord: x.ord } : {}), // PC에서 끌어서 바꾼 순서

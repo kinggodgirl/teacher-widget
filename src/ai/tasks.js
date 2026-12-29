@@ -1,4 +1,4 @@
-// 클로드에게 시킬 일의 지시문과 답의 모양, 받은 답 다듬기 (화면 없이 계산만)
+// AI에게 시킬 일의 지시문과 답의 모양, 받은 답 다듬기 (화면 없이 계산만)
 const DAYS = '일월화수목금토';
 const pad = (n) => String(n).padStart(2, '0');
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
