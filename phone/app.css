@@ -436,3 +436,18 @@ body:has(.add-in:focus) #tabs { display: none; }
 .sheet-in:focus { outline: 1.5px solid var(--text); }
 .sheet-l { display: block; font-size: 13px; color: var(--muted); padding-left: 0; } .sheet-l { text-indent: 12px; } .sheet-l .sheet-in { margin-top: 4px; text-indent: 0; }
 .sheet-box .go { width: calc(100% - 24px); margin: 4px 12px; text-align: center; background: var(--accent); color: var(--accent-text); font-weight: 600; } .sheet-box .go:active { background: var(--accent); }
+
+/* ---------- 날짜 묶음·다음 할 일·결제 방법·차시 예정 (1.57.0) ---------- */
+.tg { margin: 22px 0 8px; font-size: 13px; font-weight: 600; color: var(--text); } .card-h + .tg, .card > .tg:first-child { margin-top: 10px; }
+.tg small { margin-left: 6px; font-size: 13px; font-weight: 400; color: var(--muted); } .tg-over { color: var(--danger); }
+.flow { display: inline-block; width: 100%; /* 끝낸 일의 줄긋기가 옮지 않게 */ margin-top: 3px; font-size: 13px; line-height: 1.45; color: var(--sub); overflow-wrap: anywhere; } .flow i { font-style: normal; color: var(--muted); margin-right: 6px; }
+.pay { display: flex; gap: 6px; margin-top: 8px; }
+.pay button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--soft); color: var(--text); font: inherit; font-size: 13px; }
+.todos .more { flex: none; width: 40px; height: 44px; margin: -8px -10px -8px -6px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; }
+.sheet-box { max-height: 88vh; overflow-y: auto; } .sheet-t .sheet-prev { display: block; margin: 4px 0 0; }
+.week td .nth { display: inline-block; width: 100%; margin-top: 2px; font-size: 10.5px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.week td .nth.miss { color: var(--danger); } .week tr.now td.today .nth { color: inherit; }
+.after { position: fixed; left: 12px; right: 12px; bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 15; display: flex; gap: 6px; align-items: center; padding: 8px; border-radius: 16px; background: var(--bg); box-shadow: 0 0 0 1px var(--line), 0 12px 28px -12px rgba(0,0,0,.35); }
+.after .sheet-in { flex: 1; min-width: 0; width: auto; margin: 0; }
+.after button { flex: none; height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-text); font: inherit; font-size: 14px; font-weight: 600; }
+.after .x { padding: 0 12px; background: none; color: var(--muted); }
