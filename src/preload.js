@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('api', {
   importTimetable: () => ipcRenderer.invoke('tt:import'),
   exportTimetable: (times, cells) => ipcRenderer.invoke('tt:export', times, cells),
   comciSync: (opts) => ipcRenderer.invoke('comci:sync', opts),
+  comciBoard: () => ipcRenderer.invoke('comci:board'), // 전교 시간표 (who-now.js)
   comciManual: () => ipcRenderer.invoke('comci:manual'),
   onComciStatus: (fn) => ipcRenderer.on('comci:status', (_e, v) => fn(v)),
   onTimetableImported: (fn) => ipcRenderer.on('tt:imported', (_e, res) => fn(res)),

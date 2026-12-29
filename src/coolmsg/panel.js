@@ -334,11 +334,13 @@
     const box = el('div', 'cd-box');
     const head = el('div', 'cd-head');
     head.append(el('b', '', m.sender), el('span', 'cd-id', m.senderId ? ` (${m.senderId})` : ''), el('span', 'cd-when', fmtFull(m.date)));
+    const now = el('div', 'cd-now'); // 지금 수업 중인지 (../who-now.js)
+    window.WhoNow?.show(now, m.sender);
     const title = el('div', 'cd-title', m.title || '(제목 없음)');
     const info = DueDate.parseDueInfo(`${m.title}\n${m.text}`, m.date);
     if (info && info.strong) title.append(el('span', 'cm-due', `📅 ${Number(info.date.slice(5, 7))}/${Number(info.date.slice(8))} 마감?`));
     const body = el('div', 'cd-body', m.full || m.text || '');
-    box.append(head, title, body);
+    box.append(head, now, title, body);
     if (m.files && m.files.length) box.append(el('div', 'cd-files', `📎 ${m.files.join(', ')}`));
     const row = el('div', 'cd-btns');
     const add = el('button', 'small', isAdded ? '✓ 추가됨 (한 번 더 추가)' : '+ 할 일');

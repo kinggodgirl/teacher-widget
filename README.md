@@ -204,6 +204,7 @@ npm run dist     # Windows용 빌드 (dist 폴더, 설치형+포터블). 설치�
 - '오늘' 화면: `src/ui/today.js` (progress.js의 `Progress.todayRows`, 할 일, 나이스, calEvents를 읽기만 함)
 - 두 PC 합치기: `src/pc-sync.js`(메인, 항목별 시각·합치기), `src/pc-sync-ui.js`(설정 칸), 이 PC 번호·시각은 userData `pc-sync-meta.json`
 - 폰으로 보기: `src/phone-sync.js`(메인, JSON 쓰기), `src/phone-sync-ui.js`·`phone-sync.css`(설정 칸), 폰 화면 `phone/`(GitHub Pages, `.github/workflows/pages.yml`)
+- 보낸 사람이 지금 수업 중인지(1.56.0): `src/who-now.js`. 컴시간에서 내 시간표를 받을 때 함께 온 전교 시간표로 계산해 쪽지 자세히 창에 보여 줍니다. 출장·조퇴는 모르고, 이름이 하나로 정해지지 않으면 보이지 않습니다.
 - 컴시간: `src/comci.js`, `src/comci-preload.js`
 - 진도: `src/progress.js`, `src/progress.css` / 시간표 칸에서 진도 적기: `src/tt-progress.js`·`tt-progress.css` (progress.js의 `window.Progress`를 씀)
 - 메모(스티커 여러 장): `src/memos.js`·`memos.css` (data.json의 `memos`, 예전 `memo` 글은 그대로 둠)
