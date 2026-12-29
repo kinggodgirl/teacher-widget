@@ -57,13 +57,13 @@
     const res = await msal.handleRedirectPromise();
     if (res && res.account) msal.setActiveAccount(res.account);
     account = msal.getActiveAccount() || msal.getAllAccounts()[0] || null;
-    if (account) msal.setActiveAccount(account);
+    if (account) { msal.setActiveAccount(account); LS.set('hint', account.username); }
   }
-  async function token() {
+  async function token(quiet) { // quiet: 저절로 새로 받을 때는 보던 화면을 로그인 화면으로 바꾸지 않음
     try {
       return (await msal.acquireTokenSilent({ scopes: SCOPES, account })).accessToken;
     } catch (e) {
-      if (e instanceof window.msal.InteractionRequiredAuthError || /interaction_required|login_required|consent_required/.test(e.errorCode || '')) {
+      if (!quiet && (e instanceof window.msal.InteractionRequiredAuthError || /interaction_required|login_required|consent_required/.test(e.errorCode || ''))) {
         await msal.acquireTokenRedirect({ scopes: SCOPES, account });
         return new Promise(() => {}); // 로그인 화면으로 넘어감
       }
@@ -71,7 +71,18 @@
     }
   }
   const login = () => msal.loginRedirect({ scopes: SCOPES, prompt: 'select_account' });
-  const logout = () => { LS.set('snap', null); LS.set('itemId', null); LS.set('parentId', null); msal.logoutRedirect({ account, postLogoutRedirectUri: redirectUri }); };
+  // 브라우저를 닫으면 로그인 도구(MSAL 4)가 로그인 기록을 지웁니다. 로그인할 때 '로그인 상태 유지'에서 '예'를 골랐으면 남습니다.
+  // 지워졌더라도 지난번 계정으로 한 번은 저절로 로그인해 봅니다. Microsoft 쪽 로그인이 살아 있으면 아무것도 묻지 않고 돌아옵니다.
+  // 열 때마다 되풀이하지 않게 표시(auto)를 남기고, 로그인하지 못하고 돌아왔으면 로그인 화면을 보여 줍니다.
+  const AUTO = 'tw.auto';
+  async function autoLogin() {
+    const loginHint = LS.get('hint');
+    let tried = true;
+    try { tried = !!sessionStorage.getItem(AUTO); sessionStorage.removeItem(AUTO); if (loginHint && !tried) sessionStorage.setItem(AUTO, '1'); } catch { return false; }
+    if (!loginHint || tried) return false;
+    try { await msal.loginRedirect({ scopes: SCOPES, loginHint }); return true; } catch { return false; }
+  }
+  const logout = () => { LS.set('hint', null); LS.set('snap', null); LS.set('itemId', null); LS.set('parentId', null); msal.logoutRedirect({ account, postLogoutRedirectUri: redirectUri }); };
 
   // ---------- OneDrive에서 파일 읽기 ----------
   async function graph(url, tk) {
@@ -105,7 +116,7 @@
   }
   let tagSeen = ''; // 마지막으로 받은 파일의 판. 같으면 다시 받지 않음
   async function loadSnapshot(onlyNew) {
-    const tk = await token();
+    const tk = await token(onlyNew);
     const item = await findItem(tk);
     LS.set('itemId', item.id);
     if (item.parentReference && item.parentReference.id) LS.set('parentId', item.parentReference.id);
@@ -750,6 +761,7 @@
       h('p', null, 'PC 위젯이 OneDrive에 저장한 시간표·할 일·진도·메모·급식을 봐요.'),
       msg ? h('p', { class: 'err' }, msg) : null,
       h('button', { class: 'primary', onclick: login }, 'Microsoft 계정으로 로그인'),
+      h('p', { class: 'small' }, '로그인 뒤 "로그인 상태를 유지하시겠습니까?"가 나오면 "예"를 골라 주세요. 그래야 다음에 다시 묻지 않아요.'),
       h('p', { class: 'small' }, 'PC 위젯이 저장하는 OneDrive와 같은 계정(학교 계정 또는 개인 계정)으로 로그인하세요. 폰에서 적은 할 일은 그 OneDrive의 교사위젯 폴더에만 올라가요.'));
   }
   function explain(e) {
@@ -824,7 +836,13 @@
     if (!clientId()) { setupScreen(); return; }
     if (!window.msal) { screen(h('p', { class: 'err' }, '로그인 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.')); return; }
     try { await initAuth(); } catch (e) { loginScreen(explain(e)); return; }
-    if (!account) { loginScreen(); return; }
+    if (!account && LS.get('hint') && navigator.onLine === false && snap) { // 인터넷이 없으면 지난번에 받은 것이라도
+      $('#tabs').hidden = false; render();
+      window.addEventListener('online', () => location.reload(), { once: true });
+      return;
+    }
+    if (!account) { if (!(await autoLogin())) loginScreen(); return; }
+    try { sessionStorage.removeItem(AUTO); } catch {}
     $('#btnRefresh').hidden = false; $('#btnMenu').hidden = false;
     if (snap) { $('#tabs').hidden = false; render(); }
     else screen(h('p', null, '불러오는 중…'));
