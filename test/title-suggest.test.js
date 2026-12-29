@@ -17,8 +17,19 @@ for (const [t, b] of [['[교무부] 실적 제출 안내', '실적을 제출해 
   const s = suggest(t, b);
   assert.ok(s.length >= 1 && s.length <= 4);
   assert.strictEqual(new Set(s.map((x) => x.text.replace(/\s/g, ''))).size, s.length);
-  if (t) assert.ok(s.some((x) => x.text === t));
+  if (t && t !== '안녕하세요') assert.ok(s.some((x) => x.text === t));
 }
+// 인사말 제목 + 행사 알림: 언제 무슨 행사인지. 제목이 글 중간에서 끊겨도, 인사말은 후보에도 없음
+const party = '담임 선생님, 안녕하세요😊\n1월 7일(목) 방과 후에 겨울 합창 발표회가 열립니다.\n해당 학생들이 바로 이동할 수 있도록 안내 부탁드립니다.\n* 장소: 음악실';
+for (const t of ['안녕하세요😊', '담임 선생님, 안녕하세요😊', '담임 선생님, 안녕하세요😊 1월 7일(목) 방과 후에', '안녕하세요😊 1월 7일(목) 방과 후에', '']) {
+  assert.strictEqual(top(t, party), '1월 7일(목) 방과 후 겨울 합창 발표회');
+  assert.ok(!suggest(t, party).some((x) => /안녕/.test(x.text)));
+}
+// 까지로 끝나는 날은 행사가 아니라 마감, 보낸 사람이 하는 일은 부탁이 아님
+assert.strictEqual(top('안녕하세요', '안녕하세요\n업무분장 희망서를 받고 있습니다.\n첨부 파일을 작성하셔서 12/29(화)까지 메신저로 보내주시면 감사하겠습니다.'), '업무분장 희망서 보내기');
+assert.strictEqual(top('선생님~', '선생님~ 수행평가 점수 다 입력하셨을까요? 입력 부탁드립니다!'), '수행평가 점수 입력');
+assert.strictEqual(top('연수 이수증 제출 안내(~12/30)', ''), '연수 이수증 제출');
+assert.strictEqual(top('★필독★ 업무 처리 일정', '확인하시고 처리해 주시기 바랍니다.'), '업무 처리 일정 확인');
 // 고른 짧은 글은 그대로, 빈 글은 없음
 assert.deepStrictEqual(suggest('', '실적 제출 안내'), [{ text: '실적 제출 안내', why: '원래' }]);
 assert.deepStrictEqual(suggest('', ''), []);
@@ -41,6 +52,8 @@ m = null;
 for (const w of ['가', '나', '다', '라', '마']) m = learn(m, `[${w}부] ${w}${w} 보고서 제출 안내`, '', `[${w}부] ${w}${w} 보고서 제출 안내`).model;
 assert.strictEqual(top('[행정실] 물품 반납 안내', '', m), '[행정실] 물품 반납 안내');
 // 받은 model 은 고치지 않음
+// 예전 규칙에서 배운 점수(v 없음)는 쓰지 않음
+assert.strictEqual(top('[행정실] 물품 반납 안내', '', { n: 5, kinds: { 원래: 8, 제목: -8 }, pairs: [] }), '물품 반납');
 const frozen = Object.freeze({ n: 1, kinds: Object.freeze({}), pairs: Object.freeze([]) });
 assert.strictEqual(learn(frozen, '실적 제출 안내', '', '실적 엑셀로 내기').model.n, 2);
 
