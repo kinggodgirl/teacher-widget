@@ -90,7 +90,7 @@
       if (/^\(?.{0,4}(?:일시|장소|대상|시간)/.test(t)) t = '';
       t = tidyBody(t.replace(/[을를]\s.*(?:하여|해서)(?:\s*다시)?$/, '').replace(/^(?:다음은|아래는?|첨부는?)\s+/, ''));
       if (LATE.test(t)) t = t.replace(LATE, ' 제출').replace(/제출(?:\s*제출)+/, '제출');
-      if (t.length < 4 || CUT.test(t) || PLEAD.test(t) || PERSON.test(t) || /선생님(?:들)?께|감사의|메[세시]지$|\d[가-힣]{3}$/.test(t) || /(?:있|없|하|되|보내|드리|경우|학생|있는|하는|고사일|활동일)$/.test(t) || t.length > 45) continue;
+      if (t.length < 4 || CUT.test(t) || PLEAD.test(t) || PERSON.test(t) || /선생님(?:들)?께|^참고|하시라|^(?:제출|마감|신청)?\s*(?:일|기한|마감)[은는]\s|(?:에게|한테|께|가지)$|감사의|메[세시]지$|\d[가-힣]{3}$/.test(t) || /(?:있|없|하|되|보내|드리|경우|학생|있는|하는|고사일|활동일)$/.test(t) || t.length > 45) continue;
       return one(t);
     }
     return '';
@@ -116,8 +116,12 @@
   const WHERE = /(?:[가-힣]{1,}(?:으로|로|에|에서|까지|부터|씩|별로|마다|대로|맞게)|[가-힣]+(?:에게|께))$/;
 
   // '…께서는 요양호 학생을 파악하여 첨부한 명단에' → 부탁한 말 바로 앞의 '무엇을'
+  // 받는 사람은 무엇이 될 수 없음: '홍길동 B 선생님께', '교무부 홍길동에게'
+  const WHO = /(?:[가-힣]{2,4}\s*[A-Z]?\s*)?(?:[가-힣]{0,4}(?:선생님|부장님|교장님|교감님|계원님|주무관님|실장님)|쌤|샘)(?:들)?\s*(?:께|에게|한테)(?:로)?(?=[\s,]|$)/g;
+  const ONE = /^(?:[A-Za-z]|(?![책표빵컵옷돈공펜짐문약꽃떡상])[가-힣])$/; // 뜻이 없는 한 글자
   function thing(raw, again) {
-    const words = FS.noWhen(raw.replace(/\S+(?:부|계|과|실)\s+[가-힣]{2,4}(?:에게|께)(?=\s|$)/g, ' ').replace(/\([^)\n]*\)(?=[가-힣])/g, '').replace(/\([^)\n]*\)?|[^\s(]*\)|https?:\S+|[가-힣]+[와과]\s*(?:함께|같이)/g, ' ')).split(/[\s,·:;•●■□▶◦※*~^!?."'ㅠㅜ]+/).filter((w) => /[가-힣A-Za-z0-9]/.test(w));
+    // '17시간'은 때가 아니라 분량이므로 '17시'로 읽지 않게 잠시 바꿔 둠
+    const words = FS.noWhen(raw.replace(WHO, ' ').replace(/(\d+)\s*시간(?!표)/g, '$1ⓗ').replace(/\S+(?:부|계|과|실)\s+[가-힣]{2,4}(?:에게|께)(?=\s|$)/g, ' ').replace(/\([^)\n]*\)(?=[가-힣])/g, '').replace(/\([^)\n]*\)?|[^\s(]*\)|https?:\S+|[가-힣]+[와과]\s*(?:함께|같이)/g, ' ')).split(/[\s,·:;•●■□▶◦※*~^!?."'ㅠㅜ]+/).filter((w) => /[가-힣A-Za-z0-9]/.test(w));
     let from = 0;
     words.forEach((w, i) => { if (CUT.test(w) || MODIFY.test(w) || (/(?:은|는|께서)$/.test(w) && (w.length > 2 || w === '분은') && (i < words.length - 1 || PERSON.test(w.replace(/(?:은|는)$/, ''))))) from = i + 1; });
     // '노트북은 12/30까지 반납해 주세요': 뒤에 남은 물건이 없으면 '은' 앞의 말이 무엇
@@ -131,26 +135,29 @@
     rest = rest.filter((w) => !SKIP.test(w) && !WHERE.test(w) && !/^\d+$/.test(w)).slice(-4)
       .map((w, i, all) => (i === all.length - 1 && w.length > 2 ? w.replace(/(?:을|를|은|는)$/, '').replace(/([가-힣]{3,}[담항류안건표문서])[이가]$/, '$1') : w.replace(/[을를]$/, ''))).filter((w) => w && !SKIP.test(w) && !/해드리$/.test(w));
     rest = rest.filter((w) => !/^(?:학생|선생님|담임)(?:들)?[이가은는]$/.test(w));
-    if (rest.every((w) => PERSON.test(w))) rest = []; // '학급 학생들에게'
+    rest = rest.map((w) => w.replace('ⓗ', '시간'));
+    if (rest.every((w) => PERSON.test(w) || ONE.test(w) || /^\d+시간$/.test(w) || /[가-힣](?:에게|한테|께)$/.test(w))) rest = []; // '학급 학생들에게'
     if (rest.length && PLAIN.test(rest.at(-1))) rest = rest.length > 1 ? rest : [];
     // '당번 이름 아래 표로 들어가셔서 입력해 주세요': 무엇이 앞 마디에 있음. '교무실 책상에 두었으니'의 교무실은 곳
     if (!rest.length && from > 1 && !again) {
       let k = from - 1;
       while (k > 0 && (PERSON.test(words[k].replace(/(?:께서는|께서|은|는)$/, '')) || CUT.test(words[k]) || MODIFY.test(words[k]) || SKIP.test(words[k]) || WHERE.test(words[k]))) k--;
-      const o = thing(words.slice(0, k + 1).join(' ').replace(/([가-힣]{2,})[이가]$/, '$1'), true);
+      const o = thing(words.slice(0, k + 1).join(' ').replace(/ⓗ/g, '시간').replace(/([가-힣]{2,})[이가]$/, '$1'), true);
       if (o.noun.length && o.noun.join('').length >= 2 && !/^[가-힣]{1,3}(?:실|함)$/.test(o.noun.at(-1))) return { ...o, to };
     }
     return { noun: rest, direct, to };
   }
   function asks(list) {
     const out = [];
+    let doc = null; // '신청서에 준비물 내용이 들어갑니다' → 신청서 준비물
     let last = []; // 앞에서 말한 '무엇을': '신청서를 배부합니다. 나눠주시고' → 신청서
     for (const [at, s] of list.entries()) {
       if (/문의|궁금/.test(s)) continue;
       let from = 0, m, any = false;
       ACT.lastIndex = 0;
       while ((m = ACT.exec(s))) {
-        const raw = s.slice(from, m.index);
+        // '행사 준비 중 준비물에 해당하는 3시간 작성' → 준비물 3시간
+        const raw = s.slice(from, m.index).replace(/(?:^.*\s중\s+)?([가-힣]{2,})에\s*해당하는\s+/, '$1 ');
         const verb = m[1] || NATIVE.find((n) => n[0] === m[2])[1];
         from = m.index + m[0].length;
         const rest = /^[가-힣]*(?:\s*(?:드립|주시|주세요|주십시오|바랍|부탁|감사)[가-힣]*)*/.exec(s.slice(from));
@@ -159,11 +166,17 @@
         if (IF.test(raw)) continue; // '이상 있으면 알려 주세요'
         const o = thing(/^참[여석]$/.test(verb) ? raw.replace(/([가-힣]{3,})에(?=\s)/, '$1를') : raw);
         any = true;
+        if (doc && o.noun.includes(doc.at(-1))) o.noun = [...doc.slice(0, -1), ...o.noun].slice(-5);
         const noun = o.noun.length ? o.noun : last;
         if (o.noun.length) last = o.noun;
         out.push({ noun, verb, to: o.to, own: o.noun.length > 0, direct: o.direct, at });
       }
       if (any) continue;
+      const d = /^(.*[가-힣])에(?:는|도)?\s+([가-힣]{2,}(?:\s[가-힣]{2,})?)\s*(?:이|가)\s*(?:들어갑|들어가|포함)/.exec(s);
+      if (d) {
+        const o = thing(d[1].replace(/\d{2,4}\s*(?:학년도|년도|년)/g, ' ')).noun, what = d[2].replace(/\s*(?:내용|부분|항목)$/, '');
+        if (o.length && what.length >= 2) { doc = last = [...o.slice(0, -1), o.at(-1).replace(/(서|표)안$/, '$1'), what]; continue; }
+      }
       // '당번표를 오늘 중 쿨로 부탁드립니다'
       const w = /^(.*[가-힣)])(?:을|를)\s.*(?:쿨|메신저|저에게|제게|저한테|메일)(?:로)?\s.*(?:부탁|주세요|바랍)/.exec(s);
       if (w) { const o = thing(w[1]); if (o.noun.length) { last = o.noun; out.push({ noun: o.noun, verb: '보내기', to: o.to, own: true, direct: true, at }); continue; } }
@@ -247,7 +260,7 @@
     const blur = !topic;
     const acts = asks(list);
     const out = [];
-    const add = (kind, t) => { const v = one(t).slice(0, 80); if (v.length >= 2) out.push({ kind, text: v }); };
+    const add = (kind, t) => { const v = one(t).slice(0, 80); if (v.length >= 2 && !(kind !== '원래' && ONE.test(v.split(' ')[0]) && v.split(' ').length <= 2 && TAIL_RE.test(v))) out.push({ kind, text: v }); };
     const goal = main(acts);
     const say = (a) => `${a.noun.at(-1) === a.verb ? a.noun.slice(0, -1).join(' ') : a.noun.join(' ')} ${a.verb}`;
     if (!blur) {
