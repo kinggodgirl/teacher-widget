@@ -1,14 +1,14 @@
 // 할 일을 체크하면 잠깐 뜨는 칸 (오늘 화면 today.js, 할 일 목록 gtd.js, 달력이 부름). 폰에서 체크한 일에는 띄우지 않습니다.
 // - '다음 할 일' 한 줄: 적으면 이어진 새 할 일이 되고(flow/flow-ui.js), 그냥 두면 사라집니다. 미리 적어 둔 게 있으면 그것을 알려 줍니다.
 //   품의는 다음 단계가 저절로 나와(flow/pumui.js) 여기서 결제 방법을 고르거나 뺄 수 있습니다.
-//   '클로드에게 묻기'를 누르면 이어질 일을 순서대로 제안합니다. 그때부터는 닫거나 고를 때까지 사라지지 않습니다.
+//   '클로드에게 묻기'(설정에서 고른 AI)를 누르면 이어질 일을 순서대로 제안합니다. 그때부터는 닫거나 고를 때까지 사라지지 않습니다.
 //   쪽지 글이나 전에 이어 적은 기록에서 찾은 추천(flow/suggest.js)을 누르면 바로 들어가고, 되돌릴 수 있습니다.
 // - 쪽지로 받은 일이면 '답장하기'도 함께: 원래 쪽지가 열리고 답장 칸에 바로 쓸 수 있습니다(reply.js).
 (function () {
   const { h } = window.TW;
   const WAIT = 12000;
   let timer = null;
-  let held = false; // 클로드에게 물었으면 저절로 닫지 않음
+  let held = false; // AI에게 물었으면 저절로 닫지 않음
   let commit = null; // 적다가 다른 일을 체크해도 적던 글을 잃지 않게
   function hide() { clearTimeout(timer); commit = null; held = false; document.getElementById('doneReply')?.remove(); }
   function later() { clearTimeout(timer); if (!held) timer = setTimeout(hide, WAIT); }

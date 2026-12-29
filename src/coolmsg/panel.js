@@ -359,7 +359,7 @@
     wrap.addEventListener('click', (e) => { if (e.target === wrap) closeDetail(); });
     document.body.append(wrap);
     close.focus();
-    window.CoolAi?.detail(box, m, opts.fromTodo ? null : (kind, ai) => { // 클로드가 정리한 것으로 추가 창 채우기 (ai/ai-ui.js)
+    window.CoolAi?.detail(box, m, opts.fromTodo ? null : (kind, ai) => { // AI가 정리한 것으로 추가 창 채우기 (ai/ai-ui.js)
       closeDetail(); api.coolQuick({ key: m.key, title: m.title, text: m.text, full: m.full, sender: m.sender, date: m.date, dueModel: state.dueModel, kind, ai });
     });
     window.CoolRich?.enhance(box, m); // 쿨메신저 원래 모양·첨부 열기 (rich.js)

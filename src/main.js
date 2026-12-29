@@ -33,7 +33,7 @@ let data = {};
 // 쿨메신저 → 할 일 (src/coolmsg/)
 const coolmsg = require('./coolmsg/main').init({ getWin: () => win, getData: () => data, saveData });
 
-// 클로드에게 묻기와 주간 업무 기록 (src/ai/)
+// AI에게 묻기와 주간 업무 기록 (src/ai/)
 const ai = require('./ai/main').init({ ipcMain, app, getData: () => data });
 const record = require('./ai/record').init({
   ipcMain, app, shell, getData: () => data, roots: require('./phone-sync').oneDriveRoots,

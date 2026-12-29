@@ -1,4 +1,4 @@
-// 밀린 쪽지 한꺼번에 정리 (위젯 화면 쪽): 분류 안 한 쪽지에서 보낼 것을 고르고, 클로드가 '할 일 · 답할 것 · 읽기만'으로 나눈 것을 보고 처리합니다.
+// 밀린 쪽지 한꺼번에 정리 (위젯 화면 쪽): 분류 안 한 쪽지에서 보낼 것을 고르고, AI가 '할 일 · 답할 것 · 읽기만'으로 나눈 것을 보고 처리합니다.
 // 나누기만 하고 저절로 옮기지 않습니다. 할 일 추가·답장·넘김은 모두 선생님이 누릅니다. 묻기는 ai/main.js 의 ai:batch
 (function () {
   const { h } = window.TW;
@@ -55,7 +55,7 @@
     const say = h('div', { class: 'fl-say', role: 'status' }, note);
     const go = h('button', { class: 'gtd-b main', type: 'button', disabled: busy || !n || n > B.MAX, onclick: send }, busy ? '정리하는 중…' : `${n}개 정리하기`);
     box.replaceChildren(head(),
-      h('p', { class: 'fl-tip' }, `고른 쪽지의 글을 이름과 전화번호를 가려서 클로드에게 보내요. 완벽하지는 않으니 민감한 쪽지는 빼 주세요.${secret ? ` 민감해 보이는 ${secret}개는 꺼 두었어요.` : ''}`),
+      h('p', { class: 'fl-tip' }, `고른 쪽지의 글을 이름과 전화번호를 가려서 ${window.AiWho.name()}에게 보내요. 완벽하지는 않으니 민감한 쪽지는 빼 주세요.${secret ? ` 민감해 보이는 ${secret}개는 꺼 두었어요.` : ''}`),
       h('div', { class: 'fl-list' }, rows.length ? rows.map((m) => h('label', { class: `fl-item${chosen.has(m.key) ? '' : ' ab-off'}` },
         h('input', { type: 'checkbox', checked: chosen.has(m.key), disabled: busy, onchange: (e) => { if (e.target.checked) chosen.add(m.key); else chosen.delete(m.key); note = ''; draw(); } }),
         h('span', null, short(m), h('small', null, m.sender || '')), B.sensitive(m) ? h('i', null, '민감할 수 있음') : null)) : h('p', { class: 'td-empty' }, '정리할 쪽지가 없어요.')),
@@ -65,9 +65,9 @@
   async function send() {
     const ms = left().filter((m) => chosen.has(m.key));
     busy = true; note = '쪽지가 많으면 1분 넘게 걸릴 수 있어요. 창을 닫아도 계속해요.'; draw();
-    const r = await window.api.ai.batch(ms.map(window.CoolAi.pick)).catch(() => ({ ok: false, error: '클로드에게 묻지 못했어요. 다시 눌러 주세요.' }));
+    const r = await window.api.ai.batch(ms.map(window.CoolAi.pick)).catch(() => ({ ok: false, error: `${window.AiWho.name()}에게 묻지 못했어요. 다시 눌러 주세요.` }));
     busy = false;
-    if (!r.ok || !r.items.length) note = r.ok ? '클로드가 알맞은 답을 주지 않았어요. 다시 눌러 주세요.' : r.error;
+    if (!r.ok || !r.items.length) note = r.ok ? `${window.AiWho.name()}가 알맞은 답을 주지 않았어요. 다시 눌러 주세요.` : r.error;
     else {
       for (const x of r.items) got.set(x.key, x);
       const miss = ms.length - r.items.length;
@@ -106,7 +106,7 @@
         kind === 'read' && mine.length > 1 ? h('button', { class: 'gtd-b', type: 'button', onclick: () => move(mine, 'skip') }, '모두 넘김') : null), mine.map((m) => row(m, got.get(m.key)))) : null;
     }).filter(Boolean);
     box.replaceChildren(head(),
-      h('p', { class: 'fl-tip' }, '클로드가 나눈 것이라 틀릴 수 있어요. 줄을 누르면 쪽지가 열려요.'),
+      h('p', { class: 'fl-tip' }, 'AI가 나눈 것이라 틀릴 수 있어요. 줄을 누르면 쪽지가 열려요.'),
       h('div', { class: 'fl-list' }, list.length ? list : h('p', { class: 'td-empty' }, '정리한 쪽지를 모두 처리했어요.')),
       h('div', { class: 'fl-say', role: 'status' }, undo ? [`${undo.text} `, h('button', { class: 'link', type: 'button', onclick: () => undo.run() }, '되돌리기')] : note),
       h('div', { class: 'fl-foot' }, h('span', null, rest ? `아직 정리 안 한 쪽지 ${rest}개` : ''),
