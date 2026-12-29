@@ -74,7 +74,8 @@
     });
     wrap.append(ta, send);
     const row = box.querySelector('.cd-btns');
-    if (row) row.before(wrap, note); else box.append(wrap, note);
+    const tools = window.CoolAi ? [CoolAi.reply(ta, m)] : []; // 답 추천·다듬기 (ai/ai-ui.js)
+    if (row) row.before(wrap, ...tools, note); else box.append(wrap, ...tools, note);
     if (opts.reply) ta.focus();
     markRead(m);
   }
