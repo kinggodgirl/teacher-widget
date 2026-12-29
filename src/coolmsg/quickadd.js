@@ -34,7 +34,7 @@ function setKind(k) {
   showDue();
 }
 // 제목 추천 단추 (title-suggest.js). 칸에 든 것은 눌린 모양으로
-const WHY = { 전에: '비슷한 쪽지에 전에 적은 제목이에요', 제목: '쪽지 제목을 다듬었어요', 본문: '쪽지 본문에서 부탁한 일이에요', 문장: '짧게 줄이기 어려워 쪽지의 문장을 그대로 가져왔어요', 원래: '쪽지 제목 그대로예요' };
+const WHY = { 클로드: '클로드가 쪽지를 읽고 정한 제목이에요', 전에: '비슷한 쪽지에 전에 적은 제목이에요', 제목: '쪽지 제목을 다듬었어요', 본문: '쪽지 본문에서 부탁한 일이에요', 문장: '짧게 줄이기 어려워 쪽지의 문장을 그대로 가져왔어요', 원래: '쪽지 제목 그대로예요' };
 function drawTitles(list) {
   const box = $('#titles');
   box.hidden = list.length < 2;
@@ -60,12 +60,14 @@ window.quick.onInit((p) => {
   const lines = String(p.text || '').trim();
   let titles = [];
   try { titles = p.event ? [] : TitleSuggest.suggest(p.title, lines, p.titleModel); } catch (e) { console.error('제목 추천을 못 만듦:', e); } // 추천이 안 돼도 추가는 할 수 있게
+  const ai = p.ai || null; // 쪽지 '정리'에서 열었으면 클로드가 찾은 것을 먼저 (ai/ai-ui.js)
+  if (ai?.title) titles = [{ text: ai.title, why: '클로드' }, ...titles.filter((t) => t.text !== ai.title)].slice(0, 3);
   suggest.todo = titles[0]?.text || DueDate.suggestTitle(p.title, lines);
   shown = titles.map((t) => t.text);
   drawTitles(titles);
   $('#text').value = suggest.todo;
   DueDate.useModel(p.dueModel || null); // 위젯이 배운 가중치로 고르기
-  due = DueDate.parseDue(`${p.title || ''}\n${lines}`, p.date) || DueQuick.today();
+  due = ai?.due || DueDate.parseDue(`${p.title || ''}\n${lines}`, p.date) || DueQuick.today();
   dueRow.set(due);
   // 일정: 글에서 날짜·시간·장소·내용을 뽑아 채움 (event-parse.js). 이미 있는 일정을 고칠 때는 그 값
   let ev = p.event || EventParse.parse(p.title, lines, p.date, p.periods, p.eventModel);
@@ -75,6 +77,7 @@ window.quick.onInit((p) => {
     ev = EventParse.parse(p.title, p.full, p.date, p.periods, p.eventModel);
     eventText = p.full;
   }
+  if (ai?.event) ev = ai.event;
   suggest.event = ev.text || '';
   fillEvent(ev);
   $('#kind').hidden = !!p.event;
@@ -120,7 +123,7 @@ $('#f').addEventListener('submit', (e) => {
     text, due: due || undefined, hr: $('#hr').checked || undefined,
     from: payload?.sender || undefined,
     note: full && full !== text ? full.slice(0, 2000) : undefined,
-    msgKey: payload?.key, sug: shown.length ? shown : undefined,
+    msgKey: payload?.key, tag: payload?.ai?.title ? payload.ai.tag : undefined, sug: shown.length ? shown : undefined,
     // 날짜를 찾은 원문: 위젯이 이걸로 배우고(날짜를 고쳤다면), 나중에 📅로 고칠 때도 씀
     learn: src || (DueDate.parseDue(text) ? { t: text, b: payload?.date } : undefined),
   });

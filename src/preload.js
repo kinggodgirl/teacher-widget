@@ -55,6 +55,13 @@ contextBridge.exposeInMainWorld('api', {
     pick: () => ipcRenderer.invoke('links:pick'),
     pathForFile: (f) => { try { return webUtils.getPathForFile(f); } catch { return ''; } },
   },
+  ai: { // 클로드에게 묻기 (ai/main.js)
+    tidy: (m) => ipcRenderer.invoke('ai:tidy', m),
+    reply: (m) => ipcRenderer.invoke('ai:reply', m),
+    polish: (text) => ipcRenderer.invoke('ai:polish', text),
+    status: () => ipcRenderer.invoke('ai:status'),
+    showRecord: () => ipcRenderer.invoke('record:show'), // 주간 업무 기록 (ai/record.js)
+  },
   flow: { // 업무 흐름 글 복사·저장 (flow/flow-ui.js)
     copy: (text) => ipcRenderer.invoke('flow:copy', text),
     save: (text, name) => ipcRenderer.invoke('flow:save', text, name),

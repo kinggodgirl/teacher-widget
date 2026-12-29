@@ -1,0 +1,18 @@
+/* 클로드 단추: 쪽지 정리·답 추천·다듬기 (ai/ai-ui.js) */
+.ai-tidy { font-size: 13px; border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; margin-top: 8px; max-height: 40%; overflow: auto; flex: none; }
+.ai-tidy[hidden], .ai-out[hidden] { display: none; }
+.ai-tidy ul { margin: 0; padding-left: 16px; }
+.ai-tidy li { overflow-wrap: anywhere; }
+.ai-line { display: flex; align-items: baseline; gap: 6px; margin-top: 6px; }
+.ai-line b { flex: none; font-size: 12px; color: var(--muted); }
+.ai-line span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ai-line button { flex: none; }
+.ai-say { font-size: 12px; color: var(--muted); }
+.ai-say:empty { display: none; }
+.ai-tools { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.ai-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.ai-out { display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow: auto; }
+.ai-pick { text-align: left; font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--text); cursor: pointer; overflow-wrap: anywhere; }
+.ai-pick:hover, .ai-pick:focus-visible { border-color: var(--main); }
+.ai-text { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.ai-warn { font-size: 12px; font-weight: 700; color: var(--text); }
