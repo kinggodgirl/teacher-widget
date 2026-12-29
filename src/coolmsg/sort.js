@@ -167,14 +167,14 @@
     store(); C().rerender();
     if (!quiet) toast(m);
   }
-  function done(m) {
+  function done(m, { quiet } = {}) {
     const wasSkip = data().skip.includes(m.key);
     if (wasSkip) { const d = data(); d.skip = d.skip.filter((x) => x !== m.key); store(); }
     const { key, sender, senderId, title, text, full, date, files } = m;
     state.coolmsgDone = [{ key, sender, senderId, title, text, full, date, files: files || [], doneAt: new Date().toISOString() },
       ...doneList().filter((x) => x.key !== key)].slice(0, DONE_MAX);
     save('coolmsgDone'); C().rerender();
-    toast(m, { text: '완료에 남겼어요.', undo: () => (wasSkip ? skip(m, { quiet: true }) : undone(m)), rule: false });
+    if (!quiet) toast(m, { text: '완료에 남겼어요.', undo: () => (wasSkip ? skip(m, { quiet: true }) : undone(m)), rule: false });
   }
   function undone(m) { dropDone(m.key); C().rerender(); }
   function unskip(m) {
@@ -309,7 +309,8 @@
     const last = r.messages[r.messages.length - 1];
     if (last && state.coolmsgFrom !== last.key) { state.coolmsgFrom = last.key; save('coolmsgFrom'); }
   }
-  function inboxCount(msgs) { const added = addedSet(); return msgs.filter((m) => kind(m, added) === 'inbox').length; }
+  function inbox(msgs) { const added = addedSet(); return msgs.filter((m) => kind(m, added) === 'inbox'); }
+  const inboxCount = (msgs) => inbox(msgs).length;
 
   // ---------- 갈래 단추 ----------
   function setView(v) {
@@ -332,6 +333,7 @@
       const n = v === 'ref' ? fav : v === 'done' ? doneList().length : counts[v];
       b.querySelector('i').textContent = n ? ` ${n}` : '';
     }
+    window.CoolBatch?.sync(view === 'inbox' && !searchMode); // 밀린 쪽지 정리 (ai/batch-ui.js)
   }
 
   // ---------- 설정: 보낸 사람 규칙 목록 ----------
@@ -379,6 +381,6 @@
   // 완료 갈래를 볼 때는 최근 쪽지 대신 보관해 둔 쪽지를 보여 줌 (panel.js)
   const stored = () => (view === 'done' ? doneList() : null);
 
-  window.CoolSort = { trim, setView, inboxCount, afterAdd, eventAdded, stopNext: () => { waiting = null; }, arrange, decorate, detail, emptyText, stored, dropDone, _kind: kind };
+  window.CoolSort = { trim, setView, inbox, inboxCount, skip, unskip, done, undone, afterAdd, eventAdded, stopNext: () => { waiting = null; }, arrange, decorate, detail, emptyText, stored, dropDone, _kind: kind };
   build();
 })();

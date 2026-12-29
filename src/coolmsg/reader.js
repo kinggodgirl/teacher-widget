@@ -353,4 +353,19 @@ function search(q, { customDir, limit = 100, offset = 0 } = {}) {
   }
 }
 
-module.exports = { readRecent, readSent, parseReceivers, search, isUnread, unreadKeys, countSent, readOne, findDb, fileStamp, decodeBody, parseAttachFull, _recentPart: recentPart };
+// 받은 쪽지 전체와 주고받은 사람 이름 (title-sample.js: 이름을 가릴 때 씀)
+function everything({ customDir } = {}) {
+  const file = findDb(customDir);
+  if (!file) return { ok: false, error: '쿨메신저 쪽지 파일을 찾지 못했어요.' };
+  try {
+    const messages = loadIndex(file).rows.map((r) => r.m);
+    const sent = readSent({ customDir, limit: 100000 });
+    if (!sent.ok) return sent; // 받는 사람 이름을 모르면 다 가릴 수 없으므로 멈춤
+    return { ok: true, messages, names: [...new Set([...messages.map((m) => m.sender), ...sent.messages.flatMap((m) => m.to)])] };
+  } catch (e) {
+    cachedFile = null; index = null;
+    return { ok: false, error: e.message || String(e) };
+  }
+}
+
+module.exports = { readRecent, everything, readSent, parseReceivers, search, isUnread, unreadKeys, countSent, readOne, findDb, fileStamp, decodeBody, parseAttachFull, _recentPart: recentPart };

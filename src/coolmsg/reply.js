@@ -1,5 +1,5 @@
 // 쿨메신저와 읽음·답장 맞추기 (위젯 화면 쪽)
-// - 쪽지 목록에 쿨메신저에서 아직 안 연 쪽지 표시 (reader.js 의 unread)
+// - 쪽지 목록에 위젯에서 아직 안 열어 본 쪽지 표시 (seen.js)
 // - 자세히 보기를 열면 쿨메신저에서도 그 쪽지를 열어 읽음으로 (설정에서 끌 수 있음)
 // - 자세히 보기 아래 답장 칸: 쿨메신저 답장창을 열어 글을 넣어 둠. 설정의 '바로 보내기'를 켜면 보내기까지(send.js), 끄면 보내기는 쿨메신저에서 직접 누름.
 // panel.js 의 showDetail 이 CoolReply.enhance(box, m) 를 부릅니다.
@@ -9,19 +9,15 @@
   const syncOn = () => state.settings.coolmsgSyncRead !== false;
   const busy = new Set();
 
-  async function markRead(m, note) {
-    if (!m.unread || !m.key || busy.has(m.key)) return;
+  // 위젯의 읽음 표시는 바로 바꾸고, 쿨메신저의 읽음은 뒤에서 맞춤. 안 되면 다음에 다시 하므로 알리지 않음
+  async function markRead(m) {
+    api.coolOpened(m.key);
+    if (!m.unread) return;
+    m.unread = false;
+    window.CoolMsg?.rerender();
+    if (!syncOn() || busy.has(m.key)) return;
     busy.add(m.key);
-    note.textContent = '쿨메신저에서도 읽음으로 바꾸는 중…';
-    try {
-      const r = await api.coolMarkRead(pick(m));
-      if (r && r.ok) {
-        m.unread = false;
-        note.textContent = '쿨메신저에서도 읽음으로 바꿨어요.';
-        window.CoolMsg?.rerender();
-      } else if (r && r.later) note.textContent = '쿨메신저 읽음은 가장 최근 쪽지를 열 때 함께 바꿀게요.';
-      else note.textContent = (r && r.error) || '쿨메신저에서 읽음으로 바꾸지 못했어요.';
-    } finally { busy.delete(m.key); }
+    try { await api.coolMarkRead(pick(m)); } finally { busy.delete(m.key); }
   }
   const pick = (m) => ({ key: m.key, title: m.title || '', sender: m.sender || '', senderId: m.senderId || '', date: m.date || '' });
 
@@ -78,16 +74,10 @@
     });
     wrap.append(ta, send);
     const row = box.querySelector('.cd-btns');
-    if (row) row.before(wrap, note); else box.append(wrap, note);
+    const tools = window.CoolAi ? [CoolAi.reply(ta, m)] : []; // 답 추천·다듬기 (ai/ai-ui.js)
+    if (row) row.before(wrap, ...tools, note); else box.append(wrap, ...tools, note);
     if (opts.reply) ta.focus();
-    if (m.unread) {
-      if (syncOn()) markRead(m, note);
-      else {
-        const b = el('button', 'link', '쿨메신저에서도 읽음으로');
-        b.addEventListener('click', () => { b.remove(); markRead(m, note); });
-        note.append(b);
-      }
-    }
+    markRead(m);
   }
 
   // 목록 카드에 '안 읽음' 표시
@@ -95,7 +85,7 @@
     if (!m.unread) return;
     card.classList.add('unread');
     const dot = el('span', 'cr-dot');
-    dot.title = '쿨메신저에서 아직 안 읽은 쪽지';
+    dot.title = '아직 안 읽은 쪽지';
     card.querySelector('.cm-head')?.prepend(dot);
   }
 

@@ -19,6 +19,10 @@ contextBridge.exposeInMainWorld('api', {
   // 쿨메신저 → 할 일 (src/coolmsg/)
   coolList: () => ipcRenderer.invoke('coolmsg:list'),
   coolSearch: (q, offset) => ipcRenderer.invoke('coolmsg:search', q, offset), // 지난 쪽지까지 검색
+  coolTitleSample: () => ipcRenderer.invoke('coolmsg:titleSample'), // 이름을 가린 제목 연습용 글 (coolmsg/title-sample.js)
+  coolTitleLog: () => ipcRenderer.invoke('coolmsg:titleLog'), // 쪽지와 정한 제목 기록 (coolmsg/title-log.js)
+  coolTitleLogClear: () => ipcRenderer.invoke('coolmsg:titleLogClear'),
+  coolTitleLogShow: () => ipcRenderer.invoke('coolmsg:titleLogShow'),
   coolSent: () => ipcRenderer.invoke('coolmsg:sent'), // 보낸 쪽지 (coolmsg/sent.js)
   coolSentFiles: (key) => ipcRenderer.invoke('coolmsg:sentFiles', key), // 보낸 내 파일 정리 (filing/sent-main.js)
   coolSentTidy: (key, i, role, parts) => ipcRenderer.invoke('coolmsg:sentTidy', key, i, role, parts),
@@ -39,6 +43,7 @@ contextBridge.exposeInMainWorld('api', {
   coolPickFilesDir: () => ipcRenderer.invoke('coolmsg:pickFilesDir'),
   coolOpenLink: (url) => ipcRenderer.invoke('coolmsg:openLink', url),
   coolViewer: (key) => ipcRenderer.invoke('coolmsg:openViewer', key),
+  coolOpened: (key) => ipcRenderer.invoke('coolmsg:opened', key), // 위젯에서 열어 봄 (coolmsg/seen.js)
   coolMarkRead: (m) => ipcRenderer.invoke('coolmsg:markRead', m), // 쿨메신저 읽음·답장 (coolmsg/remote.js)
   coolReply: (m, text, opts) => ipcRenderer.invoke('coolmsg:reply', m, text, opts), // opts.send: 확인 뒤 바로 보내기
   onCoolRead: (fn) => ipcRenderer.on('coolmsg:read', (_e, keys) => fn(keys)), // 미뤄 둔 읽음이 끝남
@@ -49,6 +54,15 @@ contextBridge.exposeInMainWorld('api', {
     reveal: (s) => ipcRenderer.invoke('links:reveal', s),
     pick: () => ipcRenderer.invoke('links:pick'),
     pathForFile: (f) => { try { return webUtils.getPathForFile(f); } catch { return ''; } },
+  },
+  ai: { // 클로드에게 묻기 (ai/main.js)
+    tidy: (m) => ipcRenderer.invoke('ai:tidy', m),
+    batch: (list) => ipcRenderer.invoke('ai:batch', list),
+    next: (t) => ipcRenderer.invoke('ai:next', t),
+    reply: (m) => ipcRenderer.invoke('ai:reply', m),
+    polish: (text) => ipcRenderer.invoke('ai:polish', text),
+    status: () => ipcRenderer.invoke('ai:status'),
+    showRecord: () => ipcRenderer.invoke('record:show'), // 주간 업무 기록 (ai/record.js)
   },
   flow: { // 업무 흐름 글 복사·저장 (flow/flow-ui.js)
     copy: (text) => ipcRenderer.invoke('flow:copy', text),

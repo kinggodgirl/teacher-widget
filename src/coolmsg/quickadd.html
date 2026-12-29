@@ -12,6 +12,7 @@
   <div class="head"><b>할 일로 추가</b> <span id="src"></span><span class="sp"></span>
     <span id="kind"><button type="button" data-k="todo">할 일</button><button type="button" data-k="event">일정</button></span></div>
   <input id="text" autocomplete="off" placeholder="할 일">
+  <div id="titles" class="for-todo" role="group" aria-label="추천하는 제목"></div>
   <div class="row for-todo">
     <span class="lbl">마감</span> <span id="dueBox"></span>
   </div>
@@ -33,6 +34,8 @@
 </form>
 <script src="duedate.js"></script>
 <script src="event-parse.js"></script>
+<script src="../flow/suggest.js"></script>
+<script src="title-suggest.js"></script>
 <script src="../due-quick.js"></script>
 <script src="quickadd.js"></script>
 </body>

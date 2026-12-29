@@ -114,7 +114,7 @@
     { key: 'timetable', icon: 'timetable', title: '시간표', desc: '컴시간알리미, 교시 시간, 토요일', match: ['컴시간', '교시 시간'] },
     { key: 'school', icon: 'school', title: '학교 정보', desc: '나이스 급식, 학사일정, 알레르기', match: ['학교', '급식'] },
     { key: 'cool', icon: 'message', title: '쿨메신저와 할 일', desc: '단축키, 새 쪽지 알림, 마감일 배우기', match: ['쿨메신저'] },
-    { key: 'sync', icon: 'sync', title: '연결', desc: '두 PC 자료 합치기, 폰에서 보기', match: ['폰', 'PC'] },
+    { key: 'sync', icon: 'sync', title: '연결', desc: '두 PC 자료 합치기, 폰에서 보기, 클로드', match: ['폰', 'PC', '클로드'] },
     { key: 'widget', icon: 'widget', title: '위젯', desc: '투명도, 바탕화면 고정, 업데이트', match: ['위젯', '업데이트'] },
   ];
   const settings = $('#settings');

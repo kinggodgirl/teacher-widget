@@ -2,8 +2,12 @@
 #list li .fl-line { flex: 1 0 100%; min-width: 0; padding-left: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--fs-sm); }
 .fl-line b { margin-right: 6px; font-weight: 600; color: var(--ink); }
 
+.fl-pay { display: flex; gap: var(--sp-1); }
+#list li .fl-pay { flex: 1 0 100%; padding-left: 24px; }
+
 /* 체크한 뒤 잠깐 뜨는 칸 */
 #doneReply { flex-wrap: wrap; }
+#doneReply .fl-ready { flex: 1 0 100%; } /* 품의: 단추가 많아 글을 윗줄에 */
 #doneReply form { flex: 1 0 100%; display: flex; gap: var(--sp-1); }
 #doneReply form input { flex: 1; min-width: 0; }
 #doneReply .gtd-b { flex: none; }
