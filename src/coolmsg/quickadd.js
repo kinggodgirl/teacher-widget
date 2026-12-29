@@ -33,7 +33,7 @@ function setKind(k) {
   showDue();
 }
 // 제목 추천 단추 (title-suggest.js). 칸에 든 것은 눌린 모양으로
-const WHY = { 전에: '비슷한 쪽지에 전에 적은 제목이에요', 제목: '쪽지 제목을 다듬었어요', 본문: '쪽지 본문에서 부탁한 일이에요', 원래: '쪽지 제목 그대로예요' };
+const WHY = { 전에: '비슷한 쪽지에 전에 적은 제목이에요', 제목: '쪽지 제목을 다듬었어요', 본문: '쪽지 본문에서 부탁한 일이에요', 문장: '짧게 줄이기 어려워 쪽지의 문장을 그대로 가져왔어요', 원래: '쪽지 제목 그대로예요' };
 function drawTitles(list) {
   const box = $('#titles');
   box.hidden = list.length < 2;
