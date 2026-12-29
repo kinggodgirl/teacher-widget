@@ -16,7 +16,7 @@ function run(exe, args, { input = '', cwd, wait = WAIT, env } = {}) {
     try { p = spawn(exe, args, { cwd, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }); } catch (e) { return resolve({ failed: e.message }); }
     const timer = setTimeout(() => { late = true; p.kill(); }, wait);
     p.stdout.setEncoding('utf8'); p.stdout.on('data', (s) => { out += s; });
-    p.stderr.setEncoding('utf8'); p.stderr.on('data', (s) => { err = (err + s).slice(-MAX_ERR); });
+    p.stderr.setEncoding('utf8'); p.stderr.on('data', (s) => { if (err.length < MAX_ERR) err += s; });
     p.stdin.on('error', () => {}); // 먼저 끝난 경우
     p.on('error', (e) => { clearTimeout(timer); resolve({ failed: e.message }); });
     p.on('close', (code) => { clearTimeout(timer); resolve({ out, err, code, late }); });

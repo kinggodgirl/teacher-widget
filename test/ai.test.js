@@ -99,7 +99,7 @@ test('안티그래비티 답 읽기: 정상, 로그인, 사용량, 옛 판', () 
   assert.equal(say({ status: 'SUCCESS', response: '글' }).ok, false);
   assert.equal(say({ status: 'ERROR', error: 'authentication required' }).need, 'login');
   assert.match(say({ status: 'ERROR', error: { message: 'RESOURCE_EXHAUSTED' } }).error, /사용량/);
-  assert.equal(A.readAnswer({ out: '', err: 'flags provided but not defined: --settings\nflag provided but not defined: -settings', code: 2 }).need, 'update');
+  assert.equal(A.readAnswer({ out: '', err: 'flags provided but not defined: -settings\nUsage of agy:', code: 2 }).need, 'update');
   assert.equal(A.readAnswer({ missing: true }).need, 'install');
   assert.deepEqual(A.cleanEnv({ GEMINI_API_KEY: 'x', GOOGLE_APPLICATION_CREDENTIALS: 'x', PATH: 'p' }), { PATH: 'p' });
 });

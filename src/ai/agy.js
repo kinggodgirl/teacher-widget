@@ -25,7 +25,7 @@ function candidates(env = process.env, win = process.platform === 'win32') {
 const MISSING = { ok: false, need: 'install', error: '이 PC에서 안티그래비티 CLI를 찾지 못했어요. ⚙ 설정의 AI에서 준비하는 방법을 볼 수 있어요.' };
 const LOGIN = { ok: false, need: 'login', error: '안티그래비티에 로그인되어 있지 않아요. ⚙ 설정의 AI에서 방법을 볼 수 있어요.' };
 const OLD = { ok: false, need: 'update', error: '안티그래비티 CLI가 옛 판이에요. PowerShell에서 agy update 를 해 주세요.' };
-const isOld = (r) => /unknown (?:flag|command|option)|flag provided but not defined|unrecognized/i.test(r.err || '');
+const isOld = (r) => /unknown (?:flag|command|option)|flags? provided but not defined|unrecognized/i.test(r.err || '');
 
 // 줄마다 { event, [event]: {...} }. 마지막 result 만 씀
 function lastResult(out) {
