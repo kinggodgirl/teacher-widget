@@ -1,11 +1,12 @@
 // 쿨메신저 → 할 일: 메인 프로세스 쪽 (IPC, 전역 단축키, 빠른 추가 창, 새 쪽지 확인)
 // main.js 에서 require('./coolmsg/main').init({ getWin, getData, saveData }) 한 줄로 붙입니다.
-const { app, BrowserWindow, ipcMain, globalShortcut, screen, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, globalShortcut, powerMonitor, screen, shell } = require('electron');
 const path = require('path');
 const reader = require('./reader');
 const dbCopy = require('./db-copy');
 const { captureText } = require('./capture');
 const notify = require('./notify');
+const autoGet = require('./auto-get');
 const sample = require('./title-sample');
 const titleLog = require('./title-log');
 
@@ -15,6 +16,7 @@ const POLL_MS = 15 * 1000; // 파일이 바뀌었는지만 보고, 바뀌었을 
 function init({ getWin, getData, saveData }) {
   const settings = () => getData().settings || {};
   const customDir = () => settings().coolmsgDir || undefined;
+  const seen = require('./seen').create({ getData, saveData });
   let quickWin = null;
   let currentHotkey = null;
 
@@ -88,7 +90,7 @@ function init({ getWin, getData, saveData }) {
     const d = getData();
     // 최근 60개 + 그보다 오래됐어도 coolmsgFrom(아직 분류 안 한 가장 오래된 쪽지)부터. 남길 것은 sort.js 의 trim 이 고릅니다.
     const r = reader.readRecent({ customDir: customDir(), limit: 60, sinceKey: Number(d.coolmsgFrom) || 0 });
-    if (r.ok) r.seenKey = d.coolmsgSeen || 0;
+    if (r.ok) { r.seenKey = d.coolmsgSeen || 0; seen.mark(r.messages); }
     return r;
   });
   // 보낸 쪽지 (sent.js: 답을 기다리는 일로 만들기)
@@ -96,7 +98,7 @@ function init({ getWin, getData, saveData }) {
   // 지난 쪽지까지 검색 (받은 쪽지 전체)
   ipcMain.handle('coolmsg:search', (_e, q, offset) => {
     const r = reader.search(String(q || '').slice(0, 200), { customDir: customDir(), offset: Math.max(0, Number(offset) || 0) });
-    if (r.ok) r.seenKey = getData().coolmsgSeen || 0;
+    if (r.ok) { r.seenKey = getData().coolmsgSeen || 0; r.messages = seen.mark(r.messages.map((m) => ({ ...m }))); } // 검색용 목록은 메모리에 두고 다시 쓰므로 고치지 않음
     return r;
   });
   // 제목 규칙을 다듬을 때 볼 글: 이름·숫자·드문 말을 가려서 (title-sample.js). 화면에 보여 주기만 하고 보내지 않음
@@ -115,7 +117,15 @@ function init({ getWin, getData, saveData }) {
   // 쪽지 원래 모양 보기·첨부파일 열기 (attach.js)
   const attach = require('./attach').init({ getWin, getData, saveData });
   // 쿨메신저 창을 대신 눌러 읽음 처리·답장창 열기 (remote.js)
-  const remote = require('./remote').init({ customDir, getWin, getData, saveData });
+  require('./remote').init({ customDir, getWin, getData, saveData, seen });
+  ipcMain.handle('coolmsg:opened', (_e, key) => seen.open(key)); // 위젯에서 쪽지를 열어 봄
+  // 새 쪽지의 첨부 미리 받기 (auto-get.js)
+  const getter = autoGet.create({
+    getData, saveData,
+    on: () => settings().coolmsgAutoGet !== false,
+    quiet: () => powerMonitor.getSystemIdleTime() >= 10 && !notify.inClass(getData()),
+    get: (key) => { seen.touch([key]); return attach.prefetch(key); },
+  });
 
   let lastStamp = '';
   const popup = notify.create({ getData, onOpen: openFromPopup });
@@ -130,11 +140,14 @@ function init({ getWin, getData, saveData }) {
     const d = getData();
     if (!d.coolmsgSeen) { // 처음 켤 때는 지금까지 받은 쪽지를 '본 것'으로
       const r = reader.readRecent({ customDir: customDir(), limit: 1 });
-      if (r.ok) { d.coolmsgSeen = r.maxKey; d.coolmsgNotified = r.maxKey; saveData(d); }
+      if (r.ok) { d.coolmsgSeen = r.maxKey; d.coolmsgNotified = r.maxKey; saveData(d); getter.add([], r.maxKey); }
       return;
     }
-    const r = reader.readRecent({ customDir: customDir(), limit: 50, afterKey: d.coolmsgSeen });
+    // 목록에서 이미 본 쪽지라도 첨부는 아직 안 살펴봤을 수 있어 그 번호부터 읽음
+    const r = reader.readRecent({ customDir: customDir(), limit: 50, afterKey: Math.min(d.coolmsgSeen, getter.last() ?? d.coolmsgSeen) });
     if (!r.ok) { lastStamp = ''; return; } // 쿨메신저가 쓰는 중이라 못 읽었으면 다음 번에 다시
+    getter.add(r.messages, r.maxKey, d.coolmsgSort?.rules);
+    r.messages = seen.mark(r.messages.filter((m) => m.key > d.coolmsgSeen));
     win.webContents.send('coolmsg:new', { count: r.messages.length });
     popup.keepUnread(new Set(r.messages.filter((m) => m.unread).map((m) => m.key)));
     const after = Math.max(d.coolmsgNotified || 0, d.coolmsgSeen);
@@ -157,7 +170,7 @@ function init({ getWin, getData, saveData }) {
       dbCopy.cleanOldCopies();
       setTimeout(poll, 5000);
       setInterval(poll, POLL_MS);
-      if (process.platform === 'win32') setInterval(() => remote.keepOpen(), 60 * 1000); // 쿨메신저 관리함 미리 열어 두기 (keep-open.js)
+      if (process.platform === 'win32') setInterval(() => getter.tick(), POLL_MS);
       attach.keepMonth(); // 저장 폴더를 이번 달로. 켜 둔 채 달이 바뀔 수 있어 10분마다 다시 봄
       setInterval(() => attach.keepMonth(), 10 * 60 * 1000);
     },

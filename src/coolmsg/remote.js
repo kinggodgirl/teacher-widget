@@ -4,15 +4,13 @@
 // - 읽음: 쪽지를 열어 읽음이 된 걸 확인한 뒤 쪽지 창을 닫음
 // - 답장: 쪽지를 열고 '메시지 회신'을 눌러 답장창 본문에 글을 붙여 넣음. 바로 보내기(send)일 때만, 받는 사람과 본문을 확인한 뒤 보내기를 한 번 누름.
 // - 첨부 받기: 쪽지를 열고 첨부 칸을 두 번 눌러 쿨메신저가 받게 함(→ 읽음 처리됨). 같은 이름이 있으면 덮어쓰지 않고 멈춤.
-const { app, ipcMain, powerMonitor } = require('electron');
+const { app, ipcMain } = require('electron');
 const { execFile } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const reader = require('./reader');
 const readLater = require('./read-later');
-const keepOpen = require('./keep-open');
-const { inClass } = require('./notify');
 
 let scriptPath = null;
 function script() {
@@ -75,7 +73,7 @@ const clean = (m) => ({
 
 let download = async () => ({ ok: false, error: '아직 준비되지 않았어요.' });
 
-function init({ customDir, getWin, getData, saveData }) {
+function init({ customDir, getWin, getData, saveData, seen }) {
   const unread = (key) => reader.isUnread(key, { customDir: customDir() });
   // 쿨메신저 관리함에서 찾을 단서: 파일에 적힌 그대로의 받은 시각 앞 19자('2026/12/21 12:29:00')와 제목
   const locate = (key) => {
@@ -83,19 +81,30 @@ function init({ customDir, getWin, getData, saveData }) {
     if (!r.ok) return r;
     const recvAt = String(r.receiveRaw || '').slice(0, 19);
     if (!/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}$/.test(recvAt)) return { ok: false, error: '쪽지 받은 시각을 읽지 못했어요.' };
-    // 못 읽으면(null) 안 읽은 쪽지가 더 있다고 봄. newest: 관리함을 열 때 저절로 열리는 맨 위 안 읽은 쪽지가 이것이거나 위젯에서 이미 본 쪽지인지
-    const keys = reader.unreadKeys({ customDir: customDir() });
-    const othersUnread = keys ? keys.filter((k) => k !== Number(key)).length : 1;
-    const newest = !!keys && keys.length > 0 && [Number(key), ...later.list()].includes(Math.max(...keys));
     const who = String(r.sender || '').match(/^\s*(.*?)\s*\(([^()]*)\)\s*$/); // '이름(id)'
-    return { ok: true, sender: who ? who[1] : r.sender, senderId: who ? who[2] : '', find: { recvAt, title: r.title, othersUnread, newest } };
+    return { ok: true, sender: who ? who[1] : r.sender, senderId: who ? who[2] : '', find: { recvAt, title: r.title } };
   };
 
-  // 쿨메신저에서 열어 읽음으로. 관리함을 열 수 없는 때면 code:'managerClosed'
+  // 쿨메신저 조작 한 번. 관리함을 새로 열면 가장 최근의 안 읽은 쪽지가 저절로 읽음이 되므로, 위젯에서는 안 읽음으로 남게 미리 적어 둠
+  async function operate(...args) {
+    const before = reader.unreadKeys({ customDir: customDir() }) || [];
+    if (before.length) seen.touch([Math.max(...before)]);
+    const r = await runPs(...args);
+    // 그 밖에 읽음이 된 것이 있는지, 쿨메신저가 파일에 적을 틈을 두고 다시 봄
+    if (before.length) {
+      setTimeout(() => {
+        const after = reader.unreadKeys({ customDir: customDir() });
+        if (after) seen.touch(before.filter((k) => !after.includes(k)));
+      }, 5000);
+    }
+    return r;
+  }
+
+  // 쿨메신저에서 열어 읽음으로
   async function readInCool(key) {
     const raw = locate(key);
     if (!raw.ok) return raw;
-    const r = await runPs('read', raw.find);
+    const r = await operate('read', raw.find);
     if (!r.ok) return r;
     // 쿨메신저가 파일에 읽음을 쓰기까지 잠깐 걸릴 수 있음
     for (let i = 0; i < 6 && unread(key) === true; i++) await new Promise((res) => setTimeout(res, 500));
@@ -118,20 +127,11 @@ function init({ customDir, getWin, getData, saveData }) {
     });
   };
 
-  // 막히지 않게 관리함을 미리 열어 두기 (keep-open.js)
-  const keeper = keepOpen.create({
-    quiet: () => powerMonitor.getSystemIdleTime() >= keepOpen.IDLE_SEC && !inClass(getData()),
-    unread: () => reader.unreadKeys({ customDir: customDir() }),
-    seen: () => later.list(),
-    prepare: () => queue(() => runPs('prepare', { othersUnread: 0, newest: true })),
-    flush: flushLater,
-  });
-
   // attach.js 가 부름. f: { name, size }, fileCount: 그 쪽지의 첨부 개수, alsoDirs: 쿨메신저가 아직 쓰고 있을지 모르는 예전 저장 폴더
   download = (key, f, fileCount, alsoDirs = []) => queue(async () => {
     const raw = locate(key);
     if (!raw.ok) return raw;
-    const r = await runPs('download', { ...raw.find, file: f.name, size: f.size || 0, fileCount, alsoDirs }, 6 * 60 * 1000);
+    const r = await operate('download', { ...raw.find, file: f.name, size: f.size || 0, fileCount, alsoDirs }, 6 * 60 * 1000);
     if (r.ok) flushLater();
     return r;
   });
@@ -142,7 +142,7 @@ function init({ customDir, getWin, getData, saveData }) {
     if (unread(msg.key) === false) return { ok: true, already: true };
     const r = await readInCool(msg.key);
     if (r.ok) { later.remove(msg.key); flushLater(); }
-    else if (unread(msg.key) === true) { later.add(msg.key); return { ...r, later: r.code === 'managerClosed' }; } // 다음에 읽음 처리가 될 때 한 번 더 해 봄
+    else if (unread(msg.key) === true) later.add(msg.key); // 다음에 읽음 처리가 될 때 한 번 더 해 봄
     return r;
   }));
 
@@ -155,7 +155,7 @@ function init({ customDir, getWin, getData, saveData }) {
     // 바로 보내기: 받는 사람(그 쪽지를 보낸 사람 한 명)과 본문이 맞을 때만 스크립트가 보내기를 누름
     if (opts && opts.send === true) {
       const before = reader.countSent({ customDir: customDir() });
-      const r = await runPs('reply', { ...raw.find, text: body, send: true, sender: raw.sender, senderId: raw.senderId }, 90000);
+      const r = await operate('reply', { ...raw.find, text: body, send: true, sender: raw.sender, senderId: raw.senderId }, 90000);
       if (!r.ok) return r.killed ? { ...r, sent: 'unknown' } : r; // 도중에 멈췄으면 보내졌을 수도 있음
       // 답장창이 안 닫혔어도 보낸 쪽지가 늘었으면 보낸 것
       if (r.sent === 'unknown' && before != null) {
@@ -168,10 +168,8 @@ function init({ customDir, getWin, getData, saveData }) {
       return r;
     }
     // 클립보드는 스크립트가 저장했다가 되돌림. 붙여 넣지 못하면 답장 글을 클립보드에 남겨 둠(pasted:false)
-    return runPs('reply', { ...raw.find, text: body });
+    return operate('reply', { ...raw.find, text: body });
   }));
-
-  return { keepOpen: () => keeper.tick() };
 }
 
 module.exports = { init, download: (...a) => download(...a) };

@@ -492,6 +492,8 @@
       <p class="cool-help">파일 이름을 적을 때처럼 커서가 있는 자리에 오늘 날짜(예: 261224)를 넣어요.</p>
       <label class="row"><input type="checkbox" id="coolWatch"> 새 쪽지가 오면 쪽지 탭에 표시</label>
       <label class="row"><input type="checkbox" id="coolNotify"> 새 쪽지가 오면 화면 오른쪽 아래에 팝업 띄우기 (수업 시간에는 개수만)</label>
+      <label class="row"><input type="checkbox" id="coolAutoGet"> 새 쪽지의 첨부파일 미리 받기</label>
+      <p class="cool-help">손을 멈춘 때 받고, 수업 시간에는 받지 않아요. 미리 받은 쪽지는 보낸 분께 읽음으로 보일 수 있어요. 위젯에서는 열어 볼 때까지 안 읽음으로 남아요.</p>
       <label class="row"><input type="checkbox" id="coolMonthDir"> 받은 파일을 달마다 새 폴더에 저장 (9_쿨메세지 아래 이번 달 폴더)</label>
       <label class="row">쪽지 폴더 <input id="coolDir" class="field" style="flex:1;width:auto;padding:4px 8px" placeholder="비워 두면 자동으로 찾아요"></label>
       <div class="row">마감일 배운 것 <span id="dueLearned" class="cool-help"></span>
@@ -512,6 +514,7 @@
     bindHotkey($('#dateHotkey'), $('#dateHotkeyOff'), { get: api.dateGetHotkey, set: api.dateSetHotkey, name: 'dateHotkey' });
     $('#coolWatch').addEventListener('change', (e) => { state.settings.coolmsgWatch = e.target.checked; save('settings'); if (!e.target.checked) setFresh(0); });
     $('#coolNotify').addEventListener('change', (e) => { state.settings.coolmsgNotify = e.target.checked; save('settings'); });
+    $('#coolAutoGet').addEventListener('change', (e) => { state.settings.coolmsgAutoGet = e.target.checked; save('settings'); });
     $('#coolMonthDir').addEventListener('change', (e) => { state.settings.coolmsgMonthDir = e.target.checked; save('settings'); });
     $('#dueReset').addEventListener('click', () => {
       if (!state.dueModel) return;
@@ -548,6 +551,7 @@
   }
   function fillSettings() {
     $('#coolWatch').checked = state.settings.coolmsgWatch !== false;
+    $('#coolAutoGet').checked = state.settings.coolmsgAutoGet !== false;
     $('#coolMonthDir').checked = state.settings.coolmsgMonthDir !== false;
     $('#coolNotify').checked = state.settings.coolmsgNotify !== false;
     $('#coolDir').value = state.settings.coolmsgDir || '';
