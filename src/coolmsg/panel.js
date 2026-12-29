@@ -25,7 +25,7 @@
   // 처음 한 번은 이미 쪽지로 만든 할 일에서 미리 배움. 모두 이 PC 안에서만
   function bootTitles() { // 자료를 읽은 뒤에 부름 (renderer.js 시작)
     if (state.titleModel?.boot) return;
-    state.titleModel = TitleSuggest.boot(state.checklist);
+    state.titleModel = TitleSuggest.boot(state.checklist.map((x) => ({ ...x, text: TodoTag.strip(x.text) })));
     save('titleModel');
   }
   function teachTitle(item) {
@@ -33,7 +33,7 @@
     const t = item.src.t, nl = t.indexOf('\n');
     if (nl < 1) return;
     bootTitles();
-    const r = TitleSuggest.learn(state.titleModel, t.slice(0, nl), t.slice(nl + 1), item.text);
+    const r = TitleSuggest.learn(state.titleModel, t.slice(0, nl), t.slice(nl + 1), TodoTag.strip(item.text));
     if (r.learned) { state.titleModel = r.model; save('titleModel'); }
   }
 
@@ -53,6 +53,7 @@
       if (todo.due) teach(todo.src, todo.due); // 빠른 추가 창에서 날짜를 고쳤으면 여기서 배움
       teachTitle(todo);
     }
+    todo.text = TodoTag.add(todo.text, { msg: !!item.msgKey }); // 제목을 배운 뒤에 붙여, 추천하는 제목에 앞머리가 섞이지 않게
     state.checklist.push(todo);
     save('checklist');
     if (item.msgKey) {
