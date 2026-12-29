@@ -1,6 +1,7 @@
 // 쪽지와 선생님이 정한 할 일 제목을 한 줄씩 모아 두는 기록 (title-log.jsonl)
 // 할 일을 지워도 남습니다. 나중에 제목 추천을 실제 사례로 가르칠 때 씁니다. 이 PC 안에만 두고 어디로도 보내지 않습니다.
 // 한 줄: { at, t: '쪽지 제목\n본문', c: 정한 제목, s: [그때 보여 준 추천], k: 쪽지 번호, old: 1(기능이 생기기 전 할 일에서 옮긴 것) }
+const TodoTag = require('../todo-tag');
 const fs = require('fs');
 const path = require('path');
 
@@ -34,7 +35,7 @@ function create(dir) {
   function backfill(todos) {
     if (fs.existsSync(file)) return 0;
     let n = 0;
-    for (const x of todos || []) if (x && x.msgKey && x.src && add({ at: x.src.b, t: x.src.t, c: x.text, k: x.msgKey, old: 1 })) n++;
+    for (const x of todos || []) if (x && x.msgKey && x.src && add({ at: x.src.b, t: x.src.t, c: TodoTag.strip(x.text), k: x.msgKey, old: 1 })) n++;
     if (!n) { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, ''); } catch { /* 다음에 다시 */ } }
     return n;
   }

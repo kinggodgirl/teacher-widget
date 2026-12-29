@@ -123,7 +123,8 @@ $('#f').addEventListener('submit', (e) => {
     text, due: due || undefined, hr: $('#hr').checked || undefined,
     from: payload?.sender || undefined,
     note: full && full !== text ? full.slice(0, 2000) : undefined,
-    msgKey: payload?.key, tag: payload?.ai?.title ? payload.ai.tag : undefined, sug: shown.length ? shown : undefined,
+    msgKey: payload?.key, ai: payload?.ai?.title ? { tag: payload.ai.tag, title: payload.ai.title } : undefined, // 클로드가 고른 앞머리 (todo-tag.js)
+    sug: shown.length ? shown : undefined,
     // 날짜를 찾은 원문: 위젯이 이걸로 배우고(날짜를 고쳤다면), 나중에 📅로 고칠 때도 씀
     learn: src || (DueDate.parseDue(text) ? { t: text, b: payload?.date } : undefined),
   });

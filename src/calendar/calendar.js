@@ -189,7 +189,7 @@
     });
     bTodo.addEventListener('click', () => {
       const v = inp.value.trim(); if (!v) return;
-      state.checklist.push({ id: Date.now(), text: v.slice(0, 300), done: false, due: selected });
+      state.checklist.push({ id: Date.now(), text: TodoTag.add(v.slice(0, 290)), done: false, due: selected });
       save('checklist'); renderList(); render();
     });
     box.appendChild(form);

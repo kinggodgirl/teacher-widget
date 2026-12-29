@@ -6,6 +6,7 @@
 // 보낸 사람·받은 때·첨부 이름은 아예 넣지 않습니다. 결과는 화면에 보여 주기만 하고, 보낼지는 선생님이 정합니다.
 const FS = require('../flow/suggest');
 const TS = require('./title-suggest');
+const TodoTag = require('../todo-tag');
 
 const HIDE = '○○';
 const MIN = { msgs: 10, people: 5 };
@@ -79,7 +80,7 @@ const ASKING = /주세요|주십시오|주시|바랍|바라|부탁|요망|요청
 // 돌려주는 값: { text, n: 넣은 쪽지 수 }
 function make(messages, { names = [], todos = [], model = null, count = COUNT } = {}) {
   const hide = masker(messages, names);
-  const wrote = new Map((todos || []).filter((x) => x && x.msgKey).map((x) => [Number(x.msgKey), x.text]));
+  const wrote = new Map((todos || []).filter((x) => x && x.msgKey).map((x) => [Number(x.msgKey), TodoTag.strip(x.text)]));
   const seen = new Set();
   const rows = [];
   // 할 일로 만든 쪽지 먼저 (내가 적은 제목을 견줄 수 있음)

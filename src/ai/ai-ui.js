@@ -33,7 +33,7 @@
         add ? h('button', { class: 'small', type: 'button', onclick: () => add(kind, r) }, '추가') : null);
       const e = r.event;
       out.replaceChildren(h('ul', null, r.summary.map((s) => h('li', null, s))),
-        ...(r.title ? [line('할 일', `${r.title}${r.due ? `, ${when(r.due)}까지` : ''}`, 'todo')] : []),
+        ...(r.title ? [line('할 일', `${r.tag ? `[${r.tag}] ` : ''}${r.title}${r.due ? `, ${when(r.due)}까지` : ''}`, 'todo')] : []),
         ...(e ? [line('일정', `${when(e.date)}${e.time ? ` ${e.time}${e.end ? `~${e.end}` : ''}` : ''} ${e.text}${e.place ? `, ${e.place}` : ''}`, 'event')] : []));
       out.hidden = false;
     };
