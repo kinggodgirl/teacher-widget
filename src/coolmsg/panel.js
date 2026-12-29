@@ -614,8 +614,9 @@
     // 쪽지 분류(sort.js)에서 씀
     rerender: () => renderMessages(lastList), setFavOnly, isFav, toggleFav,
     // hr: '담임'을 켠 채로, kind 'event': '일정'으로 추가 창 열기
-    quick: (m, { hr = false, kind = 'todo' } = {}) => api.coolQuick({ key: m.key, title: m.title, text: m.text, full: m.full, sender: m.sender, date: m.date, dueModel: state.dueModel, hr, kind }),
-    showDetail: (m) => showDetail(m, (state.coolmsgAdded || []).includes(m.key)),
+    quick: (m, { hr = false, kind = 'todo', ai } = {}) => api.coolQuick({ key: m.key, title: m.title, text: m.text, full: m.full, sender: m.sender, date: m.date, dueModel: state.dueModel, hr, kind, ai }),
+    showDetail: (m, opts) => showDetail(m, (state.coolmsgAdded || []).includes(m.key), opts),
+    waiting: () => (lastList?.ok && window.CoolSort ? CoolSort.inbox(lastList.messages) : []), // 분류 안 한 쪽지 (ai/batch-ui.js)
   };
   build();
 })();

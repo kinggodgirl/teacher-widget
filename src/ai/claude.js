@@ -52,11 +52,11 @@ function readAnswer(r) {
 }
 
 /** task: { system, schema }, input: 이미 가린 글, cwd: 빈 폴더 */
-async function ask(task, input, { cwd, exe } = {}) {
+async function ask(task, input, { cwd, exe, wait } = {}) {
   return readAnswer(await run([
     '-p', '--output-format', 'json', '--json-schema', JSON.stringify(task.schema), '--system-prompt', task.system,
     '--model', 'sonnet', '--effort', 'low', '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence',
-  ], { input, cwd, exe }));
+  ], { input, cwd, exe, wait }));
 }
 
 /** 깔렸는지, 로그인했는지. 사용량은 쓰지 않음 */
