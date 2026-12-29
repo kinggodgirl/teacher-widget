@@ -1,7 +1,7 @@
 // 폰에서 적은 것 받기 (메인 프로세스)
 // 폰 화면(phone/)은 할 일 추가·체크를 OneDrive의 <폰으로 보기 폴더>\phone-inbox\ 에 작은 파일 하나씩으로 올립니다.
 // (폰은 이 폴더에 새 파일만 만들고, PC는 읽은 파일을 지우기만 하니 서로 덮어쓸 일이 없습니다.)
-// 이 파일은 10초마다 그 폴더를 읽어 화면(renderer)에 넘기고, 화면이 반영했다고 알려 오면 파일을 지웁니다.
+// 이 파일은 켤 때와 10분마다 그 폴더를 읽어 화면(renderer)에 넘기고, 화면이 반영했다고 알려 오면 파일을 지웁니다.
 // 파일 내용: { type: 'teacher-widget-op', op: 'add', id, text, due?, at } | { type, op: 'done', id, done, at }
 //   { op: 'mark', id: 반 번호, slot: '2026-12-22#2', mark: 'O'|'T'|'X'|'' } 수업 뒤 ○△✕ | { op: 'note', id: 반 번호, slot, text } 수업 메모
 //   { op: 'due', id, due: '2026-12-22'|'' } 마감 바꾸기 | { op: 'next', id, text } 다음 할 일 | { op: 'pay', id, way: 'online'|'visit' } 품의 결제 방법
@@ -96,7 +96,7 @@ function init({ ipcMain, getData, getWin, flush }) {
 
   function start() {
     clearInterval(every);
-    every = setInterval(check, 10 * 1000);
+    every = setInterval(check, 10 * 60 * 1000) /* 자주 볼 필요 없음 (사용자 결정, 2026-12-29) */;
     setTimeout(check, 10 * 1000);
   }
   return { start, check };

@@ -1,6 +1,6 @@
 // 교사 위젯 폰 화면
 // PC 위젯이 OneDrive에 써 둔 teacher-widget-phone.json 을 Microsoft Graph로 읽어 보여 줍니다.
-// 할 일 추가·체크는 같은 폴더의 phone-inbox/ 에 작은 파일로 올리고, PC 위젯이 10초마다 받아 수집함에 넣습니다(src/phone-inbox.js).
+// 할 일 추가·체크는 같은 폴더의 phone-inbox/ 에 작은 파일로 올리고, PC 위젯이 10분마다 받아 수집함에 넣습니다(src/phone-inbox.js).
 // 이 페이지는 GitHub Pages에 올라가 있지만, 선생님 자료는 GitHub로 가지 않고 폰 ↔ OneDrive 사이에서만 오갑니다.
 (() => {
   const CFG = window.TW_CONFIG || {};
@@ -174,8 +174,8 @@
     setPending(pending().filter((p) => {
       const t = byId.get(p.id);
       if (p.op === 'add') return !t;
-      // PC가 받아 갔으면 지움. 그 뒤 PC에서 다르게 고쳤을 수도 있으니, 보내고 10분 넘게 지난 파일이면 PC 것을 믿음
-      const late = p.sent && at > new Date(p.at).getTime() + 10 * 60000;
+      // PC가 받아 갔으면 지움. 그 뒤 PC에서 다르게 고쳤을 수도 있으니, 보내고 20분 넘게 지난 파일이면(PC는 10분마다 받음) PC 것을 믿음
+      const late = p.sent && at > new Date(p.at).getTime() + 20 * 60000;
       if (p.op === 'mark' || p.op === 'note') {
         const c = (snap.progress || []).find((x) => x.id === p.id);
         if (!c || late) return !late;
@@ -787,11 +787,11 @@
     }
   }
 
-  // 화면을 보고 있는 동안 PC가 새로 쓴 것을 저절로 받기. 30초마다, 보낸 것이 PC에 들어가길 기다릴 때는 10초마다
+  // 화면을 보고 있는 동안 PC가 새로 쓴 것을 저절로 받기. 열 때는 바로, 그 뒤로는 10분마다
   let polled = Date.now(), polling = false;
   async function poll() {
     if (polling || !snap || document.visibilityState !== 'visible') return;
-    if (Date.now() - polled < (pending().length ? 10000 : 30000)) return;
+    if (Date.now() - polled < 10 * 60000) return;
     polling = true;
     try {
       const s = await loadSnapshot(true);
@@ -829,7 +829,7 @@
     if (snap) { $('#tabs').hidden = false; render(); }
     else screen(h('p', null, '불러오는 중…'));
     refresh(!!snap);
-    setInterval(poll, 5000);
+    setInterval(poll, 60000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(true); });
   })();
 })();
