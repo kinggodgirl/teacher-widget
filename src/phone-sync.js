@@ -3,7 +3,7 @@
 //   OneDrive가 이 파일을 클라우드로 올리면, 폰의 웹 화면(phone/ 폴더, GitHub Pages)이 읽어서 보여 줍니다.
 // - 쿨메신저 쪽지 목록(coolmsg*), 할 일의 파일 경로(links), 스킨 그림 같은 것은 넣지 않습니다.
 //   다만 쪽지에서 할 일로 넣은 것은 그 쪽지(보낸 사람·제목·받은 때·본문 글)를 할 일에 붙여 보냅니다(폰에서 ✉로 보기).
-// - 데이터가 바뀌면 몇 초 뒤에, 그리고 30분마다(급식·일정 새로 받기) 다시 씁니다.
+// - 데이터가 바뀌면 2초 뒤에, 그리고 30분마다(급식·일정 새로 받기) 다시 씁니다.
 // 설정: data.settings.phoneSync = { on, dir, parts: { timetable, todos, progress, memos, meals, schedule } }
 const path = require('path');
 const fs = require('fs');
@@ -218,11 +218,11 @@ function init({ ipcMain, app, dialog, getData, getWin }) {
     };
   }
 
-  // 데이터가 바뀌면 5초 뒤 한 번 쓰기
+  // 데이터가 바뀌면 2초 뒤 한 번 쓰기
   function changed() {
     if (!enabled()) return;
     clearTimeout(timer);
-    timer = setTimeout(exportNow, 5000);
+    timer = setTimeout(exportNow, 2000);
   }
   function start() {
     clearInterval(every);

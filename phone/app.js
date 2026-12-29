@@ -1,6 +1,6 @@
 // 교사 위젯 폰 화면
 // PC 위젯이 OneDrive에 써 둔 teacher-widget-phone.json 을 Microsoft Graph로 읽어 보여 줍니다.
-// 할 일 추가·체크는 같은 폴더의 phone-inbox/ 에 작은 파일로 올리고, PC 위젯이 1분 안에 받아 수집함에 넣습니다(src/phone-inbox.js).
+// 할 일 추가·체크는 같은 폴더의 phone-inbox/ 에 작은 파일로 올리고, PC 위젯이 10초마다 받아 수집함에 넣습니다(src/phone-inbox.js).
 // 이 페이지는 GitHub Pages에 올라가 있지만, 선생님 자료는 GitHub로 가지 않고 폰 ↔ OneDrive 사이에서만 오갑니다.
 (() => {
   const CFG = window.TW_CONFIG || {};
@@ -103,16 +103,20 @@
     if (!files[0]) { const err = new Error('nofile'); err.code = 'nofile'; throw err; }
     return graph(`/me/drive/items/${encodeURIComponent(files[0].id)}`, tk);
   }
-  async function loadSnapshot() {
+  let tagSeen = ''; // 마지막으로 받은 파일의 판. 같으면 다시 받지 않음
+  async function loadSnapshot(onlyNew) {
     const tk = await token();
     const item = await findItem(tk);
     LS.set('itemId', item.id);
     if (item.parentReference && item.parentReference.id) LS.set('parentId', item.parentReference.id);
+    const tag = item.cTag || item.eTag || '';
+    if (onlyNew && tag && tag === tagSeen) return null;
     const url = item['@microsoft.graph.downloadUrl'];
     const r = url ? await fetch(url) : await fetch(`${GRAPH}/me/drive/items/${encodeURIComponent(item.id)}/content`, { headers: { Authorization: `Bearer ${tk}` } });
     if (!r.ok) throw new Error(`파일을 받지 못했어요 (HTTP ${r.status})`);
     const snap = JSON.parse(await r.text());
     if (!snap || snap.type !== 'teacher-widget-phone') throw new Error('교사 위젯 파일이 아니에요.');
+    tagSeen = tag;
     LS.set('snap', JSON.stringify(snap));
     return snap;
   }
@@ -702,13 +706,18 @@
   }
 
   const RENDER = { today: renderToday, week: renderWeek, todos: renderTodos, progress: renderProgress, memos: renderMemos, school: renderSchool };
+  let drawn = '';
   function render(force) {
     setTop(); showStale();
     if (!snap) return;
     const a = document.activeElement;
     if (!force && a && a.classList.contains('add-in')) return; // 적는 중이면 다시 그리지 않음
     if (!RENDER[tab]) tab = 'today';
+    // 저절로 새로 받아 다시 그려도 펼쳐 둔 칸(끝낸 일·차시 목록)이 접히지 않게
+    const opened = drawn === tab ? [...view.querySelectorAll('details')].map((d) => d.open) : [];
+    drawn = tab;
     view.replaceChildren(...RENDER[tab]().filter(Boolean));
+    view.querySelectorAll('details').forEach((d, i) => { if (opened[i]) d.open = true; });
     document.querySelectorAll('#tabs button').forEach((b) => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'); });
     // 할 일 탭 배지: 오늘까지 마감인 일
     const all = todos();
@@ -778,6 +787,19 @@
     }
   }
 
+  // 화면을 보고 있는 동안 PC가 새로 쓴 것을 저절로 받기. 30초마다, 보낸 것이 PC에 들어가길 기다릴 때는 10초마다
+  let polled = Date.now(), polling = false;
+  async function poll() {
+    if (polling || !snap || document.visibilityState !== 'visible') return;
+    if (Date.now() - polled < (pending().length ? 10000 : 30000)) return;
+    polling = true;
+    try {
+      const s = await loadSnapshot(true);
+      if (s) { snap = s; prune(); render(); } else showStale();
+      if (pending().some((x) => !x.sent)) flush();
+    } catch { /* 다음에 다시. 오류 안내는 직접 새로고침할 때 */ } finally { polled = Date.now(); polling = false; }
+  }
+
   function menu() {
     const items = [
       ['새로고침', () => refresh()],
@@ -807,6 +829,7 @@
     if (snap) { $('#tabs').hidden = false; render(); }
     else screen(h('p', null, '불러오는 중…'));
     refresh(!!snap);
+    setInterval(poll, 5000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(true); });
   })();
 })();
