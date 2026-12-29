@@ -34,7 +34,7 @@
   function wait(m) {
     const note = (m.full || m.text || '').slice(0, 2000);
     state.checklist.push({
-      id: Date.now(), text: (DueDate.suggestTitle(m.title, m.text) || m.title || '보낸 쪽지').slice(0, 300), done: false,
+      id: Date.now(), text: TodoTag.add((DueDate.suggestTitle(m.title, m.text) || m.title || '보낸 쪽지').slice(0, 290), { msg: true }), done: false,
       gtd: 'wait', who: whoText(m).slice(0, 40), due: Gtd.checkDay(), ...(note ? { note } : {}), sentKey: m.key,
     });
     changed();

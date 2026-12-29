@@ -192,7 +192,7 @@ $('#addForm').addEventListener('submit', (e) => {
   // 마감일 단추(todo-due.js)가 있으면 그 값(기본 오늘, 글 속 날짜, 직접 누른 날짜)
   const due = window.TodoDue ? window.TodoDue.take() : found;
   // 직접 적은 일은 수집함으로 (gtd/gtd.js). 적을 때는 묻지 않고 나중에 분류
-  state.checklist.push({ id: Date.now(), text: v, done: false, gtd: 'in', ...(due ? { due } : {}), ...(found ? { src: { t: v, b: new Date().toISOString() } } : {}) });
+  state.checklist.push({ id: Date.now(), text: TodoTag.add(v), done: false, gtd: 'in', ...(due ? { due } : {}), ...(found ? { src: { t: v, b: new Date().toISOString() } } : {}) });
   $('#newItem').value = '';
   save('checklist'); renderList();
 });
