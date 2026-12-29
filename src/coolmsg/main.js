@@ -115,7 +115,7 @@ function init({ getWin, getData, saveData }) {
   // 쪽지 원래 모양 보기·첨부파일 열기 (attach.js)
   const attach = require('./attach').init({ getWin, getData, saveData });
   // 쿨메신저 창을 대신 눌러 읽음 처리·답장창 열기 (remote.js)
-  require('./remote').init({ customDir, getWin, getData, saveData });
+  const remote = require('./remote').init({ customDir, getWin, getData, saveData });
 
   let lastStamp = '';
   const popup = notify.create({ getData, onOpen: openFromPopup });
@@ -157,6 +157,7 @@ function init({ getWin, getData, saveData }) {
       dbCopy.cleanOldCopies();
       setTimeout(poll, 5000);
       setInterval(poll, POLL_MS);
+      if (process.platform === 'win32') setInterval(() => remote.keepOpen(), 60 * 1000); // 쿨메신저 관리함 미리 열어 두기 (keep-open.js)
       attach.keepMonth(); // 저장 폴더를 이번 달로. 켜 둔 채 달이 바뀔 수 있어 10분마다 다시 봄
       setInterval(() => attach.keepMonth(), 10 * 60 * 1000);
     },

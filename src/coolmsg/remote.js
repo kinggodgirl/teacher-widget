@@ -4,13 +4,15 @@
 // - 읽음: 쪽지를 열어 읽음이 된 걸 확인한 뒤 쪽지 창을 닫음
 // - 답장: 쪽지를 열고 '메시지 회신'을 눌러 답장창 본문에 글을 붙여 넣음. 바로 보내기(send)일 때만, 받는 사람과 본문을 확인한 뒤 보내기를 한 번 누름.
 // - 첨부 받기: 쪽지를 열고 첨부 칸을 두 번 눌러 쿨메신저가 받게 함(→ 읽음 처리됨). 같은 이름이 있으면 덮어쓰지 않고 멈춤.
-const { app, ipcMain } = require('electron');
+const { app, ipcMain, powerMonitor } = require('electron');
 const { execFile } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const reader = require('./reader');
 const readLater = require('./read-later');
+const keepOpen = require('./keep-open');
+const { inClass } = require('./notify');
 
 let scriptPath = null;
 function script() {
@@ -116,6 +118,15 @@ function init({ customDir, getWin, getData, saveData }) {
     });
   };
 
+  // 막히지 않게 관리함을 미리 열어 두기 (keep-open.js)
+  const keeper = keepOpen.create({
+    quiet: () => powerMonitor.getSystemIdleTime() >= keepOpen.IDLE_SEC && !inClass(getData()),
+    unread: () => reader.unreadKeys({ customDir: customDir() }),
+    seen: () => later.list(),
+    prepare: () => queue(() => runPs('prepare', { othersUnread: 0, newest: true })),
+    flush: flushLater,
+  });
+
   // attach.js 가 부름. f: { name, size }, fileCount: 그 쪽지의 첨부 개수, alsoDirs: 쿨메신저가 아직 쓰고 있을지 모르는 예전 저장 폴더
   download = (key, f, fileCount, alsoDirs = []) => queue(async () => {
     const raw = locate(key);
@@ -159,6 +170,8 @@ function init({ customDir, getWin, getData, saveData }) {
     // 클립보드는 스크립트가 저장했다가 되돌림. 붙여 넣지 못하면 답장 글을 클립보드에 남겨 둠(pasted:false)
     return runPs('reply', { ...raw.find, text: body });
   }));
+
+  return { keepOpen: () => keeper.tick() };
 }
 
 module.exports = { init, download: (...a) => download(...a) };

@@ -8,7 +8,7 @@
 #   답장창 '#32770' 제목 '메시지 전송', 본문은 내장 브라우저(Chrome_RenderWidgetHostHWND), 보내기 3249(send 가 참일 때만, 받는 사람·본문을 확인한 뒤 한 번 누름)
 #   첨부 칸(2026-12-22 확인): 관리함 안 #32770 바로 아래 'Afx:…' 칸, 글자 '이름 (12 KB)'. 두 번 누름 신호로 받기 시작(한 번은 반응 없음)
 #     받기 창 제목 '파일 다운로드 중'→'파일 다운로드 완료'(저절로 닫힘), 같은 이름이 있으면 '같은 이름을 가진 파일이 이미…' 창(3379 받기취소)
-# 인자: base64(UTF-8 JSON) { action:'read'|'reply'|'download', recvAt:'YYYY/MM/DD hh:mm:ss', title, text, othersUnread, newest, file, size, fileCount, alsoDirs, send, sender, senderId }
+# 인자: base64(UTF-8 JSON) { action:'prepare'|'read'|'reply'|'download', recvAt:'YYYY/MM/DD hh:mm:ss', title, text, othersUnread, newest, file, size, fileCount, alsoDirs, send, sender, senderId }
 # 결과: 마지막 줄에 JSON 한 줄 { ok, error?, code?, pasted?, why?, sent? }  sent: true 보냄 / 'unknown' 눌렀지만 확인 안 됨 / 없음 안 보냄
 param([Parameter(Mandatory=$true)][string]$Arg)
 $ErrorActionPreference = 'Stop'
@@ -28,7 +28,7 @@ function Done($o) { $o.trace = @($script:trace) + "$($script:clock.ElapsedMillis
 trap { Done @{ ok = $false; error = "$($_.Exception.Message)" } }
 
 $req = ConvertFrom-Json ([System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Arg)))
-if (-not $req.recvAt) { throw '쪽지 받은 시각을 몰라서 쿨메신저에서 찾을 수 없어요.' }
+if (-not $req.recvAt -and $req.action -ne 'prepare') { throw '쪽지 받은 시각을 몰라서 쿨메신저에서 찾을 수 없어요.' }
 
 Add-Type -AssemblyName Accessibility,System.Windows.Forms
 if (-not ('TwCool' -as [type])) {
@@ -137,6 +137,8 @@ else {
   if (-not $canOpen) { Done @{ ok = $false; code = 'managerClosed'; error = "쿨메신저에 안 읽은 쪽지가 $($req.othersUnread)개 더 있어서, 관리함을 열면 그 쪽지까지 읽음이 될 수 있어 멈췄어요. 가장 최근 쪽지를 먼저 열면 이어서 할 수 있어요." } }
   $m = Open-Manager
 }
+# 미리 열어 두기: 열려 있는지만 확인하고 아무 쪽지도 누르지 않음
+if ($req.action -eq 'prepare') { Done @{ ok = $true } }
 if ([TwCool]::IsIconic($m)) { [TwCool]::Unfold($m); [void](Wait-Cool { -not [TwCool]::IsIconic($m) } 2000); [TwCool]::Behind($m); Start-Sleep -Milliseconds 300 }
 $list = Get-CoolChild $m 3195
 [void](Wait-Cool { [TwCool]::Count($list) -gt 0 } 2000)
