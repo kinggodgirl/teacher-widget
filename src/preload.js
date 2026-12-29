@@ -20,6 +20,9 @@ contextBridge.exposeInMainWorld('api', {
   coolList: () => ipcRenderer.invoke('coolmsg:list'),
   coolSearch: (q, offset) => ipcRenderer.invoke('coolmsg:search', q, offset), // 지난 쪽지까지 검색
   coolTitleSample: () => ipcRenderer.invoke('coolmsg:titleSample'), // 이름을 가린 제목 연습용 글 (coolmsg/title-sample.js)
+  coolTitleLog: () => ipcRenderer.invoke('coolmsg:titleLog'), // 쪽지와 정한 제목 기록 (coolmsg/title-log.js)
+  coolTitleLogClear: () => ipcRenderer.invoke('coolmsg:titleLogClear'),
+  coolTitleLogShow: () => ipcRenderer.invoke('coolmsg:titleLogShow'),
   coolSent: () => ipcRenderer.invoke('coolmsg:sent'), // 보낸 쪽지 (coolmsg/sent.js)
   coolSentFiles: (key) => ipcRenderer.invoke('coolmsg:sentFiles', key), // 보낸 내 파일 정리 (filing/sent-main.js)
   coolSentTidy: (key, i, role, parts) => ipcRenderer.invoke('coolmsg:sentTidy', key, i, role, parts),

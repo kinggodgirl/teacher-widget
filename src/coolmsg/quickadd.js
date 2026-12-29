@@ -4,6 +4,7 @@ let kind = 'todo'; // 'todo' 할 일 | 'event' 내 일정
 // 마감일 단추 (../due-quick.js): 글에서 찾은 날짜, 없으면 오늘
 let due = DueQuick.today();
 let date = DueQuick.today(); // 일정 날짜
+let shown = []; // 그때 보여 준 제목 추천 (제목 기록에 함께 남김)
 let eventText = ''; // 일정을 뽑은 글 (고치면 위젯이 이 글로 배움)
 const showDue = () => {
   if (kind === 'event') {
@@ -60,6 +61,7 @@ window.quick.onInit((p) => {
   let titles = [];
   try { titles = p.event ? [] : TitleSuggest.suggest(p.title, lines, p.titleModel); } catch (e) { console.error('제목 추천을 못 만듦:', e); } // 추천이 안 돼도 추가는 할 수 있게
   suggest.todo = titles[0]?.text || DueDate.suggestTitle(p.title, lines);
+  shown = titles.map((t) => t.text);
   drawTitles(titles);
   $('#text').value = suggest.todo;
   DueDate.useModel(p.dueModel || null); // 위젯이 배운 가중치로 고르기
@@ -118,7 +120,7 @@ $('#f').addEventListener('submit', (e) => {
     text, due: due || undefined, hr: $('#hr').checked || undefined,
     from: payload?.sender || undefined,
     note: full && full !== text ? full.slice(0, 2000) : undefined,
-    msgKey: payload?.key,
+    msgKey: payload?.key, sug: shown.length ? shown : undefined,
     // 날짜를 찾은 원문: 위젯이 이걸로 배우고(날짜를 고쳤다면), 나중에 📅로 고칠 때도 씀
     learn: src || (DueDate.parseDue(text) ? { t: text, b: payload?.date } : undefined),
   });
