@@ -11,7 +11,7 @@
   const DD = node ? require('./duedate') : root.DueDate;
   const FS = node ? require('../flow/suggest') : root.FlowSuggest;
   const MAX = 3; // 맨 위 하나는 칸에 채우고 나머지를 단추로
-  const BASE = { 제목: 10, 합침: 8, 행사: 9, 본문: 7, 짧게: 5, 원래: 3 };
+  const BASE = { 제목: 10, 합침: 8, 행사: 9, 본문: 7, 짧게: 5, 원래: 3, 문장: 20 };
   const WHY = { 합침: '제목', 짧게: '제목', 행사: '본문' }; // 화면에는 묶어서
   const K_MAX = 8, MAX_PAIRS = 300, LIKE = 0.7;
 
@@ -48,9 +48,10 @@
   const HELLO = /^(?:.{0,25}(?:선생님|부장님)\s*안녕하|안녕|수고|고생|죄송|감사|반갑|더운|추운|무더|화창|날씨|좋은\s|즐거운\s|행복한\s|바쁘|바쁜|오늘도\s|항상\s|늘\s|다름이|다름\s*아니|\(?다시\s*보내|자꾸\s)|(?:많으[십시셨]|고생하[십시셨]|수고하[십시셨]|감사합니다|감사드립니다|감사해요|(?:고생|수고)\s*(?:가|이)?\s*많[가-힣]*|보내세요|되세요|보내셔요)[^가-힣]*$/;
   const FROM = /^[가-힣\d\s,&]{0,16}(?:실|부|계|과|팀|교사|담임|튜터)(?:에서|의)?\s*(?:(?:[가-힣]{3}[AB]?\s*)?(?:입니다|이에요|예요)|(?:안내|알림|알려|알립|말씀|공지)[가-힣\s]*(?:니다|드려요))(?:\s*(?:선생님|담임).*)?[^가-힣]*$|^[가-힣\d\s]{1,14}\s[가-힣]{2}(?![건안일획표료용서본문])[가-힣][AB]?\s*입니다[^가-힣]*$|^(?:안내|알려|알립|추가\s*안내|말씀)[가-힣\s]*(?:니다|드려요|안내)?[^가-힣]*$/;
   const BULLET = /^\s*(?:\d{1,2}\s*[.)]|[가-하]\s*[.)]|[-*•·●■□▶◦※①-⑳<[【(★+]|\(\d)/;
+  const TO = /^[<[\s]*.{0,30}(?:선생님|부장님|담임)(?:들)?께[>\]\s]*$/; // '<1학년 담임 선생님께>'
   function sentences(body) {
     const lines = [];
-    for (const l of String(body || '').replace(/\r/g, '').replace(/https?:\S+/g, ' ').replace(/([가-힣][이가은는을를])(?=[A-Z]{2})/g, '$1 ')
+    for (const l of String(body || '').replace(/\r/g, '').replace(/https?:\S+/g, ' ').replace(/([가-힣][이가은는을를])(?=[A-Z]{2})/g, '$1 ').replace(/([가-힣]{2}에서)(?=[가-힣]{3})(?!는|도|의|만|부터)/g, '$1 ').replace(/(^|\s)(오는)\s*(?=\d|[월화수목금]요일)/g, '$1')
       .replace(/(까지|에게|께서는|으로|있으신|있는|했던)(?=(?:[가-힣]{2,}))(?!까지|부터|서|써|도|는|만|의)/g, '$1 ').split('\n')) {
       const v = l.replace(/[ \t\u00a0]+/g, ' ').trim();
       const up = lines.at(-1);
@@ -63,7 +64,7 @@
         x = x.replace(/^[*#=\-\s]+(?=\S)/, '').replace(/[\s*=]+$/, '');
         for (let i = 0; i < 3; i++) x = x.replace(CALL, '').trim();
         x = x.replace(/^(?:다름이?\s*아니라|그리고|그런데|혹시|또한|\+)\s*,?\s*/, '');
-        if (x.replace(/[^가-힣A-Za-z0-9]/g, '').length < 2 || HELLO.test(x) || FROM.test(x)) continue;
+        if (x.replace(/[^가-힣A-Za-z0-9]/g, '').length < 2 || HELLO.test(x) || FROM.test(x) || TO.test(x) || /^[가-힣]{2,6}에서\s*(?:안내|알려|알립|공지)[가-힣\s]*(?:\([^)]{0,8}\))?[^가-힣]*$/.test(x)) continue;
         out.push(x);
       }
     }
@@ -96,7 +97,8 @@
     return '';
   }
   // 앞에 붙은 '오늘은', '지난번에 안내드렸던' 같은 말은 떼고
-  const tidyBody = (t) => tidy(t.replace(/\((?![월화수목금토일](?:요일)?\))[^)\n]*\)?/g, ' ').replace(/^\d{1,2}\s*\.\s*\d{1,2}\s*\.?\s*(?:\([월화수목금토일]\))?\s*/, '').replace(/\s*및\s*(?:교직원|담임|학생)\s*$/, '').replace(/^(?:오늘은|이번\s*주말은)\s+/, '').replace(/^.*드(?:렸던|린)\s+/, '').replace(/\s*(?:건|취합\s*중|(?:요약\s*)?해)$/, '').replace(/^.*(?:니다|하여|되어|하시고|위해|위하여|으로)\s*[,.]?\s+(?=\S{2,}\s+\S)/, ''));
+  const AND = /\s*및\s*(?:교직원|담임|학생)\s*$/;
+  const tidyBody = (t) => tidy(t.replace(/\((?![월화수목금토일](?:요일)?\))[^)\n]*\)?/g, ' ').replace(/^\d{1,2}\s*\.\s*\d{1,2}\s*\.?\s*(?:\([월화수목금토일]\))?\s*/, '').replace(/^(?:오늘은|이번\s*주말은)\s+/, '').replace(/^.*드(?:렸던|린)\s+/, '').replace(/\s*(?:건|취합\s*중|(?:요약\s*)?해)$/, '').replace(/^.*(?:니다|하여|되어|하시고|위해|위하여|으로)\s*[,.]?\s+(?=\S{2,}\s+\S)/, '')).replace(AND, '').replace(/^.*(?:시던|하던)\s+/, '').replace(/^.*(?:이후에|[가-힣]{2}에서)\s+(?=\S{2,}\s\S)/, '').replace(/\s+관련\s+/, ' ').replace(/(\S{2,})\s+(?:공문|파일)$/, '$1');
 
   // ---------- 본문에서 부탁한 일 ----------
   // 다음 할 일 추천(flow/suggest.js)은 낱낱의 단계를 뽑고, 여기서는 쪽지 하나를 대표하는 '무엇을 어떻게'를 찾습니다.
@@ -108,11 +110,11 @@
   const HAND = /^(?:배부|배포|수합|취합|걷기|모으기|나눠 주기)$/; // 학생에게 하는 일: 제목의 '신청'은 학생이 하는 것
   const IF = /(?:있으면|있다면|있으시다면|있으시면|있을\s*경우|있는\s*경우|필요하면|필요하시면|원하시면|생기면|어려우시면)/;
   const PLEAD = /주[세시십실셔]|줘|바라|바랍|부탁|요망|요청|할\s*것|가능하[실신]|하시?면\s*(?:됩|감사)/;
-  const SKIP = /^(?:꼭|반드시|빠짐없이|바로|그리고|그런데|그래서|또는|또한|및|이를|이후|후|뒤|다음|먼저|각자|각|각각|모두|모든|다|전부|함께|직접|미리|다시|최대한|빨리|가급적|가능한|가능하면|혹시|아직|아래|해당|잘|제|저|저희|우리|기존|많은|같이|기|하니|인해|안내한|하나만|위의|전체|본인|좀|정도|등|이번|이|그|전에|후에|때|다름이|기한|내|내로|이상|금일|오늘|내일|첨부|첨부한|첨부된|붙임|함께|제게|저에게|여기|종례|조례|때|중|의|에게|쿨|시|주|건|가장|에|을|를|이|가|은|이상있음|발생함|바쁘시더라도|충분히|개별적으로|일괄|완료|수고로우시겠지만|퇴근|점심|[ㄱ-ㅎㅏ-ㅣ]+)$/;
-  const PLAIN = /^(?:첨부파일|파일|양식|서식|내용|링크|붙임|자료|것|사항|부분|항목|답|답장|연락|메시지|메세지|쪽지|방과후|종례시간|조례시간|한\s*번|파란색|빨간색|표시|바쁘시겠지만)$/; // 이것만으로는 무엇인지 모르는 말
+  const SKIP = /^(?:꼭|반드시|빠짐없이|바로|그리고|그런데|그래서|또는|또한|및|이를|이후|후|뒤|다음|먼저|각자|각|각각|모두|모든|다|전부|함께|직접|미리|다시|최대한|빨리|가급적|가능한|가능하면|혹시|아직|아래|해당|잘|제|저|저희|우리|기존|많은|같이|기|하니|인해|안내한|하나만|한번|한|번|더|\d층|위의|전체|본인|좀|정도|등|이번|이|그|전에|후에|때|다름이|기한|내|내로|이상|금일|오늘|내일|첨부|첨부한|첨부된|붙임|함께|제게|저에게|여기|종례|조례|때|중|의|에게|쿨|시|주|건|가장|에|을|를|이|가|은|이상있음|발생함|바쁘시더라도|충분히|개별적으로|일괄|완료|수고로우시겠지만|퇴근|점심|[ㄱ-ㅎㅏ-ㅣ]+)$/;
+  const PLAIN = /^(?:첨부파일|파일|양식|서식|내용|링크|붙임|자료|것|사항|부분|항목|답|답장|연락|메시지|메세지|쪽지|컴시간|컴시간\s?알리미|알리미|나이스|홈페이지|공문|방과후|종례시간|조례시간|한\s*번|파란색|빨간색|표시|바쁘시겠지만)$/; // 이것만으로는 무엇인지 모르는 말
   const PERSON = /(?:선생님|선생님들|담임|분|분들|교사|교과|학급|학교|부서|학생|학생들|담당자|여러분)(?:께서|에서)?$/;
-  const CUT = /(?:아니라|아니고|려고|니다|오니|으니|므로|때문에|면|경우|하여|하고|하며|이며|인데|는데|지만|니까|어서|아서|해서|셔서|있어|빠져|들어가|내려오|서요|네요|데요|고요|어요|아요|까요|도록|더라도|시고|시어|드리며|느라|드리니|말고|고자|하지|하시라|는지|[할될]\s?수|다고|라고)[,.!?]*$/;
-  const MODIFY = /(?:하는|되는|있는|시는|없는|이신|으신|마친|중인|시간인|해드리|된|될|할|갈|던|드린|하실|않은|하신|않으신|실시한|작성한|나온|위한|대한|강력한|계획이신|발생함|적힌|정해진|희망하는|하|가능한|관련하여|관련해서)$/;
+  const CUT = /(?:아니라|아니고|려고|니다|오니|으니|므로|때문에|면|경우|하여|하고|하며|이며|인데|는데|지만|니까|어서|아서|해서|셔서|있어|빠져|들어가|내려오|서요|네요|데요|고요|어요|아요|까요|도록|더라도|시고|시어|드리며|느라|드리니|말고|고자|하지|하시라|는지|[할될]\s?수|다고|라고|해야|의해|어도|맞춰|듯이|다시피|면서)[,.!?]*$/;
+  const MODIFY = /(?:하는|되는|있는|시는|없는|사라진|이신|으신|마친|중인|시간인|해드리|된|될|할|갈|던|드린|하실|않은|하신|않으신|실시한|작성한|나온|위한|대한|관한|맛있는|강력한|계획이신|발생함|적힌|정해진|희망하는|하|가능한|관련하여|관련해서)$/;
   const WHERE = /(?:[가-힣]{1,}(?:으로|로|에|에서|까지|부터|씩|별로|마다|대로|맞게)|[가-힣]+(?:에게|께))$/;
 
   // '…께서는 요양호 학생을 파악하여 첨부한 명단에' → 부탁한 말 바로 앞의 '무엇을'
@@ -121,9 +123,13 @@
   const ONE = /^(?:[A-Za-z]|(?![책표빵컵옷돈공펜짐문약꽃떡상])[가-힣])$/; // 뜻이 없는 한 글자
   function thing(raw, again) {
     // '17시간'은 때가 아니라 분량이므로 '17시'로 읽지 않게 잠시 바꿔 둠
-    const words = FS.noWhen(raw.replace(WHO, ' ').replace(/(\d+)\s*시간(?!표)/g, '$1ⓗ').replace(/\S+(?:부|계|과|실)\s+[가-힣]{2,4}(?:에게|께)(?=\s|$)/g, ' ').replace(/\([^)\n]*\)(?=[가-힣])/g, '').replace(/\([^)\n]*\)?|[^\s(]*\)|https?:\S+|[가-힣]+[와과]\s*(?:함께|같이)/g, ' ')).split(/[\s,·:;•●■□▶◦※*~^!?."'ㅠㅜ]+/).filter((w) => /[가-힣A-Za-z0-9]/.test(w));
+    const words = FS.noWhen(raw.replace(WHO, ' ').replace(/(\d+)\s*시간(?!표)/g, '$1ⓗ').replace(/(\d)\s?,\s?(?=\d\s?(?:월|학년))/g, '$1‚').replace(/\S+(?:부|계|과|실)\s+[가-힣]{2,4}(?:에게|께)(?=\s|$)/g, ' ').replace(/\([^)\n]*\)(?=[가-힣])/g, '').replace(/\([^)\n]*\)?|[^\s(]*\)|https?:\S+|[가-힣]+[와과]\s*(?:함께|같이)/g, ' ')).split(/[\s,·:;•●■□▶◦※*~^!?."'ㅠㅜ]+/).filter((w) => /[가-힣A-Za-z0-9]/.test(w));
     let from = 0;
     words.forEach((w, i) => { if (CUT.test(w) || MODIFY.test(w) || (/(?:은|는|께서)$/.test(w) && (w.length > 2 || w === '분은') && (i < words.length - 1 || PERSON.test(w.replace(/(?:은|는)$/, ''))))) from = i + 1; });
+    // '학생이', '모일 수 있도록'은 무엇이 아님
+    const l = (w) => { const c = w ? w.charCodeAt(w.length - 1) - 0xAC00 : -1; return c >= 0 && c % 28 === 8; };
+    words.forEach((w, i) => { if (i < words.length - 1 && (/(?:쌤|샘|님|학생|학생들|^제|저희)(?:이|가)$/.test(w) || (w === '수' && l(words[i - 1])))) from = Math.max(from, i + 1); });
+    if (words.length > 1 && words.at(-1) === '수' && l(words.at(-2))) words.length = Math.max(from, words.length - 2);
     // '노트북은 12/30까지 반납해 주세요': 뒤에 남은 물건이 없으면 '은' 앞의 말이 무엇
     if (from && /[은는]$/.test(words[from - 1]) && !/(?:하|되|있|시|드리|없)는$/.test(words[from - 1]) && !PERSON.test(words[from - 1].slice(0, -1)) && words.slice(from).every((w) => SKIP.test(w) || WHERE.test(w))) from--;
     let rest = words.slice(from);
@@ -133,16 +139,16 @@
     const direct = end >= 0;
     if (direct) rest = rest.slice(0, end + 1);
     rest = rest.filter((w) => !SKIP.test(w) && !WHERE.test(w) && !/^\d+$/.test(w)).slice(-4)
-      .map((w, i, all) => (i === all.length - 1 && w.length > 2 ? w.replace(/(?:을|를|은|는)$/, '').replace(/([가-힣]{3,}[담항류안건표문서])[이가]$/, '$1') : w.replace(/[을를]$/, ''))).filter((w) => w && !SKIP.test(w) && !/해드리$/.test(w));
+      .map((w, i, all) => (i === all.length - 1 && w.length > 2 ? w.replace(/(?:을|를|은|는)$/, '').replace(/([가-힣]{3,}[담항류안건표문서])[이가]$/, '$1').replace(/^((?!.*어린이)[가-힣]{4,})이$/, '$1') : w.replace(/[을를]$/, ''))).filter((w) => w && !SKIP.test(w) && !/해드리$/.test(w));
     rest = rest.filter((w) => !/^(?:학생|선생님|담임)(?:들)?[이가은는]$/.test(w));
-    rest = rest.map((w) => w.replace('ⓗ', '시간'));
+    rest = rest.map((w) => w.replace('ⓗ', '시간').replace(/‚/g, ','));
     if (rest.every((w) => PERSON.test(w) || ONE.test(w) || /^\d+시간$/.test(w) || /[가-힣](?:에게|한테|께)$/.test(w))) rest = []; // '학급 학생들에게'
     if (rest.length && PLAIN.test(rest.at(-1))) rest = rest.length > 1 ? rest : [];
     // '당번 이름 아래 표로 들어가셔서 입력해 주세요': 무엇이 앞 마디에 있음. '교무실 책상에 두었으니'의 교무실은 곳
     if (!rest.length && from > 1 && !again) {
       let k = from - 1;
       while (k > 0 && (PERSON.test(words[k].replace(/(?:께서는|께서|은|는)$/, '')) || CUT.test(words[k]) || MODIFY.test(words[k]) || SKIP.test(words[k]) || WHERE.test(words[k]))) k--;
-      const o = thing(words.slice(0, k + 1).join(' ').replace(/ⓗ/g, '시간').replace(/([가-힣]{2,})[이가]$/, '$1'), true);
+      const o = thing(words.slice(0, k + 1).join(' ').replace(/ⓗ/g, '시간').replace(/‚/g, ',').replace(/([가-힣]{2,})[이가]$/, '$1'), true);
       if (o.noun.length && o.noun.join('').length >= 2 && !/^[가-힣]{1,3}(?:실|함)$/.test(o.noun.at(-1))) return { ...o, to };
     }
     return { noun: rest, direct, to };
@@ -183,7 +189,7 @@
       // 부탁이 아닌 문장: '수행평가 점수 다 입력하셨을까요?', '업무분장 희망서를 받고 있습니다', '송별회를 합니다'
       const v = new RegExp(`^(.*?)(?:${VERB})(?:하[셨지]|(?:을\\s*|\\s+)(?:안|못)|을?\\s*(?:받|진행|실시)|합니다)`).exec(s);
       const g = /^(.*[가-힣][을를])(?=\s|$)/.exec(s);
-      const c = /^(.*[가-힣]{2})(?:이|가)\s*(?:도착|나왔|왔습|준비되|완성)/.exec(s); // '달력이 도착했습니다. 배부 부탁드립니다'
+      const c = /^(.*[가-힣])(?:이|가)\s*(?:도착|나왔|왔습|준비되|완성)/.exec(s); // '달력이 도착했습니다. 배부 부탁드립니다'
       const o = thing((v && v[1]) || (g && g[1]) || (c && c[1]) || '');
       if (o.noun.length) last = o.noun;
       else if (!last.length) { // '사물함이 신청한 수보다 많습니다. 확인 부탁드려요'
@@ -210,6 +216,8 @@
       // '다음 주 독서모임은 3월 4일(목) 2시에 합니다' → '3월 4일(목) 2시 독서모임'
       const np = /([가-힣]{2,12}(?:\s[가-힣]{2,8})?)(?:은|는)\s+(\d{1,2}월\s*\d{1,2}일\s*(?:\([^)]{1,3}\))?\s*(?:\d{1,2}시(?:\s*\d{1,2}분|\s*반)?)?)\s*에\s*(?:하도록|합니다|하겠|열|진행|있)/.exec(s);
       if (np) return one(`${np[2]} ${np[1].replace(/^(?:다음|이번)\s*주?\s*|^주\s/, '')}`);
+      const run = new RegExp(`^(?:오는\\s*)?((?:${DAY_AT.source})(?:\\s*[월화수목금토일]요일)?)은\\s+([^,]{3,24}?)(?:\\([^)]*\\))?(?:으로|로)\\s*(?:운영|진행|변경)`).exec(s.replace(/요일\s*\(\d+일\)/, '요일'));
+      if (run && !/아래|다음|같이/.test(run[2])) return one(`${run[1]} ${run[2]}`);
       const d = DAY_AT.exec(s);
       if (!d) continue;
       let at = d[0], rest = s.slice(d.index + at.length), m;
@@ -238,18 +246,41 @@
   // 부탁도 행사도 못 찾았을 때: 인사 다음 첫 문장을 줄여서. '내일 급식은 간편식으로 제공됩니다' → '내일 급식은 간편식으로 제공'
   function gist(list) {
     for (const x of list) {
-      const v = tidy(x);
+      let v = tidy(x);
       if (v.length < 6 || GREETING.test(v)) continue;
+      // '교무실 칠판에 당번표 붙여두었습니다' → 당번표
+      const put = /^(?:.*[가-힣](?:에|에다)\s+)?(\S.{2,28}?)(?:을|를)?\s*(?:부착|게시|비치|업로드|첨부|배부|탑재|공람|붙여|올려|넣어)(?:해|하여)?\s*(?:두었|뒀|놓았|놨|드렸|했|하였|드립|둡)/.exec(v);
+      if (put && !/[이가은는]\s/.test(put[1])) return { text: put[1], sure: true };
       if (v.length > 24) { // 긴 문장은 처음 나오는 '무엇을'만
         const g = /^(.{4,40}?[가-힣])(?:을|를)(?=\s)/.exec(x), o = g && thing(`${g[1]}를`).noun;
-        if (o && o.join('').length >= 4) return o.join(' ');
+        if (o && o.join('').length >= 4) return { text: o.join(' ') };
       }
-      return v.replace(/\s*(?:\s수\s*있[가-힣]*|되었습니다|하였습니다|했습니다|됐습니다|됩니다|합니다|드립니다|바랍니다|되었어요|했어요|돼요|해요)$/, '').slice(0, 40);
+      v = v.replace(/\s*(?:\s수\s*있[가-힣]*|되었습니다|하였습니다|했습니다|됐습니다|됩니다|합니다|드립니다|바랍니다|되었어요|했어요|돼요|해요)$/, '').replace(/\s*(?:요약\s*)?해$/, '');
+      return { text: v.length > 40 ? v.slice(0, 40).replace(/\s+\S*$/, '') : v }; // 낱말 중간에서 끊지 않음
     }
     return null;
   }
 
   // ---------- 후보 ----------
+  // 다듬다 만 것처럼 보이는 제목: '온실 창문 때문에 열려', '총무부 홍길동/ 안내'. 이런 것을 앞에 내세우지 않음
+  const NOUNLIKE = /(?:회의|차이|추이|어린이|나이|높이|종이|놀이|평가|휴가|여가|참가|국가|추가|증가|전문가|단가|물가|마을|나라|자라|센터에|각자|언제나|세라)$/;
+  const HANGS = /[가-힣]{2}(?:은|는|이|가|을|를|에서|하게|에게|으로|에|라|한테|해서|하고|하며|되어|이고|따라|면서|시면|위해|어도|맞춰|듯이|다시피)$/;
+  const ENDS = /(?:[하되보없있할된는만]|경우|에서|에게|[다요까]|꼭|모두|이후|들께|때문|면서|시면|하면|위해|어도|맞춰|하게|알게)$/;
+  function rough(text) {
+    const t = text.replace(/\d{1,2}월\s*\d{1,2}일(?:\s*\([^)]*\))?은?|\([^)]*\)|「[^」]*」/g, ' ').trim();
+    const w = t.split(/\s+/);
+    return text.length > 40 || /[/]$|[/]\s|[ㄱ-ㅎㅏ-ㅣ]/.test(t) || ENDS.test(t) || w.slice(0, -1).some((x, i) => HANGS.test(x) && !NOUNLIKE.test(x) && !(/[이가을를]$/.test(x) && MODIFY.test(w[i + 1]))); // '열쇠를 잃은 학생'은 괜찮음
+  }
+  // 자신 없을 때 대신 보여 줄 쪽지 속 문장. 길면 낱말 사이에서 끊음(부탁한 문장은 끝쪽이 중요하므로 뒤에서부터)
+  function sentence(list, at) {
+    const v = one((list[at ?? Math.max(0, list.findIndex((x) => !/^[<(【].*[>)】]\W*$/.test(x)))] || '').replace(DECO, ' ')).replace(/[\s.,!]+$/, '');
+    if (v.length <= 45) return v;
+    const words = v.split(' ');
+    let out = '';
+    if (at === undefined) { for (const w of words) { if (`${out} ${w}`.length > 45) break; out = one(`${out} ${w}`); } return `${out}…`; }
+    for (const w of words.reverse()) { if (`${w} ${out}`.length > 45) break; out = one(`${w} ${out}`); }
+    return `…${out}`;
+  }
   function rules(title, body) {
     const raw = one(title);
     const text = String(body || '').replace(/\r/g, '');
@@ -260,6 +291,7 @@
     const blur = !topic;
     const acts = asks(list);
     const out = [];
+    let guess = false; // 부탁도 머리글도 못 찾아 첫 문장을 줄인 것
     const add = (kind, t) => { const v = one(t).slice(0, 80); if (v.length >= 2 && !(kind !== '원래' && ONE.test(v.split(' ')[0]) && v.split(' ').length <= 2 && TAIL_RE.test(v))) out.push({ kind, text: v }); };
     const goal = main(acts);
     const say = (a) => `${a.noun.at(-1) === a.verb ? a.noun.slice(0, -1).join(' ') : a.noun.join(' ')} ${a.verb}`;
@@ -286,11 +318,14 @@
     if (held && blur) add(goal && !WEAK.test(goal.verb) ? '짧게' : '행사', held);
     const good = acts.filter((a) => a.noun.length);
     for (const a of [goal, ...good].filter((x, i, all) => x && x.noun.length && all.indexOf(x) === i).slice(0, 2)) add('본문', say(a));
-    if (!out.length) { const g = gist(list); if (g) add('본문', g); }
+    if (!out.length) { const g = gist(list); if (g) { add('본문', g.text); guess = !g.sure && g.text.length > 20; } }
     // 인사말이나 중간에 끊긴 제목은 고를 일이 없으므로 다른 것이 있으면 보여 주지 않음
     const first = DD.suggestTitle(title, text), plain = tidy(first);
     if (!out.length || !(GREETING.test(plain) || plain.length < 2 || auto)) add('원래', first);
-    return out;
+    for (const c of out) c.rough = c.kind !== '원래' && (guess || rough(c.text));
+    // 내세울 만한 것이 없으면 어설프게 줄이지 않고 쪽지의 문장을 그대로
+    if (auto && list.length && out.every((c) => c.rough || c.kind === '원래')) out.unshift({ kind: '문장', text: sentence(list, goal && goal.own ? goal.at : undefined) }); // '전달 부탁드립니다'만으로는 무엇인지 모르므로 첫 문장
+    return out.some((c) => !c.rough) ? out.filter((c) => !c.rough) : out;
   }
 
   // ---------- 전에 적은 제목 ----------
@@ -319,13 +354,14 @@
     const seen = new Set();
     const list = rules(title, body).map((c, i) => ({ ...c, i, score: BASE[c.kind] + (kindsOf(model)[c.kind] || 0) }))
       .sort((a, b) => b.score - a.score || a.i - b.i)
-      .map(({ kind, text }) => ({ kind, text: kind === '원래' ? text : styled(text, model) }));
+      
+      .map(({ kind, text }) => ({ kind, text: kind === '원래' || kind === '문장' ? text : styled(text, model) }));
     const old = before(title, model);
     if (old && old.length >= 2) list.unshift({ kind: '전에', text: old });
     return list.filter(({ text }) => { const k = text.replace(/\s/g, ''); return !seen.has(k) && seen.add(k); });
   }
 
-  // 돌려주는 값: [{ text, why: '전에'|'제목'|'본문'|'원래' }] 첫째가 칸에 채울 것. 쓸 만한 원래 제목은 늘 남겨 둠
+  // 돌려주는 값: [{ text, why: '전에'|'제목'|'본문'|'문장'|'원래' }] 첫째가 칸에 채울 것. 쓸 만한 원래 제목은 늘 남겨 둠
   function suggest(title, body, model) {
     const text = String(body || '').trim();
     if (!one(title) && !text.includes('\n') && text.length <= 40) return text ? [{ text, why: '원래' }] : []; // 직접 고른 짧은 글은 그대로

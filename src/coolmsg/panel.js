@@ -500,6 +500,11 @@
         <button id="eventReset" class="link" title="배운 것을 지우고 처음 규칙으로">처음으로</button></div>
       <div class="row">제목 배운 것 <span id="titleLearned" class="cool-help"></span>
         <button id="titleReset" class="link" title="배운 것을 지우고 처음 규칙으로">처음으로</button></div>
+      <label class="row"><input type="checkbox" id="titleLogOn"> 쪽지와 정한 제목 기록하기</label>
+      <div class="row">제목 기록 <span id="titleLogSay" class="cool-help"></span>
+        <button id="titleLogShow" class="link" title="기록 파일이 있는 폴더 열기">파일 보기</button>
+        <button id="titleLogClear" class="link">지우기</button></div>
+      <p class="cool-help">쪽지로 할 일을 만들 때마다 쪽지 글과 정한 제목을 이 PC에만 모아 둬요. 할 일을 지워도 남고, 위젯이 보내지는 않아요. 많이 모이면 제목 추천을 실제 사례로 가르칠 수 있어요.</p>
       <div class="row">제목 규칙 다듬기 <button id="titleSample" class="small">가린 글 만들기</button></div>
       <p class="cool-help" id="titleSampleSay">지난 쪽지에서 이름과 숫자, 드문 말을 가린 글을 만들어 보여 줘요. 위젯이 보내지는 않아요.</p>`;
     if (anchor) anchor.before(sec); else $('#settings').prepend(sec);
@@ -518,6 +523,14 @@
     });
     $('#titleReset').addEventListener('click', () => {
       state.titleModel = { n: 0, boot: 1 }; save('titleModel'); fillSettings(); // boot: 지운 뒤 다시 미리 배우지 않게
+    });
+    $('#titleLogOn').addEventListener('change', (e) => { state.settings.titleLog = e.target.checked; save('settings'); });
+    $('#titleLogShow').addEventListener('click', () => api.coolTitleLogShow());
+    $('#titleLogClear').addEventListener('click', async (e) => { // 잘못 누르지 않게 두 번 눌러야 지움
+      const b = e.currentTarget;
+      if (b.dataset.sure) { delete b.dataset.sure; b.textContent = '지우기'; await api.coolTitleLogClear(); fillSettings(); return; }
+      b.dataset.sure = '1'; b.textContent = '정말 지우기';
+      setTimeout(() => { delete b.dataset.sure; b.textContent = '지우기'; }, 4000);
     });
     $('#titleSample').addEventListener('click', async (e) => {
       const b = e.currentTarget, say = $('#titleSampleSay');
@@ -543,6 +556,8 @@
     $('#dueLearned').textContent = n ? `${n}번 고쳐 주심${top.length ? ` · 중요하게 본 말: ${top.join(', ')}` : ''}` : '아직 없음 (📅로 날짜를 고치면 배워요)';
     const tm = state.titleModel;
     $('#titleLearned').textContent = tm?.n ? `${tm.n}번 고쳐 주심` : '아직 없음 (추천한 제목을 고치면 배워요)';
+    $('#titleLogOn').checked = state.settings.titleLog !== false;
+    api.coolTitleLog?.().then((s) => { $('#titleLogSay').textContent = s.n ? `${s.n}개 모음 · 직접 고치거나 적은 것 ${s.edited}개` : '아직 없음'; }).catch(() => {});
     const em = state.eventModel;
     $('#eventLearned').textContent = em?.n ? `${em.n}번 고쳐 주심${em.places.length ? ` · 기억한 장소: ${em.places.slice(0, 5).join(', ')}${em.places.length > 5 ? ` 외 ${em.places.length - 5}곳` : ''}` : ''}` : '아직 없음 (일정의 날짜·시간·장소를 고치면 배워요)';
   }

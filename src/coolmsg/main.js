@@ -1,12 +1,13 @@
 // 쿨메신저 → 할 일: 메인 프로세스 쪽 (IPC, 전역 단축키, 빠른 추가 창, 새 쪽지 확인)
 // main.js 에서 require('./coolmsg/main').init({ getWin, getData, saveData }) 한 줄로 붙입니다.
-const { BrowserWindow, ipcMain, globalShortcut, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, globalShortcut, screen, shell } = require('electron');
 const path = require('path');
 const reader = require('./reader');
 const dbCopy = require('./db-copy');
 const { captureText } = require('./capture');
 const notify = require('./notify');
 const sample = require('./title-sample');
+const titleLog = require('./title-log');
 
 const DEFAULT_HOTKEY = 'Control+Alt+T';
 const POLL_MS = 15 * 1000; // 파일이 바뀌었는지만 보고, 바뀌었을 때만 읽음
@@ -39,9 +40,17 @@ function init({ getWin, getData, saveData }) {
     quickWin.on('blur', () => { /* 다른 창을 눌러도 바로 닫지 않음: 원문을 다시 보며 고칠 수 있게 */ });
     quickWin.on('closed', () => { quickWin = null; });
   }
+  // 쪽지와 정한 제목 기록 (title-log.js): 할 일을 지워도 남게 따로 모음. 이 PC 안에서만
+  let tlog = null;
+  const titles = () => { if (!tlog) { tlog = titleLog.create(app.getPath('userData')); tlog.backfill(getData().checklist); } return tlog; };
+  ipcMain.handle('coolmsg:titleLog', () => { const s = titles().stat(); return { n: s.n, edited: s.edited }; });
+  ipcMain.handle('coolmsg:titleLogClear', () => titles().clear());
+  ipcMain.handle('coolmsg:titleLogShow', () => { shell.showItemInFolder(titles().file); return true; });
   ipcMain.handle('quick:submit', (_e, item) => {
     const win = getWin();
-    if (win && item && typeof item.text === 'string' && item.text.trim()) win.webContents.send('todo:add', item);
+    const ok = win && item && typeof item.text === 'string' && item.text.trim();
+    if (ok) win.webContents.send('todo:add', item);
+    if (ok && item.kind !== 'event' && item.msgKey && item.learn?.t && settings().titleLog !== false) titles().add({ t: item.learn.t, c: item.text, s: item.sug, k: item.msgKey });
     if (quickWin && !quickWin.isDestroyed()) quickWin.close();
   });
   ipcMain.handle('quick:close', () => { if (quickWin && !quickWin.isDestroyed()) quickWin.close(); });
