@@ -8,6 +8,7 @@
 // - 품의는 미리 적지 않아도 다음 단계가 나옵니다(pumui.js). 나온 뒤에는 앞의 일에 pumUsed 가 남아 두 번 나오지 않습니다.
 // - 체크는 오늘 화면·할 일·달력·폰 어디서든 할 수 있어서, 목록을 그릴 때마다(renderer.js renderList) settle 로 맞춥니다.
 (function (root) {
+  const tag = () => (typeof module !== 'undefined' && module.exports ? require('../todo-tag') : root.TodoTag);
   const pumui = () => (typeof module !== 'undefined' && module.exports ? require('./pumui') : root.Pumui);
   const pad = (n) => String(n).padStart(2, '0');
   const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -30,7 +31,7 @@
   }
   function make(list, parent, text, due, now = new Date()) {
     const t = now.getTime();
-    return { id: nextId(list, parent.id), text: line(text).slice(0, 300), done: false, ...(due ? { due } : {}), prev: parent.id, at: t, ord: t };
+    return { id: nextId(list, parent.id), text: tag().add(line(text).slice(0, 290)), done: false, ...(due ? { due } : {}), prev: parent.id, at: t, ord: t };
   }
   const childrenOf = (list, id) => list.filter((x) => x.prev === id);
   const parentOf = (list, x) => (x.prev == null ? null : list.find((p) => p.id === x.prev && p !== x) || null);
@@ -54,7 +55,7 @@
         if (p.nextSug) child.sug = p.nextSug;
         if (p.nextPlan?.length) child.plan = p.nextPlan;
         out = [...out, child];
-        p.nextUsed = p.next; delete p.next;
+        p.nextUsed = child.text; delete p.next;
         changed = true;
       } else if (p.done) {
         const step = pumStep(out, p, now);
@@ -136,7 +137,7 @@
       const { pick, shown = [] } = x.sug;
       const kind = (t) => shown.find((s) => s.t === t)?.w || '추천';
       const rest = shown.filter((s) => s.t !== pick).map((s) => `${line(s.t)}[${s.w}]`).join(', ');
-      const how = !pick ? `직접 적음 "${line(x.text)}"` : line(x.text) === line(pick) ? `추천을 고름 "${line(pick)}"[${kind(pick)}]` : `추천을 고쳐 넣음 "${line(pick)}"[${kind(pick)}] → "${line(x.text)}"`;
+      const how = !pick ? `직접 적음 "${line(x.text)}"` : tag().strip(line(x.text)) === tag().strip(line(pick)) ? `추천을 고름 "${line(pick)}"[${kind(pick)}]` : `추천을 고쳐 넣음 "${line(pick)}"[${kind(pick)}] → "${line(x.text)}"`;
       out.push(`- "${line(p.text)}" 다음: ${how}. ${rest ? `안 고른 추천: ${rest}` : pick ? '다른 추천 없음' : '추천 없었음'}`);
     }
     return out;

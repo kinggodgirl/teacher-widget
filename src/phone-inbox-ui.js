@@ -12,7 +12,7 @@
     for (const { op } of files) {
       if (op.op === 'add') {
         if (state.checklist.some((x) => x.id === op.id)) continue; // 이미 받음
-        state.checklist.push({ id: op.id, text: op.text, done: false, gtd: 'in', ...(op.due ? { due: op.due } : {}), via: 'phone' });
+        state.checklist.push({ id: op.id, text: TodoTag.add(op.text), done: false, gtd: 'in', ...(op.due ? { due: op.due } : {}), via: 'phone' });
         changed = true;
       } else if (op.op === 'done') {
         const it = state.checklist.find((x) => x.id === op.id);
