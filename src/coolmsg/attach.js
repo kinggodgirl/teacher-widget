@@ -163,6 +163,16 @@ function init({ getWin, getData, saveData }) {
     }
     return r;
   }
+  // 아직 없는 첨부를 모두 받아 둠 (새 쪽지가 왔을 때 auto-get.js 가 부름)
+  async function prefetch(key) {
+    const r = reader.readOne(key, { customDir: memoDir() });
+    if (!r.ok) return r;
+    for (let i = 0; i < r.files.length; i++) {
+      const got = fileOf(key, i).missing ? await ensureFile(key, i) : { path: true };
+      if (!got.path) return { ok: false, error: got.error };
+    }
+    return { ok: true };
+  }
   // 받아서(이미 있으면 그대로) 업무 폴더 바로 아래에 정리한 이름으로 복사. move 면 옮김(학생 개인정보)
   // folder(칸별 글)가 있으면 그 이름의 폴더를 만들어 그 안에 넣음 (첨부가 여러 개인 쪽지. 화면이 하나씩 차례로 부름)
   // roleDir 은 지금 있는 업무 폴더 이름일 때만 받음 (화면이 임의의 자리에 쓸 수 없게)
@@ -350,7 +360,7 @@ ${d.files.length ? `<div class="files">${files}<a class="f dir" href="twfile:dir
     return { ok: true };
   });
 
-  return { keepMonth };
+  return { keepMonth, prefetch };
 }
 
 module.exports = { init, sanitize, frameDoc, recvDirCandidates };

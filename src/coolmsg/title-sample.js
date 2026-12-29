@@ -102,4 +102,4 @@ function make(messages, { names = [], todos = [], model = null, count = COUNT } 
   };
 }
 
-module.exports = { make, _masker: masker };
+module.exports = { make, findNames, _masker: masker };

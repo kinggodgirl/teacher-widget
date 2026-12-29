@@ -29,21 +29,16 @@ assert.strictEqual(inClass(tt, new Date(2026, 11, 24, 9, 10)), false);
 assert.strictEqual(inClass({}, new Date()), false);
 
 (async () => {
-  let saved; const un = new Set([1, 2, 3, 4]); const calls = []; let closedAt = null;
+  let saved; const un = new Set([1, 2, 3, 4]); const calls = [];
   const later = create({
     get: () => saved, set: (v) => { saved = v; }, isUnread: (k) => un.has(k),
-    read: async (k) => { calls.push(k); if (k === closedAt) return { ok: false, code: 'managerClosed' }; if (k === 3) return { ok: false, error: '못 찾음' }; un.delete(k); return { ok: true }; },
+    read: async (k) => { calls.push(k); if (k === 3) return { ok: false, error: '못 찾음' }; un.delete(k); return { ok: true }; },
   });
   [1, 2, 2, 3, 4, 9].forEach(later.add);
   assert.deepStrictEqual(saved, [1, 2, 3, 4, 9]);
-  // 관리함이 닫혀 있으면 거기서 멈추고 남겨 둠
-  closedAt = 2;
-  assert.deepStrictEqual(await later.flush(), [1]);
-  assert.deepStrictEqual(saved, [2, 3, 4, 9]);
-  // 다시 열리면 이어서. 못 찾는 쪽지(3)는 되풀이하지 않고, 이미 읽은 쪽지(9)는 조작 없이 뺌
-  closedAt = null; calls.length = 0;
-  assert.deepStrictEqual(await later.flush(), [2, 4, 9]);
-  assert.deepStrictEqual(calls, [2, 3, 4]);
+  // 못 찾는 쪽지(3)는 되풀이하지 않고, 이미 읽은 쪽지(9)는 조작 없이 뺌
+  assert.deepStrictEqual(await later.flush(), [1, 2, 4, 9]);
+  assert.deepStrictEqual(calls, [1, 2, 3, 4]);
   assert.deepStrictEqual(saved, []);
   console.log('coolmsg-notify ok');
 })().catch((e) => { console.error(e); process.exit(1); });

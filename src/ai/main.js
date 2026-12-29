@@ -1,0 +1,59 @@
+// 클로드에게 묻기 (메인 프로세스): 쪽지 정리·답 추천·다듬기. 단추를 누를 때만 부르고, 그 쪽지의 글만 이름을 가려서 보냅니다.
+// 첨부와 보낸 사람은 보내지 않습니다. 답 추천은 말투를 닮게 하려고 전에 보낸 짧은 답장 몇 개를 함께 보냅니다.
+const path = require('path');
+const fs = require('fs');
+const claude = require('./claude');
+const T = require('./tasks');
+const mask = require('./mask');
+const reader = require('../coolmsg/reader');
+
+function init({ ipcMain, app, getData }) {
+  const customDir = () => (getData().settings || {}).coolmsgDir || undefined;
+  const cwd = () => { const d = path.join(app.getPath('userData'), 'claude-empty'); fs.mkdirSync(d, { recursive: true }); return d; }; // 다른 폴더의 CLAUDE.md 를 읽지 않게
+  let known = null; // { at, names }. 쪽지 전체를 읽는 일이라 하루에 몇 번만
+  function names() {
+    if (known && Date.now() - known.at < 6 * 3600e3) return known.names;
+    const r = reader.everything({ customDir: customDir() });
+    if (!r.ok) return null;
+    known = { at: Date.now(), names: [...r.names, (getData().settings || {}).teacherName].filter(Boolean) };
+    return known.names;
+  }
+  let busy = false;
+  // work(names) → { task, input, done(답) }
+  async function go(work) {
+    if (busy) return { ok: false, error: '앞에 부탁한 일을 하는 중이에요. 끝난 뒤 다시 눌러 주세요.' };
+    busy = true;
+    try {
+      const list = names();
+      if (!list) return { ok: false, error: '가릴 이름을 쿨메신저에서 읽지 못해서 보내지 않았어요. 잠시 뒤 다시 눌러 주세요.' };
+      const w = work(list);
+      const r = await claude.ask(w.task, w.input, { cwd: cwd() });
+      return r.ok ? { ok: true, ...w.done(r.value) } : r;
+    } catch (e) {
+      console.error('클로드에게 묻지 못함:', e.message);
+      return { ok: false, error: '클로드에게 묻지 못했어요. 다시 눌러 주세요.' };
+    } finally { busy = false; }
+  }
+  const textOf = (m) => `${m.title || ''}\n${m.full || m.text || ''}`;
+  ipcMain.handle('ai:tidy', (_e, m) => go((list) => {
+    const k = mask.create([...list, m.sender], [textOf(m)]);
+    return { task: T.TIDY, input: T.tidyInput(m, k.hide), done: (v) => T.cleanTidy(v, k.show) };
+  }));
+  ipcMain.handle('ai:reply', (_e, m) => go((list) => {
+    const sent = reader.readSent({ customDir: customDir(), limit: 200 });
+    const past = T.pastReplies(sent.ok ? sent.messages : [], m.sender);
+    const k = mask.create([...list, m.sender], [textOf(m), ...past]);
+    return { task: T.REPLY, input: T.replyInput(m, past, k.hide), done: (v) => ({ replies: T.cleanReplies(v, k.show) }) };
+  }));
+  ipcMain.handle('ai:polish', (_e, text) => go((list) => {
+    const k = mask.create(list, [text]);
+    const before = k.hide(text);
+    return { task: T.POLISH, input: T.polishInput(text, k.hide), done: (v) => {
+      const c = T.changed(before, v.text);
+      return { text: k.show(v.text).trim(), gone: c.gone.map(k.show), added: c.added.map(k.show) };
+    } };
+  }));
+  ipcMain.handle('ai:status', () => claude.status({ cwd: cwd() }));
+  return { names };
+}
+module.exports = { init };

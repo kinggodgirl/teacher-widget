@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, dialog, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, dialog, clipboard, shell } = require('electron');
 const { importTimetable, writeTemplate, pickBestGrid } = require('./timetable-import');
 const path = require('path');
 const fs = require('fs');
@@ -32,6 +32,13 @@ let data = {};
 
 // 쿨메신저 → 할 일 (src/coolmsg/)
 const coolmsg = require('./coolmsg/main').init({ getWin: () => win, getData: () => data, saveData });
+
+// 클로드에게 묻기와 주간 업무 기록 (src/ai/)
+const ai = require('./ai/main').init({ ipcMain, app, getData: () => data });
+const record = require('./ai/record').init({
+  ipcMain, app, shell, getData: () => data, roots: require('./phone-sync').oneDriveRoots,
+  blank: (texts) => { const names = ai.names(); return names && require('./ai/mask').create(names, texts).blank; },
+});
 
 // 어디서든 단축키로 오늘 날짜(YYMMDD) 넣기
 const dateKey = require('./date-key').init({ ipcMain, getData: () => data, saveData });
@@ -276,8 +283,9 @@ if (!app.requestSingleInstanceLock()) {
     comci.startAuto();
     phone.start();
     pcSync.start();
+    record.start();
   });
   app.on('window-all-closed', (e) => e.preventDefault?.());
-  app.on('will-quit', () => { coolmsg.stop(); store.flush(); });
+  app.on('will-quit', () => { record.tick(); coolmsg.stop(); store.flush(); });
 }
 module.exports = { comci }; // 테스트용

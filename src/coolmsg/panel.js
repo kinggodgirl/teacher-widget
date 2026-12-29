@@ -53,7 +53,7 @@
       if (todo.due) teach(todo.src, todo.due); // 빠른 추가 창에서 날짜를 고쳤으면 여기서 배움
       teachTitle(todo);
     }
-    todo.text = TodoTag.add(todo.text, { msg: !!item.msgKey }); // 제목을 배운 뒤에 붙여, 추천하는 제목에 앞머리가 섞이지 않게
+    todo.text = TodoTag.add(todo.text, { msg: !!item.msgKey, ai: item.ai || null }); // 제목을 배운 뒤에 붙여, 추천하는 제목에 앞머리가 섞이지 않게
     state.checklist.push(todo);
     save('checklist');
     if (item.msgKey) {
@@ -359,6 +359,9 @@
     wrap.addEventListener('click', (e) => { if (e.target === wrap) closeDetail(); });
     document.body.append(wrap);
     close.focus();
+    window.CoolAi?.detail(box, m, opts.fromTodo ? null : (kind, ai) => { // 클로드가 정리한 것으로 추가 창 채우기 (ai/ai-ui.js)
+      closeDetail(); api.coolQuick({ key: m.key, title: m.title, text: m.text, full: m.full, sender: m.sender, date: m.date, dueModel: state.dueModel, kind, ai });
+    });
     window.CoolRich?.enhance(box, m); // 쿨메신저 원래 모양·첨부 열기 (rich.js)
     window.CoolReply?.enhance(box, m, opts); // 쿨메신저 읽음·답장 (reply.js)
   }
@@ -493,6 +496,8 @@
       <p class="cool-help">파일 이름을 적을 때처럼 커서가 있는 자리에 오늘 날짜(예: 261224)를 넣어요.</p>
       <label class="row"><input type="checkbox" id="coolWatch"> 새 쪽지가 오면 쪽지 탭에 표시</label>
       <label class="row"><input type="checkbox" id="coolNotify"> 새 쪽지가 오면 화면 오른쪽 아래에 팝업 띄우기 (수업 시간에는 개수만)</label>
+      <label class="row"><input type="checkbox" id="coolAutoGet"> 새 쪽지의 첨부파일 미리 받기</label>
+      <p class="cool-help">손을 멈춘 때 받고, 수업 시간에는 받지 않아요. 미리 받은 쪽지는 보낸 분께 읽음으로 보일 수 있어요. 위젯에서는 열어 볼 때까지 안 읽음으로 남아요.</p>
       <label class="row"><input type="checkbox" id="coolMonthDir"> 받은 파일을 달마다 새 폴더에 저장 (9_쿨메세지 아래 이번 달 폴더)</label>
       <label class="row">쪽지 폴더 <input id="coolDir" class="field" style="flex:1;width:auto;padding:4px 8px" placeholder="비워 두면 자동으로 찾아요"></label>
       <div class="row">마감일 배운 것 <span id="dueLearned" class="cool-help"></span>
@@ -501,6 +506,11 @@
         <button id="eventReset" class="link" title="배운 것을 지우고 처음 규칙으로">처음으로</button></div>
       <div class="row">제목 배운 것 <span id="titleLearned" class="cool-help"></span>
         <button id="titleReset" class="link" title="배운 것을 지우고 처음 규칙으로">처음으로</button></div>
+      <label class="row"><input type="checkbox" id="titleLogOn"> 쪽지와 정한 제목 기록하기</label>
+      <div class="row">제목 기록 <span id="titleLogSay" class="cool-help"></span>
+        <button id="titleLogShow" class="link" title="기록 파일이 있는 폴더 열기">파일 보기</button>
+        <button id="titleLogClear" class="link">지우기</button></div>
+      <p class="cool-help">쪽지로 할 일을 만들 때마다 쪽지 글과 정한 제목을 이 PC에만 모아 둬요. 할 일을 지워도 남고, 위젯이 보내지는 않아요. 많이 모이면 제목 추천을 실제 사례로 가르칠 수 있어요.</p>
       <div class="row">제목 규칙 다듬기 <button id="titleSample" class="small">가린 글 만들기</button></div>
       <p class="cool-help" id="titleSampleSay">지난 쪽지에서 이름과 숫자, 드문 말을 가린 글을 만들어 보여 줘요. 위젯이 보내지는 않아요.</p>`;
     if (anchor) anchor.before(sec); else $('#settings').prepend(sec);
@@ -508,6 +518,7 @@
     bindHotkey($('#dateHotkey'), $('#dateHotkeyOff'), { get: api.dateGetHotkey, set: api.dateSetHotkey, name: 'dateHotkey' });
     $('#coolWatch').addEventListener('change', (e) => { state.settings.coolmsgWatch = e.target.checked; save('settings'); if (!e.target.checked) setFresh(0); });
     $('#coolNotify').addEventListener('change', (e) => { state.settings.coolmsgNotify = e.target.checked; save('settings'); });
+    $('#coolAutoGet').addEventListener('change', (e) => { state.settings.coolmsgAutoGet = e.target.checked; save('settings'); });
     $('#coolMonthDir').addEventListener('change', (e) => { state.settings.coolmsgMonthDir = e.target.checked; save('settings'); });
     $('#dueReset').addEventListener('click', () => {
       if (!state.dueModel) return;
@@ -519,6 +530,14 @@
     });
     $('#titleReset').addEventListener('click', () => {
       state.titleModel = { n: 0, boot: 1 }; save('titleModel'); fillSettings(); // boot: 지운 뒤 다시 미리 배우지 않게
+    });
+    $('#titleLogOn').addEventListener('change', (e) => { state.settings.titleLog = e.target.checked; save('settings'); });
+    $('#titleLogShow').addEventListener('click', () => api.coolTitleLogShow());
+    $('#titleLogClear').addEventListener('click', async (e) => { // 잘못 누르지 않게 두 번 눌러야 지움
+      const b = e.currentTarget;
+      if (b.dataset.sure) { delete b.dataset.sure; b.textContent = '지우기'; await api.coolTitleLogClear(); fillSettings(); return; }
+      b.dataset.sure = '1'; b.textContent = '정말 지우기';
+      setTimeout(() => { delete b.dataset.sure; b.textContent = '지우기'; }, 4000);
     });
     $('#titleSample').addEventListener('click', async (e) => {
       const b = e.currentTarget, say = $('#titleSampleSay');
@@ -536,6 +555,7 @@
   }
   function fillSettings() {
     $('#coolWatch').checked = state.settings.coolmsgWatch !== false;
+    $('#coolAutoGet').checked = state.settings.coolmsgAutoGet !== false;
     $('#coolMonthDir').checked = state.settings.coolmsgMonthDir !== false;
     $('#coolNotify').checked = state.settings.coolmsgNotify !== false;
     $('#coolDir').value = state.settings.coolmsgDir || '';
@@ -544,6 +564,8 @@
     $('#dueLearned').textContent = n ? `${n}번 고쳐 주심${top.length ? ` · 중요하게 본 말: ${top.join(', ')}` : ''}` : '아직 없음 (📅로 날짜를 고치면 배워요)';
     const tm = state.titleModel;
     $('#titleLearned').textContent = tm?.n ? `${tm.n}번 고쳐 주심` : '아직 없음 (추천한 제목을 고치면 배워요)';
+    $('#titleLogOn').checked = state.settings.titleLog !== false;
+    api.coolTitleLog?.().then((s) => { $('#titleLogSay').textContent = s.n ? `${s.n}개 모음 · 직접 고치거나 적은 것 ${s.edited}개` : '아직 없음'; }).catch(() => {});
     const em = state.eventModel;
     $('#eventLearned').textContent = em?.n ? `${em.n}번 고쳐 주심${em.places.length ? ` · 기억한 장소: ${em.places.slice(0, 5).join(', ')}${em.places.length > 5 ? ` 외 ${em.places.length - 5}곳` : ''}` : ''}` : '아직 없음 (일정의 날짜·시간·장소를 고치면 배워요)';
   }

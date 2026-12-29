@@ -16,6 +16,13 @@ for (const [t, want] of [
 assert.strictEqual(T.add('안전 연수 안내', { msg: true }), '안전 연수 안내');
 assert.strictEqual(T.add('학생들에게 방학 일정 안내', { msg: true }), '[안내] 학생들에게 방학 일정 안내');
 assert.strictEqual(T.add('교직원 회의 안내', { msg: true }), '[회의] 교직원 회의 안내');
+// 클로드가 고른 앞머리: 제목이 그대로면 그것(없음이면 안 붙임), 고쳤으면 글에서 다시 찾고 못 찾으면 클로드 것
+for (const [t, ai, want] of [
+  ['자료 제출', { tag: '회의', title: '자료 제출' }, '[회의] 자료 제출'], ['학부모 상담', { tag: '', title: '학부모 상담' }, '학부모 상담'],
+  ['간식 품의', { tag: '회의', title: '자료 제출' }, '[품의] 간식'], ['자료 두 부 제출', { tag: '회의', title: '자료 제출' }, '[회의] 자료 두 부 제출'],
+  ['자료 제출', { tag: '이상한 것', title: '자료 제출' }, '자료 제출'], ['간식 구입', { tag: '품의', title: '간식 구입' }, '[품의] 간식 구입'],
+]) assert.strictEqual(T.add(t, { msg: true, ai }), want, t);
+assert.deepStrictEqual(require('../src/ai/tasks').TAGS, T.TAGS);
 // 두 번 붙지 않고, 떼면 돌아옴. 다른 [ ] 는 떼지 않음
 assert.strictEqual(T.add(T.add('학부모 상담')), '[상담] 학부모 상담');
 assert.strictEqual(T.strip('[상담] 학부모 상담'), '학부모 상담');

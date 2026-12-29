@@ -1,5 +1,6 @@
 // 할 일 앞머리: 제목을 보고 [품의]·[공문]·[평가]·[안내]·[신청서]·[상담]·[회의] 를 붙임 (화면 없이 계산만. 사용자 확정, 2026-12-29)
 // - 할 일을 새로 넣을 때 한 번만 붙입니다. 나중에 지우거나 고치면 그대로 두고, 이미 있던 할 일도 건드리지 않습니다.
+// - 쪽지를 클로드로 정리해서 넣은 일은 클로드가 고른 앞머리를 씁니다. 안 썼거나 못 썼으면 아래 규칙으로.
 // - 맞는 말이 없거나 이미 [ ] 로 시작하면 그대로 둡니다. 말을 바꾸려면 RULES 만 고치면 됩니다.
 (function (root) {
   const pumui = () => (typeof module === 'object' && module.exports ? require('./flow/pumui') : root.Pumui);
@@ -24,10 +25,13 @@
     return hit ? hit[0] : (msg ? TELL : TELL_MINE).test(text) ? '안내' : '';
   }
   // msg: 쪽지로 만든 할 일
-  function add(text, { msg = false } = {}) {
+  // ai: 클로드가 쪽지를 정리하며 고른 { tag, title }. tag 가 ''면 맞는 것이 없다고 본 것이라 규칙으로도 붙이지 않음.
+  //     그 제목을 사용자가 고쳤으면 고친 글에서 다시 찾고, 못 찾을 때만 클로드가 고른 것을 씀
+  function add(text, { msg = false, ai = null } = {}) {
     const s = String(text || '').trim();
     if (!s || s.startsWith('[')) return s;
-    const tag = find(s, msg);
+    const picked = TAGS.includes(ai?.tag) ? ai.tag : '';
+    const tag = ai && s === String(ai.title || '').trim() ? picked : find(s, msg) || picked;
     if (!tag) return s;
     // '간식 품의' → '[품의] 간식'. 다른 앞머리는 적은 글을 그대로 둠
     const rest = tag === '품의' ? s.replace(/품의(?:서(?![가-힣]))?\s*:?/, ' ').replace(/\s+/g, ' ').trim() : s;
