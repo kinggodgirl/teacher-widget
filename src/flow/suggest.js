@@ -140,7 +140,7 @@
     return out;
   }
 
-  const api = { suggest, similar, squash, noWhen, VERB, _actions: actions }; // 뒤의 것들은 coolmsg/title-suggest.js 도 씀
+  const api = { suggest, msgBody, similar, squash, noWhen, VERB, _actions: actions }; // 뒤의 것들은 coolmsg/title-suggest.js 도 씀
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.FlowSuggest = api;
 })(typeof window !== 'undefined' ? window : globalThis);

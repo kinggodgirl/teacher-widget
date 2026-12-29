@@ -53,3 +53,34 @@ test('업무 기록: 미룬 마감을 적고 담임 일과 보낸 사람은 뺀�
   for (const w of ['비밀', '김가람', '박나래', '본문글']) assert.ok(!t.includes(w), w);
   assert.deepEqual(R.diff(R.snap(a), a.map((x) => ({ ...x, hr: x.id === 1 || x.hr })), now), []);
 });
+test('밀린 쪽지 정리: 번호대로 잇고, 없는 번호·겹친 번호는 버리고, 이름은 되돌린다', () => {
+  const ms = [{ key: 71, title: '점검표', text: '김가람 선생님 내일까지 제출 부탁드립니다', date: '2026-12-28' }, { key: 72, title: '문의', text: '몇 명인가요?' }, { key: 73, title: '알림', text: '급식 변경' }];
+  const k = mask.create(['김가람'], ms.map((m) => m.text));
+  const input = T.batchInput(ms, k.hide);
+  assert.ok(!input.includes('가람')); assert.match(input, /번호="3"/);
+  const due = `${new Date().getFullYear()}-12-29`;
+  const x = (n, o) => ({ n, kind: 'read', line: '줄', title: '제목', tag: '공문', due: '', meet: false, ...o });
+  const out = T.cleanBatch({ items: [x(1, { kind: 'todo', line: '[이름1]에게 제출', due }), x(1), x(9), x(0), x(3)] }, ms, k.show);
+  assert.deepEqual(out, [
+    { key: 71, kind: 'todo', line: '김가람에게 제출', title: '제목', tag: '공문', due, meet: false },
+    { key: 73, kind: 'read', line: '줄', title: '', tag: '', due: '', meet: false }]);
+});
+test('민감해 보이는 쪽지는 처음에 고르지 않고, 20개까지만 고른다', () => {
+  const B = require('../src/ai/batch');
+  const ms = Array.from({ length: 25 }, (_, i) => ({ key: i, title: i === 0 ? '학생 상담 내용' : '알림', text: i === 1 ? '학교 폭력 사안' : '글' }));
+  const s = B.first(ms);
+  assert.equal(s.size, 20); assert.ok(!s.has(0) && !s.has(1) && s.has(2) && s.has(21) && !s.has(22));
+});
+test('다음 할 일: 지금 일과 이미 적은 일은 빼고 순서대로 세 개까지', () => {
+  const t = { text: '동의서 걷기', before: ['동의서 배부'], after: [], body: '김가람 담당', date: '' };
+  const k = mask.create(['김가람'], [t.body]);
+  assert.ok(!T.nextInput(t, k.hide).includes('가람'));
+  const s = (text, due = '') => ({ text, due });
+  assert.deepEqual(T.cleanNext({ steps: [s('동의서  걷기'), s('동의서 배부'), s('명단 정리', '2000-01-01'), s('[이름1]께 제출'), s('ㄱ'), s('ㄴ')] }, t, k.show),
+    [{ text: '명단 정리' }, { text: '김가람께 제출' }, { text: 'ㄱ' }]);
+});
+test('클로드가 제안한 나머지 순서는 나온 할 일로 따라간다', () => {
+  const F = require('../src/flow/flow');
+  const p = { id: 1, text: '걷기', done: true, next: '정리', nextPlan: [{ text: '제출' }] };
+  assert.deepEqual(F.settle([p]).list[1].plan, [{ text: '제출' }]);
+});
