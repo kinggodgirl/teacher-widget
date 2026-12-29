@@ -1,7 +1,7 @@
 /* 쿨메신저 쪽지 분류 (sort.js) */
-.cs-views { display: flex; gap: 3px; margin-bottom: 6px; flex-wrap: wrap; }
-.cs-views button { flex: 1; letter-spacing: -.4px; padding: 0 3px; font-size: var(--fs-sm, 13px); white-space: nowrap; }
-.cs-views button i { font-style: normal; font-size: var(--fs-cap, 12px); opacity: .9; }
+.cs-views { display: flex; gap: 2px; margin-bottom: 6px; flex-wrap: wrap; }
+.cs-views button { flex: 1; letter-spacing: -.5px; padding: 0 1px; font-size: 12.5px; white-space: nowrap; }
+.cs-views button i { font-style: normal; font-size: 11px; opacity: .9; }
 .cs-views button.on { background: var(--on); border-color: var(--on); font-weight: 700; color: var(--on-text); }
 
 .cm-acts { position: absolute; top: 5px; right: 6px; display: flex; gap: 3px; }
