@@ -84,3 +84,38 @@ test('클로드가 제안한 나머지 순서는 나온 할 일로 따라간다'
   const p = { id: 1, text: '걷기', done: true, next: '정리', nextPlan: [{ text: '제출' }] };
   assert.deepEqual(F.settle([p]).list[1].plan, [{ text: '제출' }]);
 });
+
+const A = require('../src/ai/agy');
+const Who = require('../src/ai/who');
+const fs = require('fs'), os = require('os'), path = require('path');
+test('AI 고르기: 기본은 클로드, 안티그래비티는 표시해야 보낸다', () => {
+  assert.equal(Who.of({}).key, 'claude'); assert.equal(Who.of({ aiWho: '엉뚱' }).key, 'claude');
+  assert.equal(Who.ready({}), true);
+  assert.equal(Who.ready({ aiWho: 'agy' }), false); assert.equal(Who.ready({ aiWho: 'agy', aiAgyOk: true }), true);
+});
+test('안티그래비티 답 읽기: 정상, 로그인, 사용량, 옛 판', () => {
+  const say = (o, x) => A.readAnswer({ out: `${JSON.stringify({ event: 'init', init: {} })}\n${JSON.stringify({ event: 'result', result: o })}\n`, err: '', ...x });
+  assert.deepEqual(say({ status: 'SUCCESS', structured_output: { a: 1 } }), { ok: true, value: { a: 1 } });
+  assert.equal(say({ status: 'SUCCESS', response: '글' }).ok, false);
+  assert.equal(say({ status: 'ERROR', error: 'authentication required' }).need, 'login');
+  assert.match(say({ status: 'ERROR', error: { message: 'RESOURCE_EXHAUSTED' } }).error, /사용량/);
+  assert.equal(A.readAnswer({ out: '', err: 'flags provided but not defined: --settings\nflag provided but not defined: -settings', code: 2 }).need, 'update');
+  assert.equal(A.readAnswer({ missing: true }).need, 'install');
+  assert.deepEqual(A.cleanEnv({ GEMINI_API_KEY: 'x', GOOGLE_APPLICATION_CREDENTIALS: 'x', PATH: 'p' }), { PATH: 'p' });
+});
+test('안티그래비티 부르기: 글은 표준 입력으로만, 도구는 모두 거부', { skip: process.platform === 'win32' }, async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-'));
+  const exe = path.join(d, 'agy');
+  fs.writeFileSync(exe, `#!${process.execPath}
+const fs = require('fs'), a = process.argv.slice(2), v = (k) => a[a.indexOf(k) + 1];
+if (a[0] === 'login') process.exit(1);
+const got = JSON.parse(fs.readFileSync(0, 'utf8'));
+console.log(JSON.stringify({ event: 'result', result: { status: 'SUCCESS', structured_output: { args: a.join(' '), text: got.message.content, deny: JSON.parse(fs.readFileSync(v('--settings'))).permissions.deny, schema: JSON.parse(fs.readFileSync(v('--json-schema'))) } } }));`, { mode: 0o755 });
+  const r = await A.ask(T.POLISH, '비밀글', { cwd: d, files: d, exe });
+  assert.equal(r.ok, true, r.error);
+  assert.ok(r.value.text.endsWith('비밀글')); assert.ok(!r.value.args.includes('비밀글'));
+  assert.deepEqual(r.value.schema, T.POLISH.schema);
+  for (const t of ['read_file(*)', 'write_file(*)', 'command(*)', 'read_url(*)', 'mcp(*)']) assert.ok(r.value.deny.includes(t), t);
+  assert.equal((await A.status({ cwd: d, exe })).need, 'login');
+  fs.rmSync(d, { recursive: true });
+});

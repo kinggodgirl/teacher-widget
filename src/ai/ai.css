@@ -1,4 +1,4 @@
-/* 클로드 단추: 쪽지 정리·답 추천·다듬기 (ai/ai-ui.js) */
+/* AI 단추: 쪽지 정리·답 추천·다듬기 (ai/ai-ui.js) */
 .ai-tidy { font-size: 13px; border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; margin-top: 8px; max-height: 40%; overflow: auto; flex: none; }
 .ai-tidy[hidden], .ai-out[hidden] { display: none; }
 .ai-tidy ul { margin: 0; padding-left: 16px; }
