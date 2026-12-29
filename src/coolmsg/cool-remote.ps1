@@ -4,11 +4,11 @@
 #   메시지 관리함 '#32770' 제목 '메시지 관리함' 또는 'N개의 안읽은 메시지', 쪽지 목록 SysListView32 3195,
 #     행의 MSAA 설명(accDescription)에 받은 시각이 들어 있음, 열린 쪽지 제목 Edit 4362, 회신 단추 3314,
 #     받은 쪽지함 전체로 바꾸기 4338→4337, 잠기면 '잠금풀기' 창
-#   관리함이 닫혀 있다가 열리면 맨 위 안 읽은 쪽지를 저절로 엶(읽음 처리) → 다른 안 읽은 쪽지가 있으면 열지 않음
+#   관리함이 닫혀 있다가 열리면 맨 위 안 읽은 쪽지를 저절로 엶(읽음 처리). 위젯은 읽음을 따로 기억하므로(seen.js) 그대로 엶
 #   답장창 '#32770' 제목 '메시지 전송', 본문은 내장 브라우저(Chrome_RenderWidgetHostHWND), 보내기 3249(send 가 참일 때만, 받는 사람·본문을 확인한 뒤 한 번 누름)
 #   첨부 칸(2026-12-22 확인): 관리함 안 #32770 바로 아래 'Afx:…' 칸, 글자 '이름 (12 KB)'. 두 번 누름 신호로 받기 시작(한 번은 반응 없음)
 #     받기 창 제목 '파일 다운로드 중'→'파일 다운로드 완료'(저절로 닫힘), 같은 이름이 있으면 '같은 이름을 가진 파일이 이미…' 창(3379 받기취소)
-# 인자: base64(UTF-8 JSON) { action:'read'|'reply'|'download', recvAt:'YYYY/MM/DD hh:mm:ss', title, text, othersUnread, newest, file, size, fileCount, alsoDirs, send, sender, senderId }
+# 인자: base64(UTF-8 JSON) { action:'read'|'reply'|'download', recvAt:'YYYY/MM/DD hh:mm:ss', title, text, file, size, fileCount, alsoDirs, send, sender, senderId }
 # 결과: 마지막 줄에 JSON 한 줄 { ok, error?, code?, pasted?, why?, sent? }  sent: true 보냄 / 'unknown' 눌렀지만 확인 안 됨 / 없음 안 보냄
 param([Parameter(Mandatory=$true)][string]$Arg)
 $ErrorActionPreference = 'Stop'
@@ -116,8 +116,7 @@ if ([TwCool]::Top($cp) | Where-Object { [TwCool]::IsWindowVisible($_) -and [TwCo
 
 # ---------- 메시지 관리함 열기 ----------
 # 관리함을 새로 열면 쿨메신저가 맨 위(가장 최근) 안 읽은 쪽지를 저절로 열어 버림
-# → 그 쪽지가 고른 쪽지이거나 위젯에서 이미 본 쪽지(newest)일 때, 또는 다른 안 읽은 쪽지가 없을 때만 엶
-$canOpen = [int]$req.othersUnread -eq 0 -or [bool]$req.newest
+# 위젯의 읽음 표시는 따로라서(seen.js) 막지 않음
 function Open-Manager {
   $front = [TwCool]::GetForegroundWindow()
   $main = Get-CoolMain
@@ -133,10 +132,7 @@ function Open-Manager {
 }
 $m = Get-CoolManager
 if ($m) { Note 'found' $m }
-else {
-  if (-not $canOpen) { Done @{ ok = $false; code = 'managerClosed'; error = "쿨메신저에 안 읽은 쪽지가 $($req.othersUnread)개 더 있어서, 관리함을 열면 그 쪽지까지 읽음이 될 수 있어 멈췄어요. 가장 최근 쪽지를 먼저 열면 이어서 할 수 있어요." } }
-  $m = Open-Manager
-}
+else { $m = Open-Manager }
 if ([TwCool]::IsIconic($m)) { [TwCool]::Unfold($m); [void](Wait-Cool { -not [TwCool]::IsIconic($m) } 2000); [TwCool]::Behind($m); Start-Sleep -Milliseconds 300 }
 $list = Get-CoolChild $m 3195
 [void](Wait-Cool { [TwCool]::Count($list) -gt 0 } 2000)
@@ -169,7 +165,6 @@ if ($hit.Count -eq 0) {
   Show-AllReceived
   if ([TwCool]::Count($list) -le 0) {
     # 열려 있던 관리함의 목록이 빈 채로 멈춰 있는 때가 있음(2026-12-23 학교 PC, 까닭은 모름) → 닫고 새로 열면 안 읽은 쪽지부터 다시 채워짐
-    if (-not $canOpen) { Done @{ ok = $false; code = 'managerClosed'; error = '쿨메신저 관리함 목록이 비어 있어 지금은 할 수 없어요. 가장 최근 쪽지를 먼저 열면 이어서 할 수 있어요.' } }
     [void][TwCool]::PostMessageW($m,0x10,[IntPtr]::Zero,[IntPtr]::Zero)   # WM_CLOSE
     if (-not (Wait-Cool { -not (Get-CoolManager) } 3000)) { throw '비어 있는 쿨메신저 관리함을 닫지 못했어요.' }
     $m = Open-Manager
@@ -197,7 +192,7 @@ $shown = Wait-Cool { $x = [TwCool]::EditText($titleBox).Trim(); ([TwCool]::Q($li
 if (-not $shown -or -not [TwCool]::RowDesc($list,$row).Contains($req.recvAt)) { throw '고른 쪽지가 열렸는지 확인되지 않아 멈췄어요.' }
 
 if ($req.action -eq 'read') {
-  # 관리함은 닫지 않고 둠: 다시 열 때 맨 위 안 읽은 쪽지가 저절로 읽음이 되는 걸 피하려고
+  # 관리함은 닫지 않고 둠: 다음 조작이 빠르게
   Done @{ ok = $true }
 }
 
