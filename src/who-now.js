@@ -35,14 +35,25 @@
     off = { day, wait };
     return wait;
   }
+  // 쿨메신저에 같은 이름이 둘 이상이면 누구인지 몰라 보이지 않음
+  let twins = null;
+  const sameNames = () => (twins ||= root.api.coolPeople().then((r) => {
+    if (!r.ok) { twins = null; return new Set(); }
+    const n = r.people.map((p) => p.name);
+    return new Set(n.filter((x, i) => n.indexOf(x) !== i));
+  }).catch(() => { twins = null; return new Set(); }));
+  /** 이름 → statusOf 의 답을 주는 함수 (사람 목록처럼 여러 명을 볼 때) */
+  async function look() {
+    const [board, rest, dup] = await Promise.all([root.api.comciBoard(), dayOff(), sameNames()]);
+    return (who) => (rest || dup.has(nameOf(who)) ? null : statusOf(board, who, state.settings.times || []));
+  }
   async function show(at, who) {
     try {
-      const [board, rest] = await Promise.all([root.api.comciBoard(), dayOff()]);
-      const r = rest ? null : statusOf(board, who, state.settings.times || []);
+      const r = (await look())(who);
       if (!r || !at.isConnected) return;
       at.textContent = r.text; at.classList.toggle('on', r.now);
       at.title = '컴시간 시간표로 계산했어요. 출장이나 조퇴는 알 수 없어요.';
     } catch (e) { console.error('수업 여부를 알 수 없음:', e); }
   }
-  root.WhoNow = { show, statusOf };
+  root.WhoNow = { show, look, statusOf };
 })(typeof window !== 'undefined' ? window : globalThis);

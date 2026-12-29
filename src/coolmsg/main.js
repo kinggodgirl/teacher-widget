@@ -95,6 +95,8 @@ function init({ getWin, getData, saveData }) {
   });
   // 보낸 쪽지 (sent.js: 답을 기다리는 일로 만들기)
   ipcMain.handle('coolmsg:sent', () => reader.readSent({ customDir: customDir(), limit: 60 }));
+  // 마이리스트와 사람 목록 (people.js)
+  ipcMain.handle('coolmsg:people', () => require('./people').read({ customDir: customDir(), docs: [app.getPath('documents'), path.join(app.getPath('home'), 'Documents')] }));
   // 지난 쪽지까지 검색 (받은 쪽지 전체)
   ipcMain.handle('coolmsg:search', (_e, q, offset) => {
     const r = reader.search(String(q || '').slice(0, 200), { customDir: customDir(), offset: Math.max(0, Number(offset) || 0) });
