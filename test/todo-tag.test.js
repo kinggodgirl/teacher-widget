@@ -23,6 +23,8 @@ for (const [t, ai, want] of [
   ['자료 제출', { tag: '이상한 것', title: '자료 제출' }, '자료 제출'], ['간식 구입', { tag: '품의', title: '간식 구입' }, '[품의] 간식 구입'],
 ]) assert.strictEqual(T.add(t, { msg: true, ai }), want, t);
 assert.deepStrictEqual(require('../src/ai/tasks').TAGS, T.TAGS);
+// 클로드가 제안한 다음 할 일: 앞머리만 다른 이미 한 일은 뺌
+assert.deepStrictEqual(require('../src/ai/tasks').cleanNext({ steps: [{ text: '학부모 상담' }, { text: '상담 기록 쓰기' }] }, { text: '[상담] 학부모 상담' }, (x) => x).map((x) => x.text), ['상담 기록 쓰기']);
 // 두 번 붙지 않고, 떼면 돌아옴. 다른 [ ] 는 떼지 않음
 assert.strictEqual(T.add(T.add('학부모 상담')), '[상담] 학부모 상담');
 assert.strictEqual(T.strip('[상담] 학부모 상담'), '학부모 상담');

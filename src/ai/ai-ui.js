@@ -97,7 +97,7 @@
     const where = h('button', { class: 'link', type: 'button', onclick: async () => { where.textContent = (await api.ai.showRecord()) ? '파일 보기' : '아직 파일이 없어요'; } }, '파일 보기');
     const sec = h('div', { id: 'aiSettings' }, h('h3', null, '클로드'),
       h('div', { class: 'row' }, 'Claude Code ', check, ' ', say), help,
-      h('p', { class: 'cool-help' }, '쪽지의 정리, 답 추천, 다듬기에 써요. 단추를 누를 때만 글을 보내고 구독 사용량에서 빠져요. 이름과 전화번호는 가려서 보내지만 빠뜨릴 수 있으니, 학생 상담처럼 민감한 쪽지에는 쓰지 마세요.'),
+      h('p', { class: 'cool-help' }, '쪽지의 정리, 밀린 쪽지 정리, 답 추천, 다듬기, 다음 할 일 제안에 써요. 단추를 누를 때만 글을 보내고 구독 사용량에서 빠져요. 이름과 전화번호는 가려서 보내지만 빠뜨릴 수 있으니, 학생 상담처럼 민감한 쪽지에는 쓰지 마세요.'),
       h('div', { class: 'row' }, h('label', null, rec, ' 주간 업무 기록 남기기'), ' ', where),
       h('p', { class: 'cool-help' }, '할 일과 일정이 어떻게 흘렀는지 한 주에 파일 하나로 OneDrive에 적어 둬요. 쪽지 본문과 보낸 사람, 담임 일은 넣지 않아요.'));
     cool.after(sec);
@@ -106,5 +106,5 @@
     document.getElementById('btnSettings')?.addEventListener('click', fill);
   }
   buildSettings();
-  window.CoolAi = { detail, reply };
+  window.CoolAi = { detail, reply, during, pick };
 })();

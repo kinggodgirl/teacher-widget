@@ -57,6 +57,8 @@ contextBridge.exposeInMainWorld('api', {
   },
   ai: { // 클로드에게 묻기 (ai/main.js)
     tidy: (m) => ipcRenderer.invoke('ai:tidy', m),
+    batch: (list) => ipcRenderer.invoke('ai:batch', list),
+    next: (t) => ipcRenderer.invoke('ai:next', t),
     reply: (m) => ipcRenderer.invoke('ai:reply', m),
     polish: (text) => ipcRenderer.invoke('ai:polish', text),
     status: () => ipcRenderer.invoke('ai:status'),

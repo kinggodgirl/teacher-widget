@@ -4,6 +4,7 @@
 // - 체크를 풀면 저절로 나왔던 일(auto)은 손대지 않았을 때만 다시 들어갑니다. 그러려고 나온 글을 nextUsed 에 남겨 둡니다.
 // - 이어 적은 일의 sug = { shown: [{ t, w }](그때 보인 추천), pick(고른 추천의 글) }. 미리 적어 둔 동안에는 앞의 일의 nextSug.
 //   추천 규칙(suggest.js)을 선생님과 함께 고칠 때 보려고 남기는 기록이고, '추천 기록'을 켜야만 내보냅니다.
+// - 클로드가 제안한 순서에서 골랐으면 그 뒤에 남은 일이 plan([{ text, due? }])으로 따라가, 다시 묻지 않아도 추천에 나옵니다. 미리 적어 둔 동안에는 nextPlan.
 // - 품의는 미리 적지 않아도 다음 단계가 나옵니다(pumui.js). 나온 뒤에는 앞의 일에 pumUsed 가 남아 두 번 나오지 않습니다.
 // - 체크는 오늘 화면·할 일·달력·폰 어디서든 할 수 있어서, 목록을 그릴 때마다(renderer.js renderList) settle 로 맞춥니다.
 (function (root) {
@@ -52,6 +53,7 @@
         const child = make(out, p, p.next, p.nextDue || ymd(now), now);
         child.auto = true;
         if (p.nextSug) child.sug = p.nextSug;
+        if (p.nextPlan?.length) child.plan = p.nextPlan;
         out = [...out, child];
         p.nextUsed = child.text; delete p.next;
         changed = true;

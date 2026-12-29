@@ -16,3 +16,20 @@
 .ai-pick:hover, .ai-pick:focus-visible { border-color: var(--main); }
 .ai-text { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
 .ai-warn { font-size: 12px; font-weight: 700; color: var(--text); }
+/* 밀린 쪽지 정리 (ai/batch-ui.js). 창의 틀은 흐름 내보내기(flow/flow.css)와 같음 */
+.ai-batch-open { width: 100%; margin-bottom: 6px; padding: 6px 8px; font-weight: 600; }
+.ai-batch-open[hidden], .sent-on .ai-batch-open { display: none; }
+#aiBatch { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); background: var(--bg); color: var(--text); }
+#aiBatch .gtd-b.main { background: var(--main); border-color: var(--main); color: var(--main-text, #fff); font-weight: 600; }
+#aiBatch .gtd-b:disabled { opacity: .5; }
+#aiBatch .ab-off span { color: var(--muted); }
+.ab-group { padding-bottom: var(--sp-2); }
+.ab-name { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; min-height: 32px; background: var(--bg); font-size: var(--fs-body); }
+.ab-row { padding: 6px 0 8px; border-top: 1px solid var(--hair); }
+.ab-line { display: block; width: 100%; padding: 2px 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.ab-line span { display: block; overflow-wrap: anywhere; word-break: keep-all; }
+.ab-line small { color: var(--muted); font-size: var(--fs-sm); }
+.ab-line:hover span { text-decoration: underline; }
+.ab-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-1); margin-top: 4px; }
+.fl-chips small { flex: 1 0 100%; color: var(--muted); font-size: var(--fs-sm); }
+.fl-chips small:empty { display: none; }
