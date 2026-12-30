@@ -36,13 +36,18 @@
   padding: 5px 8px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line);
 }
 
-/* 자세히 창: 분류 단추가 ☆·+ 할 일을 대신함 */
-#coolDetail .cd-btns .cs-dup { display: none; }
-.cs-detail { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12px; }
-.cs-detail { gap: 3px; }
-.cs-detail .small { padding-left: 5px; padding-right: 5px; } /* 분류 여섯 개가 한 줄에 */
-.cs-detail .cs-label { color: var(--muted); margin-right: 2px; }
-.cs-detail button.on { background: var(--main); color: var(--main-text, #fff); border-color: var(--main); }
+/* 자세히 창: 분류 아이콘 (왼쪽 위 숫자는 단축키) */
+.cs-detail { display: flex; gap: 4px; }
+.cs-pick {
+  position: relative; flex: 1; height: 36px; padding: 0; display: grid; place-items: center;
+  border: 1px solid var(--hair); border-radius: var(--radius); background: var(--card); color: var(--text);
+}
+.cs-pick:hover { background: var(--tint); border-color: color-mix(in srgb, var(--main) 35%, var(--line)); }
+.cs-pick small { position: absolute; left: 5px; top: 2px; font-size: 10px; line-height: 1.2; color: var(--muted); }
+.cs-pick.on { background: var(--main); border-color: var(--main); color: var(--main-text, #fff); }
+.cs-pick.on small { color: inherit; }
+.cd-head .cs-menu { top: 100%; bottom: auto; right: 0; }
+.cd-head .cs-menu small { display: block; padding: 4px 10px; color: var(--muted); }
 
 /* 설정 */
 .cs-rules-row { align-items: flex-start; }

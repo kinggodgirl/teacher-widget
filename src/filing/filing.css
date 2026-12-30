@@ -1,6 +1,13 @@
 /* 쪽지 첨부를 업무 폴더에 넣는 줄 (filing-ui.js) */
 .fl-row { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-.fl-files { width: 100%; display: flex; flex-direction: column; gap: 3px; }
+.fl-line { width: 100%; display: flex; align-items: center; gap: 4px; }
+.fl-line > .cd-file { flex: 0 1 auto; min-width: 0; }
+.fl-line > .fl-places { flex: none; max-width: 45%; }
+.fl-line > .ui-iconbtn { flex: none; color: var(--text); }
+.fl-fold { width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--hair); border-radius: var(--radius); background: var(--panel); }
+.fl-fold[hidden] { display: none; }
+.fl-row:not(.open) .fl-file input { display: none; } /* 넣을 파일 고르기는 폴더를 폈을 때만 */
+.fl-files { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .fl-file { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .fl-file input { flex: none; margin: 0; }
 .fl-file .cd-file { min-width: 0; }
