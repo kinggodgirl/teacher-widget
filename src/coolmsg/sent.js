@@ -1,5 +1,5 @@
 // 보낸 쪽지에서 '답을 기다리는 일' 만들기
-// 쪽지 갈래 줄 끝의 '보낸 쪽지'를 누르면 최근에 보낸 쪽지가 나오고, '기다림'을 누르면
+// 쪽지 탭 맨 아래의 '보낸 쪽지'를 누르면 최근에 보낸 쪽지가 나오고(다시 누르면 받은 쪽지로), '기다림'을 누르면
 // 받는 사람과 확인할 날(사흘 뒤, 주말이면 월요일)이 채워진 기다림 할 일이 됩니다. 할 일의 sentKey 로 이미 넣었는지 압니다.
 // 읽기: main.js 의 coolmsg:sent (reader.js readSent)
 (function () {
@@ -8,23 +8,22 @@
   const panel = $('#coolPanel'); const bar = panel?.querySelector('.cs-views');
   if (!bar || !window.api.coolSent) return;
   let last = null;
-  const btn = el('button', 'small cs-sent', '보낸 쪽지');
-  btn.dataset.v = 'sent'; btn.title = '내가 보낸 쪽지. 답을 기다리는 일로 만들 수 있어요';
-  btn.append(el('i'));
-  bar.append(btn);
+  const btn = el('button', 'small cs-sent');
+  btn.append(el('span', 'to-sent', '보낸 쪽지 보기'), el('span', 'to-recv', '받은 쪽지로 돌아가기')); // 어느 쪽이 보일지는 sent-on 으로 (ui.css)
   const box = el('div'); box.id = 'coolSent';
-  panel.append(box);
+  const foot = el('div', 'cs-foot'); foot.append(btn);
+  panel.append(box, foot);
 
   const on = () => panel.classList.contains('sent-on');
   async function open() {
-    panel.classList.add('sent-on');
+    panel.classList.remove('people-on'); panel.classList.add('sent-on');
     $('#csToast')?.remove();
     box.replaceChildren(el('p', 'cool-empty', '쪽지를 읽는 중…'));
     last = await window.api.coolSent();
     draw();
   }
-  btn.addEventListener('click', open);
-  bar.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b !== btn) panel.classList.remove('sent-on'); });
+  btn.addEventListener('click', () => { if (on()) panel.classList.remove('sent-on'); else open(); document.querySelector('main').scrollTop = 0; });
+  bar.addEventListener('click', (e) => { if (e.target.closest('button')) panel.classList.remove('sent-on'); });
   $('#coolRefresh').addEventListener('click', () => { if (on()) open(); });
   $('#coolSearch').addEventListener('input', () => { if (on()) draw(); });
 
