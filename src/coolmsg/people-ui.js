@@ -9,7 +9,7 @@
   btn.title = '쿨메신저 마이리스트와 사람 목록, 지금 수업 중인지';
   $('#coolRefresh').before(btn);
   const box = el('div'); box.id = 'coolPeople';
-  panel.append(box);
+  panel.insertBefore(box, panel.querySelector('.cs-foot')); // '보낸 쪽지 보기' 줄은 늘 맨 아래
   let last = null, look = () => null, free = false;
   const on = () => panel.classList.contains('people-on');
 
@@ -20,7 +20,7 @@
     [last, look] = await Promise.all([window.api.coolPeople(), window.WhoNow.look()]);
     draw();
   }
-  btn.addEventListener('click', open);
+  btn.addEventListener('click', () => { if (on()) panel.classList.remove('people-on'); else open(); });
   bar.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b !== btn) panel.classList.remove('people-on'); }, true);
   $('#coolRefresh').addEventListener('click', () => { if (on()) open(); });
   $('#coolSearch').addEventListener('input', () => { if (on()) draw(); });
