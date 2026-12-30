@@ -11,6 +11,7 @@ const os = require('os');
 const path = require('path');
 const reader = require('./reader');
 const readLater = require('./read-later');
+const { checkFiles, resolveTo } = require('./outgoing');
 
 let scriptPath = null;
 function script() {
@@ -73,7 +74,7 @@ const clean = (m) => ({
 
 let download = async () => ({ ok: false, error: '아직 준비되지 않았어요.' });
 
-function init({ customDir, getWin, getData, saveData, seen }) {
+function init({ customDir, getWin, getData, saveData, seen, people }) {
   const unread = (key) => reader.isUnread(key, { customDir: customDir() });
   // 쿨메신저 관리함에서 찾을 단서: 파일에 적힌 그대로의 받은 시각 앞 19자('2026/12/21 12:29:00')와 제목
   const locate = (key) => {
@@ -146,6 +147,38 @@ function init({ customDir, getWin, getData, saveData, seen }) {
     return r;
   }));
 
+  // 보낸 쪽지가 늘었는지 6번까지 봄 (늘었으면 r.sent = true)
+  async function waitSent(r, before) {
+    for (let i = 0; before != null && i < 6; i++) {
+      if (reader.countSent({ customDir: customDir() }) > before) { r.sent = true; return true; }
+      await new Promise((res) => setTimeout(res, 500));
+    }
+    return false;
+  }
+
+  // 새 쪽지: 쿨메신저 새 쪽지 창에 받는 사람·제목·글·파일을 넣음. opts.send 면 받는 사람을 확인한 뒤 보내기까지
+  ipcMain.handle('coolmsg:compose', (_e, m, opts) => queue(async () => {
+    const text = String((m && m.text) || '').slice(0, 9000); // 글자마다 창 신호 하나라 한 번에 만 개를 넘지 않게
+    if (!text.trim()) return { ok: false, error: '내용을 써 주세요.' };
+    const list = people();
+    if (!list.ok) return list;
+    const who = resolveTo(m.to, list.people);
+    if (!who.ok) return who;
+    const chk = checkFiles(m.files);
+    if (!chk.ok) return chk;
+    const send = !!(opts && opts.send === true);
+    const before = send ? reader.countSent({ customDir: customDir() }) : null;
+    const r = await runPs('compose', { to: who.to, title: String(m.title || '').slice(0, 200), text, files: chk.files, send }, 3 * 60 * 1000);
+    if (send && !r.ok && r.killed) r.sent = 'unknown';
+    // 창에 신호로 넣은 글이라, 보낸 뒤 쪽지 기록의 글이 쓴 글과 같은지 한 번 봄
+    if (r.sent && await waitSent(r, before)) {
+      const got = reader.readSent({ customDir: customDir(), limit: 1 });
+      const flat = (s) => String(s || '').replace(/\s+/g, '');
+      if (got.ok && got.messages[0] && !flat(got.messages[0].full || got.messages[0].text).startsWith(flat(text))) r.differs = true;
+    }
+    return r;
+  }));
+
   ipcMain.handle('coolmsg:reply', (_e, m, text, opts) => queue(async () => {
     const msg = clean(m);
     const body = String(text || '').slice(0, 20000);
@@ -158,12 +191,7 @@ function init({ customDir, getWin, getData, saveData, seen }) {
       const r = await operate('reply', { ...raw.find, text: body, send: true, sender: raw.sender, senderId: raw.senderId }, 90000);
       if (!r.ok) return r.killed ? { ...r, sent: 'unknown' } : r; // 도중에 멈췄으면 보내졌을 수도 있음
       // 답장창이 안 닫혔어도 보낸 쪽지가 늘었으면 보낸 것
-      if (r.sent === 'unknown' && before != null) {
-        for (let i = 0; i < 6; i++) {
-          if (reader.countSent({ customDir: customDir() }) > before) { r.sent = true; break; }
-          await new Promise((res) => setTimeout(res, 500));
-        }
-      }
+      if (r.sent === 'unknown') await waitSent(r, before);
       if (r.sent === true) flushLater();
       return r;
     }

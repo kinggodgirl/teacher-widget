@@ -25,6 +25,9 @@ contextBridge.exposeInMainWorld('api', {
   coolTitleLogClear: () => ipcRenderer.invoke('coolmsg:titleLogClear'),
   coolTitleLogShow: () => ipcRenderer.invoke('coolmsg:titleLogShow'),
   coolPeople: () => ipcRenderer.invoke('coolmsg:people'), // 마이리스트와 사람 목록 (coolmsg/people.js)
+  coolPickFiles: () => ipcRenderer.invoke('coolmsg:pickFiles'), // 새 쪽지 (coolmsg/outgoing.js, remote.js)
+  coolCheckFiles: (paths) => ipcRenderer.invoke('coolmsg:checkFiles', paths),
+  coolCompose: (msg, opts) => ipcRenderer.invoke('coolmsg:compose', msg, opts),
   coolSent: () => ipcRenderer.invoke('coolmsg:sent'), // 보낸 쪽지 (coolmsg/sent.js)
   coolSentFiles: (key) => ipcRenderer.invoke('coolmsg:sentFiles', key), // 보낸 내 파일 정리 (filing/sent-main.js)
   coolSentTidy: (key, i, role, parts) => ipcRenderer.invoke('coolmsg:sentTidy', key, i, role, parts),

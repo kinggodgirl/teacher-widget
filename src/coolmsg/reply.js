@@ -104,7 +104,7 @@
     if (watch) watch.after(lab); else sec.append(lab);
     const lab2 = el('label', 'row');
     const cb2 = el('input'); cb2.type = 'checkbox'; cb2.id = 'coolDirectSend';
-    lab2.append(cb2, ' 답장을 위젯에서 바로 보내기 (시험 중)');
+    lab2.append(cb2, ' 답장과 새 쪽지를 위젯에서 바로 보내기 (시험 중)');
     lab.after(lab2);
     cb2.addEventListener('change', () => { state.settings.coolmsgDirectSend = cb2.checked; save('settings'); });
     const fill = () => { cb.checked = syncOn(); cb2.checked = !!window.CoolSend?.isOn(); };
