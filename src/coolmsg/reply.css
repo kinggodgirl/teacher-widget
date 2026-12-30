@@ -1,10 +1,16 @@
 /* 쿨메신저 읽음·답장 (coolmsg/reply.js) */
 .cr-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #e5484d; margin-right: 5px; flex: none; }
 .cool-msg.unread .cm-title { font-weight: 700; }
-.cr-reply { display: flex; gap: 6px; align-items: stretch; margin-top: 8px; }
-.cr-text { flex: 1; resize: vertical; min-height: 52px; font: inherit; font-size: 12px; padding: 6px 8px; }
-.cr-send { white-space: nowrap; align-self: flex-end; }
-.cr-note { font-size: 11px; color: var(--muted); min-height: 14px; margin-top: 4px; }
+.cr-reply { display: flex; align-items: center; padding: 3px 4px 3px 10px; border: 1px solid var(--hair); border-radius: var(--radius); background: var(--card); }
+.cr-text::placeholder { color: var(--muted); }
+.cr-reply .cr-text.field { flex: 1; min-width: 0; height: 28px; min-height: 0; padding: 5px 0; border: 0; background: none; box-shadow: none; resize: none; font-size: 13px; line-height: 18px; }
+.cr-reply .cr-send { display: none; margin-left: auto; white-space: nowrap; }
+/* 글을 쓰는 동안: 칸이 커지고 보내기 단추가 나옴 */
+.cr-reply.open { flex-wrap: wrap; padding: 6px 6px 6px 10px; border-color: var(--main); }
+.cr-reply.open .cr-text.field { flex: 1 0 100%; height: 76px; }
+.cr-reply.open .cr-send { display: block; background: var(--main); border-color: var(--main); color: var(--main-text, #fff); }
+.cr-note { font-size: 11px; color: var(--muted); }
+.cr-note:empty { display: none; }
 .cr-note .link { margin-left: 4px; }
 /* 답장 바로 보내기 진행 막대 (coolmsg/send.js) */
 #crSending {

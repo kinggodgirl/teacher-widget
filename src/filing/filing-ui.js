@@ -57,11 +57,21 @@
     const box = h('div', { class: 'fl-places' });
     const draw = (list) => {
       box.replaceChildren(...(list || []).map((p) => h('button', { class: 'fl-open', title: `${p.dir === p.label ? '' : `${p.dir} › `}${p.label} 폴더 열기`,
-        async onclick() { const r = await window.api.coolOpenPlace(d.key, p.dir); if (r && !r.ok) note.textContent = r.error; } }, `📂 ${p.label}`)));
+        async onclick() { const r = await window.api.coolOpenPlace(d.key, p.dir); if (r && !r.ok) note.textContent = r.error; } }, `✓ ${p.label}`)));
       box.hidden = !box.childElementCount;
     };
     draw(d.places);
     return { box, refresh: async () => draw(await window.api.coolPlaces(d.key)) };
+  }
+  // 폴더 아이콘을 누르면 업무 폴더 단추가 펴지는 줄. 다 넣으면 shut()
+  function folded(line, nodes, places) {
+    if (!nodes.length) return { box: h('div', { class: 'fl-row' }, h('div', { class: 'fl-line' }, line, places.box)), shut() {} };
+    const fold = h('div', { class: 'fl-fold', hidden: true }, nodes);
+    const btn = Ico.button('folder', '업무 폴더에 넣기', { onclick: () => set(fold.hidden) });
+    const box = h('div', { class: 'fl-row' }, h('div', { class: 'fl-line' }, line, places.box, btn), fold);
+    function set(on) { fold.hidden = !on; box.classList.toggle('open', on); btn.setAttribute('aria-expanded', String(on)); }
+    set(false);
+    return { box, shut: () => set(false) };
   }
   const verb = (r) => (r.moved ? '옮겼어요' : r.already ? '이미 있어요' : '넣었어요');
   const lock = (list, on) => list.forEach((x) => { x.disabled = on; });
@@ -80,12 +90,13 @@
         try {
           const r = await send(d, { f, i, got }, role, { parts: { ...parts }, ...t.state });
           if (!r.ok) return fail(r);
-          t.mark(); places.refresh();
+          t.mark(); places.refresh(); view.shut();
           note.textContent = `${r.where}에 ${verb(r)}: ${r.name}${r.warn ? ` · ${r.warn}` : ''}`;
         } finally { lock(all, false); }
       },
     });
-    return h('div', { class: 'fl-row' }, chip, t.nodes, places.box);
+    const view = folded(chip, t.nodes, places);
+    return view.box;
   }
 
   // 체크한 파일이 하나뿐이면 폴더 없이 파일로 넣음
@@ -136,13 +147,13 @@
             if (r.warn) warns.push(`${it.f.name}: ${r.warn}`);
           }
           note.textContent = p.length === 1 ? `${last.where}에 ${verb(last)}: ${last.name}` : `${last.where} 폴더에 ${n}개를 ${last.moved ? '옮겼어요' : '넣었어요'}.`;
+          view.shut();
           if (warns.length) note.textContent += ` · ${warns.join(' · ')}`;
         } finally { lock(all, false); t.mark(); if (n) places.refresh(); }
       },
     });
-    return h('div', { class: 'fl-row' },
-      h('div', { class: 'fl-files' }, items.map((it) => h('div', { class: 'fl-file' }, d.roles.length ? it.box : null, it.chip))),
-      t.nodes, places.box);
+    const view = folded(h('div', { class: 'fl-files' }, items.map((it) => h('div', { class: 'fl-file' }, d.roles.length ? it.box : null, it.chip))), t.nodes, places);
+    return view.box;
   }
 
   // 보낸 파일 정리 (coolmsg/sent.js 의 '보낸 파일 정리'). 업무 폴더에 있으면 이름만 바꾸고, 아니면 고른 폴더에 복사

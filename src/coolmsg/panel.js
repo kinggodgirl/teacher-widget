@@ -140,7 +140,7 @@
     if (m) {
       const mb = el('button', 'todo-msg', '📨');
       mb.title = '원래 쪽지 보기';
-      mb.addEventListener('click', () => showDetail(m, false, { fromTodo: true }));
+      mb.addEventListener('click', () => showDetail(m, { fromTodo: true }));
       li.insertBefore(mb, badge);
     }
     if (item.due && !item.done && dd && dd.diff <= 0) li.classList.add('urgent');
@@ -308,7 +308,7 @@
       btn.addEventListener('click', () => { window.CoolSort?.stopNext(); return api.coolQuick({ key: m.key, title: m.title, text: m.text, sender: m.sender, date: m.date, dueModel: state.dueModel }); });
       card.append(head, title, text, btn);
       card.title = '두 번 누르면 자세히 보기';
-      card.addEventListener('dblclick', (e) => { if (!e.target.closest('button')) showDetail(m, added.has(m.key)); });
+      card.addEventListener('dblclick', (e) => { if (!e.target.closest('button')) showDetail(m); });
       window.CoolSort?.decorate(card, m, { added: added.has(m.key), fav, due });
       window.CoolReply?.decorate(card, m); // 쿨메신저에서 안 읽은 쪽지 (reply.js)
       box.appendChild(card);
@@ -328,37 +328,36 @@
     return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}. (${'일월화수목금토'[d.getDay()]}) ${d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}`;
   };
   function closeDetail() { document.getElementById('coolDetail')?.remove(); }
-  function showDetail(m, isAdded, opts = {}) {
+  function showDetail(m, opts = {}) {
     closeDetail();
     const wrap = el('div'); wrap.id = 'coolDetail';
     const box = el('div', 'cd-box');
     const head = el('div', 'cd-head');
-    head.append(el('b', '', m.sender), el('span', 'cd-id', m.senderId ? ` (${m.senderId})` : ''), el('span', 'cd-when', fmtFull(m.date)));
+    const who = el('div', 'cd-who');
+    who.append(el('b', '', m.sender), el('span', 'cd-id', m.senderId ? ` (${m.senderId})` : ''), el('span', 'cd-when', fmtFull(m.date)));
+    const row = el('div', 'cd-btns'); // 맨 위 아이콘 단추. 정리(ai-ui.js)·크게 보기(rich.js)·규칙과 다음(sort.js)은 각 파일이 끼워 넣음
+    who.lastChild.title = who.lastChild.textContent; // 좁으면 줄임
+    head.append(who, row);
     const title = el('div', 'cd-title', m.title || '(제목 없음)');
     const info = DueDate.parseDueInfo(`${m.title}\n${m.text}`, m.date);
     if (info && info.strong) title.append(el('span', 'cm-due', `📅 ${Number(info.date.slice(5, 7))}/${Number(info.date.slice(8))} 마감?`));
     const body = el('div', 'cd-body', m.full || m.text || '');
     box.append(head, title, body);
     if (m.files && m.files.length) box.append(el('div', 'cd-files', `📎 ${m.files.join(', ')}`));
-    const row = el('div', 'cd-btns');
-    const add = el('button', 'small', isAdded ? '✓ 추가됨 (한 번 더 추가)' : '+ 할 일');
-    add.addEventListener('click', () => { closeDetail(); api.coolQuick({ key: m.key, title: m.title, text: m.text, sender: m.sender, date: m.date, dueModel: state.dueModel }); });
-    const copy = el('button', 'small', '글 복사');
-    copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(m.full || m.text || ''); copy.textContent = '복사했어요'; } catch {} });
-    const star = el('button', 'small cd-fav');
-    const showStar = () => { star.textContent = isFav(m) ? '★' : '☆'; star.title = isFav(m) ? '즐겨찾기 풀기' : '즐겨찾기'; star.classList.toggle('on', isFav(m)); };
-    showStar();
-    star.addEventListener('click', () => { toggleFav(m); showStar(); });
-    const close = el('button', 'small', '닫기 (Esc)');
-    close.addEventListener('click', closeDetail);
-    if (opts.fromTodo) row.append(copy, close); // 할 일에서 연 쪽지: 보기와 답장
-    else row.append(star, add, copy, close);
-    box.append(row);
-    if (!opts.fromTodo) window.CoolSort?.detail(box, m, closeDetail);
+    const copy = Ico.button('copy', '글 복사', { cls: 'ui-iconbtn cd-copy' });
+    copy.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(m.full || m.text || ''); } catch { return; }
+      Ico.change(copy, 'done', '복사했어요');
+      setTimeout(() => Ico.change(copy, 'copy', '글 복사'), 1500);
+    });
+    const close = Ico.button('close', '닫기 (Esc)', { cls: 'ui-iconbtn cd-close', onclick: closeDetail });
+    row.append(copy, close);
+    box.append(el('div', 'cd-foot')); // 분류·답장이 들어가는 아래쪽
+    if (!opts.fromTodo) window.CoolSort?.detail(box, m, closeDetail); // 할 일에서 연 쪽지: 보기와 답장만
     wrap.append(box);
     wrap.addEventListener('click', (e) => { if (e.target === wrap) closeDetail(); });
     document.body.append(wrap);
-    close.focus();
+    box.tabIndex = -1; box.focus(); // 숫자 키로 바로 분류하게
     window.CoolAi?.detail(box, m, opts.fromTodo ? null : (kind, ai) => { // AI가 정리한 것으로 추가 창 채우기 (ai/ai-ui.js)
       closeDetail(); api.coolQuick({ key: m.key, title: m.title, text: m.text, full: m.full, sender: m.sender, date: m.date, dueModel: state.dueModel, kind, ai });
     });
@@ -421,7 +420,7 @@
   async function openKey(key) {
     await openPanel({ inbox: true });
     const m = key && lastList.ok && lastList.messages.find((x) => x.key === key);
-    if (m) showDetail(m, (state.coolmsgAdded || []).includes(m.key));
+    if (m) showDetail(m);
   }
 
   // ---------- 탭의 숫자 ----------
@@ -611,12 +610,12 @@
     open: openPanel, // 쪽지 탭 열기 (ui/today.js)
     freshCount: () => freshCount,
     // 할 일에 붙은 원래 쪽지 열기. reply: 답장 칸에 바로 쓰게 (after-done.js)
-    openFromTodo: (item, opts = {}) => { const m = msgFromTodo(item); if (m) showDetail(m, false, { ...opts, fromTodo: true }); },
+    openFromTodo: (item, opts = {}) => { const m = msgFromTodo(item); if (m) showDetail(m, { ...opts, fromTodo: true }); },
     // 쪽지 분류(sort.js)에서 씀
     rerender: () => renderMessages(lastList), setFavOnly, isFav, toggleFav,
     // hr: '담임'을 켠 채로, kind 'event': '일정'으로 추가 창 열기
     quick: (m, { hr = false, kind = 'todo', ai } = {}) => api.coolQuick({ key: m.key, title: m.title, text: m.text, full: m.full, sender: m.sender, date: m.date, dueModel: state.dueModel, hr, kind, ai }),
-    showDetail: (m, opts) => showDetail(m, (state.coolmsgAdded || []).includes(m.key), opts),
+    showDetail,
     waiting: () => (lastList?.ok && window.CoolSort ? CoolSort.inbox(lastList.messages) : []), // 분류 안 한 쪽지 (ai/batch-ui.js)
   };
   build();

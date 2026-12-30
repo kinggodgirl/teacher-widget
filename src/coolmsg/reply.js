@@ -31,7 +31,7 @@
       if (!box.isConnected) return;
       if (!d || !d.ok || !window.CoolRich?.sameMsg(m, d)) {
         note.textContent = '이 PC의 쿨메신저에 없는 쪽지예요. 답장은 이 쪽지를 받은 PC에서 할 수 있어요.';
-        box.querySelector('.cd-btns')?.before(note);
+        box.querySelector('.cd-foot').append(note);
         return;
       }
       m = { ...m, title: d.title, date: d.date || m.date };
@@ -39,10 +39,11 @@
     const wrap = el('div', 'cr-reply');
     const ta = el('textarea', 'field cr-text');
     const direct = !!window.CoolSend?.isOn();
-    ta.placeholder = direct ? '답장 쓰기 (Ctrl+Enter로 보내기, 5초 안에 취소할 수 있어요)' : '답장 쓰기 — 쿨메신저 답장창에 넣어 드려요. 보내기는 쿨메신저에서 눌러 주세요.';
+    ta.placeholder = '답장'; ta.setAttribute('aria-label', '답장');
+    ta.title = direct ? 'Ctrl+Enter로 보내기, 5초 안에 취소할 수 있어요' : '쿨메신저 답장창에 넣어 드려요. 보내기는 쿨메신저에서 눌러 주세요.';
     ta.value = window.CoolSend?.draft(m.key) || '';
     ta.addEventListener('input', () => window.CoolSend?.keepDraft(m.key, ta.value));
-    ta.rows = 3;
+    ta.rows = 1;
     const send = el('button', 'small cr-send', direct ? '보내기' : '쿨메신저 답장창에 넣기');
     send.title = 'Ctrl+Enter';
     const go = async () => {
@@ -72,10 +73,13 @@
     send.addEventListener('click', go);
     ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); go(); } if (e.key !== 'Escape') e.stopPropagation(); // 1·2·3·4 분류 단축키가 글쓰기를 가로채지 않게
     });
-    wrap.append(ta, send);
-    const row = box.querySelector('.cd-btns');
-    const tools = window.CoolAi ? [CoolAi.reply(ta, m)] : []; // 답 추천·다듬기 (ai/ai-ui.js)
-    if (row) row.before(wrap, ...tools, note); else box.append(wrap, ...tools, note);
+    const ai = window.CoolAi?.reply(ta, m); // 답 추천·다듬기 (ai/ai-ui.js)
+    wrap.append(ta, ...(ai ? ai.tools : []), send);
+    // 한 줄로 두었다가 글을 쓰려고 하면 커짐. 도로 줄이지는 않음 (다른 단추를 누르는 사이 자리가 밀려 못 누르게 됨)
+    const open = () => wrap.classList.add('open');
+    ta.addEventListener('focus', open);
+    if (ta.value) open();
+    box.querySelector('.cd-foot').append(wrap, ...(ai ? [ai.more] : []), note);
     if (opts.reply) ta.focus();
     markRead(m);
   }
