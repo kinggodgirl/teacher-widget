@@ -208,6 +208,7 @@ npm run dist     # Windows용 빌드 (dist 폴더, 설치형+포터블). 설치�
 - 폰으로 보기: `src/phone-sync.js`(메인, JSON 쓰기), `src/phone-sync-ui.js`·`phone-sync.css`(설정 칸), 폰 화면 `phone/`(GitHub Pages, `.github/workflows/pages.yml`)
 - 보낸 사람이 지금 수업 중인지(1.62.0): `src/who-now.js`. 컴시간에서 내 시간표를 받을 때 함께 온 전교 시간표로 계산해 쪽지 자세히 창에 보여 줍니다. 출장·조퇴는 모르고, 이름이 하나로 정해지지 않으면 보이지 않습니다.
 - 사람 목록(1.62.0): 쪽지 탭의 **사람**에서 쿨메신저 마이리스트와 사람 목록(쪽지 기록의 tbl_member)을 봅니다. 누르면 그 사람의 쪽지를 찾습니다. `src/coolmsg/people.js`(읽기), `people-ui.js`(화면)
+- 새 쪽지(1.63.0): 쪽지 탭 아래 **새 쪽지 쓰기**, 또는 **사람**에서 확인란을 켜고 **새 쪽지**. 받는 사람·제목·글·파일을 쿨메신저 새 쪽지 창에 신호로 넣습니다(마우스를 움직이지 않음). 들어간 받는 사람이 고른 분들과 다르면 창을 닫고 멈춥니다. 보내기는 쿨메신저에서 직접 누르고, 설정의 '바로 보내기(시험 중)'를 켜면 5초 뒤 보내기까지 합니다. `compose.js`·`send-files.js`(화면), `outgoing.js`(받는 사람·파일 확인), `cool-remote.ps1`의 compose
 - 컴시간: `src/comci.js`, `src/comci-preload.js`
 - 진도: `src/progress.js`, `src/progress.css` / 시간표 칸에서 진도 적기: `src/tt-progress.js`·`tt-progress.css` (progress.js의 `window.Progress`를 씀)
 - 메모(스티커 여러 장): `src/memos.js`·`memos.css` (data.json의 `memos`, 예전 `memo` 글은 그대로 둠)

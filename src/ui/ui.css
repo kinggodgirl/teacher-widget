@@ -292,8 +292,8 @@ input[type=checkbox] { accent-color: var(--main); }
 #coolPanel.sent-on .cs-views button { background: none; border-color: var(--hair); color: var(--text); font-weight: 400; }
 /* 보낸 쪽지 단추: 목록이 길어도 화면 아래에 붙어 있음 */
 .cs-foot { position: sticky; bottom: calc(var(--sp-3) * -1); z-index: 3; margin-top: 6px; padding: 4px 0; text-align: center; background: linear-gradient(var(--panel), var(--panel)), var(--bg); border-top: 1px solid var(--hair); }
-.cs-foot .cs-sent { padding: 2px 12px; border: 0; background: none; color: var(--muted); font-size: var(--fs-sm); }
-.cs-foot .cs-sent:hover { color: var(--text); text-decoration: underline; }
+.cs-foot button { padding: 2px 12px; border: 0; background: none; color: var(--muted); font-size: var(--fs-sm); }
+.cs-foot button:hover { color: var(--text); text-decoration: underline; }
 #coolPanel:not(.sent-on) .to-recv, #coolPanel.sent-on .to-sent { display: none; }
 #coolSent .cm-head { padding-right: 96px; }
 /* 사람 목록 (coolmsg/people-ui.js) */
@@ -303,8 +303,10 @@ input[type=checkbox] { accent-color: var(--main); }
 #coolPanel.people-on .cs-views button { background: none; border-color: var(--hair); color: var(--text); font-weight: 400; }
 #coolPanel.people-on .cs-people { background: var(--main); border-color: var(--main); color: var(--main-text, #fff); font-weight: 700; }
 .pp-head { font-size: 12px; font-weight: 700; color: var(--muted); margin: 10px 0 2px; }
-.pp-free { font-size: 12px; margin-top: 4px; }
-.pp-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; width: 100%; text-align: left; font: inherit; font-size: 13px; color: var(--text); background: none; border: 0; border-bottom: 1px solid var(--hair); padding: 7px 2px; cursor: pointer; }
+.pp-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px; }
+.pp-free { font-size: 12px; }
+.pp-line { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--hair); }
+.pp-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; flex: 1; min-width: 0; text-align: left; font: inherit; font-size: 13px; color: var(--text); background: none; border: 0; padding: 7px 2px; cursor: pointer; }
 .pp-row:hover, .pp-row:focus-visible { background: var(--hair); }
 .pp-row span { color: var(--muted); font-size: 12px; }
 .pp-row small { margin-left: auto; font-size: 12px; color: var(--muted); }

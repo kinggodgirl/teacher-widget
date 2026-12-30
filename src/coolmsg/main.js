@@ -96,7 +96,9 @@ function init({ getWin, getData, saveData }) {
   // 보낸 쪽지 (sent.js: 답을 기다리는 일로 만들기)
   ipcMain.handle('coolmsg:sent', () => reader.readSent({ customDir: customDir(), limit: 60 }));
   // 마이리스트와 사람 목록 (people.js)
-  ipcMain.handle('coolmsg:people', () => require('./people').read({ customDir: customDir(), docs: [app.getPath('documents'), path.join(app.getPath('home'), 'Documents')] }));
+  const people = () => require('./people').read({ customDir: customDir(), docs: [app.getPath('documents'), path.join(app.getPath('home'), 'Documents')] });
+  ipcMain.handle('coolmsg:people', people);
+  require('./outgoing').init({ getWin }); // 새 쪽지에 붙일 파일
   // 지난 쪽지까지 검색 (받은 쪽지 전체)
   ipcMain.handle('coolmsg:search', (_e, q, offset) => {
     const r = reader.search(String(q || '').slice(0, 200), { customDir: customDir(), offset: Math.max(0, Number(offset) || 0) });
@@ -119,7 +121,7 @@ function init({ getWin, getData, saveData }) {
   // 쪽지 원래 모양 보기·첨부파일 열기 (attach.js)
   const attach = require('./attach').init({ getWin, getData, saveData });
   // 쿨메신저 창을 대신 눌러 읽음 처리·답장창 열기 (remote.js)
-  require('./remote').init({ customDir, getWin, getData, saveData, seen });
+  require('./remote').init({ customDir, getWin, getData, saveData, seen, people });
   ipcMain.handle('coolmsg:opened', (_e, key) => seen.open(key)); // 위젯에서 쪽지를 열어 봄
   // 새 쪽지의 첨부 미리 받기 (auto-get.js)
   const getter = autoGet.create({

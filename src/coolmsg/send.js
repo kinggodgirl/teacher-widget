@@ -21,7 +21,7 @@
     return x;
   }
 
-  // m: 쪽지, text: 답장 글, run(): 쿨메신저 조작 { ok, sent, pasted, why, error }, onEnd(결과): 'sent'|'cancel'|'fail'|'unknown'
+  // m: 쪽지(새 쪽지면 { key, who: '누구 선생님', place: '새 쪽지 창' }), text: 글, run(): 쿨메신저 조작 { ok, sent, pasted, why, error }, onEnd(결과): 'sent'|'cancel'|'fail'|'unknown'
   function start(m, text, run, onEnd = () => {}) {
     if (active) return false;
     active = m.key;
@@ -30,7 +30,8 @@
     const label = el('span', '', '');
     const cancel = el('button', 'small', '취소');
     b.append(label, cancel);
-    const who = m.sender ? `${m.sender} 선생님` : '보낸 사람';
+    const place = m.place || '답장창';
+    const who = m.who || (m.sender ? `${m.sender} 선생님` : '보낸 사람');
     let left = WAIT;
     const paint = () => { label.textContent = `${who}께 ${left}초 뒤 보내요`; };
     paint();
@@ -46,8 +47,8 @@
       r = r || {};
       if (r.sent === true) {
         drafts.delete(m.key);
-        label.textContent = `${who}께 보냈어요.`;
-        setTimeout(() => { if (b.isConnected) b.remove(); }, 5000);
+        label.textContent = r.differs ? `${who}께 보냈는데, 글이 쓴 것과 다르게 들어갔을 수 있어요. 보낸 쪽지를 확인해 주세요.` : `${who}께 보냈어요.`;
+        if (r.differs) b.append(closer(b)); else setTimeout(() => { if (b.isConnected) b.remove(); }, 5000);
         return end('sent');
       }
       if (r.sent === 'unknown') {
@@ -56,8 +57,8 @@
         return end('unknown');
       }
       label.textContent = !r.ok ? `보내지 않았어요. ${r.error || ''}`
-        : r.pasted === false ? `보내지 않았어요. 답장창을 열어 두고 글은 복사해 뒀어요. (${r.why || '본문에 넣지 못함'})`
-          : `보내지 않았어요. 글을 넣은 답장창을 열어 뒀으니 확인하고 보내 주세요. (${r.why || '확인하지 못함'})`;
+        : r.pasted === false ? `보내지 않았어요. ${place}을 열어 두${m.place ? '었어요' : '고 글은 복사해 뒀어요'}. (${r.why || '본문에 넣지 못함'})`
+          : `보내지 않았어요. 글을 넣던 ${place}을 열어 뒀으니 확인하고 보내 주세요. (${r.why || '확인하지 못함'})`;
       b.append(closer(b));
       end('fail');
     }, 1000);
@@ -65,5 +66,5 @@
     return true;
   }
 
-  window.CoolSend = { isOn, start, busy: () => !!active, draft: (key) => drafts.get(key) || '', keepDraft: (key, t) => { if (t) drafts.set(key, t); else drafts.delete(key); } };
+  window.CoolSend = { isOn, start, busy: () => !!active, busyWith: (key) => active === key, draft: (key) => drafts.get(key) || '', keepDraft: (key, t) => { if (t) drafts.set(key, t); else drafts.delete(key); } };
 })();
