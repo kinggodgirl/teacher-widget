@@ -338,11 +338,13 @@
     const row = el('div', 'cd-btns'); // 맨 위 아이콘 단추. 정리(ai-ui.js)·크게 보기(rich.js)·규칙과 다음(sort.js)은 각 파일이 끼워 넣음
     who.lastChild.title = who.lastChild.textContent; // 좁으면 줄임
     head.append(who, row);
+    const now = el('div', 'cd-now'); // 지금 수업 중인지 (../who-now.js)
+    window.WhoNow?.show(now, m.sender);
     const title = el('div', 'cd-title', m.title || '(제목 없음)');
     const info = DueDate.parseDueInfo(`${m.title}\n${m.text}`, m.date);
     if (info && info.strong) title.append(el('span', 'cm-due', `📅 ${Number(info.date.slice(5, 7))}/${Number(info.date.slice(8))} 마감?`));
     const body = el('div', 'cd-body', m.full || m.text || '');
-    box.append(head, title, body);
+    box.append(head, now, title, body);
     if (m.files && m.files.length) box.append(el('div', 'cd-files', `📎 ${m.files.join(', ')}`));
     const copy = Ico.button('copy', '글 복사', { cls: 'ui-iconbtn cd-copy' });
     copy.addEventListener('click', async () => {

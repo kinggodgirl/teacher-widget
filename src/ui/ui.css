@@ -296,4 +296,17 @@ input[type=checkbox] { accent-color: var(--main); }
 .cs-foot .cs-sent:hover { color: var(--text); text-decoration: underline; }
 #coolPanel:not(.sent-on) .to-recv, #coolPanel.sent-on .to-sent { display: none; }
 #coolSent .cm-head { padding-right: 96px; }
+/* 사람 목록 (coolmsg/people-ui.js) */
+#coolPeople { display: none; }
+#coolPanel.people-on #coolPeople { display: flex; flex-direction: column; }
+#coolPanel.people-on #coolList, #coolPanel.people-on #coolSent, .people-on .ai-batch-open { display: none; }
+#coolPanel.people-on .cs-views button { background: none; border-color: var(--hair); color: var(--text); font-weight: 400; }
+#coolPanel.people-on .cs-people { background: var(--main); border-color: var(--main); color: var(--main-text, #fff); font-weight: 700; }
+.pp-head { font-size: 12px; font-weight: 700; color: var(--muted); margin: 10px 0 2px; }
+.pp-free { font-size: 12px; margin-top: 4px; }
+.pp-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; width: 100%; text-align: left; font: inherit; font-size: 13px; color: var(--text); background: none; border: 0; border-bottom: 1px solid var(--hair); padding: 7px 2px; cursor: pointer; }
+.pp-row:hover, .pp-row:focus-visible { background: var(--hair); }
+.pp-row span { color: var(--muted); font-size: 12px; }
+.pp-row small { margin-left: auto; font-size: 12px; color: var(--muted); }
+.pp-row small.on { color: var(--text); font-weight: 700; }
 .cm-wait { margin-top: 4px; font-size: var(--fs-cap); color: var(--muted); }

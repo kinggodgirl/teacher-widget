@@ -72,6 +72,15 @@ const EXTRACT = (teacherIdx) => `(() => {
     }
   }
   out.cells = cells; out.changed = changed;
+  // 다른 선생님이 지금 수업 중인지 볼 때 씀 (who-now.js): 선생님마다 { '요일-교시': '학년-반' }
+  out.all = tt.map((t) => {
+    const c = {};
+    if (Array.isArray(t)) t.forEach((row, d) => { if (d && Array.isArray(row)) row.forEach((v, p) => {
+      const num = Number(typeof v === 'string' && v[0] === '>' ? v.slice(1) : v) || 0;
+      if (p && num > 0) c[d + '-' + (p - 1)] = Math.floor((num % sep) / 100) + '-' + (num % sep % 100);
+    }); });
+    return c;
+  });
   return out;
 })()`;
 
@@ -141,6 +150,7 @@ function buildTimes(raw, count) {
 function init({ getData, saveData, getWin, pickBestGrid }) {
   let cw = null;      // 컴시간 창
   let busy = false;
+  let board = null;   // 전교 시간표. 메모리에만 두고 저장하지 않음
 
   const settings = () => getData().settings || {};
   function setSettings(patch) {
@@ -247,6 +257,7 @@ l.onclick=(e)=>{const b=e.target.closest('button'); if(b) document.title='OK:'+b
     }
     const r = await inFrames(EXTRACT(idx));
     if (!r || !r.cells) return false;
+    board = { names: r.names, cells: r.all, at: Date.now() };
     setSettings({ schoolName: r.school || s.schoolName || '', teacherName: r.names[idx], teacherIdx: idx });
 
     let periods = r.maxPeriods || 0;
@@ -327,7 +338,7 @@ l.onclick=(e)=>{const b=e.target.closest('button'); if(b) document.title='OK:'+b
     setInterval(run, 30 * 60 * 1000);
   }
 
-  return { sync, startAuto, openManual: () => { openWindow(true); load(); }, importTeacher };
+  return { sync, startAuto, board: () => board, openManual: () => { openWindow(true); load(); }, importTeacher };
 }
 
 module.exports = { init, buildTimes, EXTRACT };

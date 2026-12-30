@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('api', {
   importTimetable: () => ipcRenderer.invoke('tt:import'),
   exportTimetable: (times, cells) => ipcRenderer.invoke('tt:export', times, cells),
   comciSync: (opts) => ipcRenderer.invoke('comci:sync', opts),
+  comciBoard: () => ipcRenderer.invoke('comci:board'), // 전교 시간표 (who-now.js)
   comciManual: () => ipcRenderer.invoke('comci:manual'),
   onComciStatus: (fn) => ipcRenderer.on('comci:status', (_e, v) => fn(v)),
   onTimetableImported: (fn) => ipcRenderer.on('tt:imported', (_e, res) => fn(res)),
@@ -23,6 +24,7 @@ contextBridge.exposeInMainWorld('api', {
   coolTitleLog: () => ipcRenderer.invoke('coolmsg:titleLog'), // 쪽지와 정한 제목 기록 (coolmsg/title-log.js)
   coolTitleLogClear: () => ipcRenderer.invoke('coolmsg:titleLogClear'),
   coolTitleLogShow: () => ipcRenderer.invoke('coolmsg:titleLogShow'),
+  coolPeople: () => ipcRenderer.invoke('coolmsg:people'), // 마이리스트와 사람 목록 (coolmsg/people.js)
   coolSent: () => ipcRenderer.invoke('coolmsg:sent'), // 보낸 쪽지 (coolmsg/sent.js)
   coolSentFiles: (key) => ipcRenderer.invoke('coolmsg:sentFiles', key), // 보낸 내 파일 정리 (filing/sent-main.js)
   coolSentTidy: (key, i, role, parts) => ipcRenderer.invoke('coolmsg:sentTidy', key, i, role, parts),

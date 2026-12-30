@@ -63,6 +63,9 @@ body.drop-hint main { outline: 3px dashed var(--main); outline-offset: -6px; }
 .cd-head { position: relative; flex: none; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .cd-who { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
 .cd-head b { color: var(--text); font-size: 13px; }
+.cd-now { font-size: 12px; color: var(--muted); }
+.cd-now:empty { display: none; }
+.cd-now.on { color: var(--text); font-weight: 700; }
 .cd-when { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cd-title { font-weight: 700; font-size: 14px; word-break: keep-all; overflow-wrap: anywhere; }
 .cd-body {

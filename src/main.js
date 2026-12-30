@@ -163,6 +163,7 @@ const comci = require('./comci').init({
   pickBestGrid,
 });
 ipcMain.handle('comci:sync', (_e, opts) => comci.sync({ interactive: true, ...(opts || {}) }));
+ipcMain.handle('comci:board', () => comci.board()); // 전교 시간표 (who-now.js)
 ipcMain.handle('comci:manual', () => comci.openManual());
 
 // ---------- 스킨: 그림 고르기 · 스킨 파일 저장/불러오기 ----------

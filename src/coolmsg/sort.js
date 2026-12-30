@@ -311,7 +311,7 @@
     const s = $('#coolSearch');
     if (s && s.value) s.value = ''; // 갈래를 누르면 지난 쪽지 검색은 끝내고 그 갈래로
     $('#csToast')?.remove();
-    $('#coolPanel').classList.remove('sent-on'); // '보낸 쪽지'(sent.js)를 보고 있었으면 닫음
+    $('#coolPanel').classList.remove('sent-on', 'people-on'); // '보낸 쪽지'(sent.js)를 보고 있었으면 닫음
     C().setFavOnly(v === 'ref'); // 다시 그림
   }
   function paintViews() {
