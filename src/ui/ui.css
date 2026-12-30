@@ -289,7 +289,11 @@ input[type=checkbox] { accent-color: var(--main); }
 #coolSent { display: none; }
 #coolPanel.sent-on #coolSent { display: flex; flex-direction: column; gap: 6px; }
 #coolPanel.sent-on #coolList { display: none; }
-#coolPanel.sent-on .cs-views button:not(.cs-sent) { background: none; border-color: var(--hair); color: var(--text); font-weight: 400; }
-#coolPanel.sent-on .cs-views .cs-sent { background: var(--main); border-color: var(--main); color: var(--main-text, #fff); font-weight: 700; }
+#coolPanel.sent-on .cs-views button { background: none; border-color: var(--hair); color: var(--text); font-weight: 400; }
+/* 보낸 쪽지 단추: 목록이 길어도 화면 아래에 붙어 있음 */
+.cs-foot { position: sticky; bottom: calc(var(--sp-3) * -1); z-index: 3; margin-top: 6px; padding: 4px 0; text-align: center; background: linear-gradient(var(--panel), var(--panel)), var(--bg); border-top: 1px solid var(--hair); }
+.cs-foot .cs-sent { padding: 2px 12px; border: 0; background: none; color: var(--muted); font-size: var(--fs-sm); }
+.cs-foot .cs-sent:hover { color: var(--text); text-decoration: underline; }
+#coolPanel:not(.sent-on) .to-recv, #coolPanel.sent-on .to-sent { display: none; }
 #coolSent .cm-head { padding-right: 96px; }
 .cm-wait { margin-top: 4px; font-size: var(--fs-cap); color: var(--muted); }

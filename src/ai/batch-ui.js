@@ -13,14 +13,14 @@
   let note = '';
   let undo = null; // 방금 옮긴 것 되돌리기 { text, run }
 
-  const openBtn = h('button', { class: 'small ai-batch-open', type: 'button', hidden: true, onclick: open });
+  const openBtn = h('button', { class: 'small ai-batch-open', type: 'button', hidden: true, onclick: open }, '정리'); // 검색 칸 옆의 작은 단추
   const left = () => C().waiting().filter((m) => !got.has(m.key));
 
   // 쪽지 탭을 다시 그릴 때마다 (sort.js paintViews)
   function sync(show) {
     const n = C()?.waiting().length || 0;
     openBtn.hidden = !show || n < 2;
-    openBtn.textContent = `밀린 쪽지 ${n}개 한꺼번에 정리`;
+    openBtn.title = `밀린 쪽지 ${n}개 한꺼번에 정리`;
     if (box && !busy) draw();
   }
   function open() {
@@ -113,6 +113,6 @@
         rest ? h('button', { class: 'gtd-b', type: 'button', onclick: () => { chosen = B.first(left()); note = ''; undo = null; draw(); } }, '더 정리하기') : null));
   }
 
-  document.querySelector('#coolPanel .cs-views')?.after(openBtn);
+  document.querySelector('#coolRefresh')?.before(openBtn);
   window.CoolBatch = { sync };
 })();
