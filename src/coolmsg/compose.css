@@ -31,4 +31,4 @@
 .cn-btns { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 #coolNew .cr-note:empty { display: none; }
 .cn-head { display: flex; align-items: center; justify-content: space-between; }
-.cn-go { background: var(--main); border-color: var(--main); color: var(--main-text, #fff); font-weight: 700; }
+#coolNew .cn-go { background: var(--main); border-color: var(--main); color: var(--main-text, #fff); font-weight: 700; }
