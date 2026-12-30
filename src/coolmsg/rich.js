@@ -66,6 +66,15 @@
     } catch { /* 같은 출처가 아니면 그냥 둠 */ }
   }
 
+  // 본문(iframe)을 누른 뒤에는 키가 iframe 안에만 들어가므로, 분류 1~6과 Esc를 바깥 창으로 넘김 (sort.js·panel.js 가 받음)
+  function hookKeys(frame) {
+    frame.contentDocument?.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.altKey || e.metaKey || !/^([1-6]|Escape)$/.test(e.key)) return;
+      e.preventDefault();
+      frame.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, code: e.code, bubbles: true, cancelable: true }));
+    });
+  }
+
   async function enhance(box, m) {
     if (!m || !m.key || !api.coolDetail) return;
     let d;
@@ -76,7 +85,7 @@
       const frame = el('iframe', 'cd-frame');
       frame.setAttribute('sandbox', 'allow-same-origin'); // 스크립트는 못 돌게
       frame.srcdoc = d.doc;
-      frame.addEventListener('load', () => hookLinks(frame));
+      frame.addEventListener('load', () => { hookLinks(frame); hookKeys(frame); });
       body.replaceWith(frame);
     }
     const old = box.querySelector('.cd-files');
