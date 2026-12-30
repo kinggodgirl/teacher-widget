@@ -37,7 +37,7 @@ if (o['-export-txt']) fs.writeFileSync(o['-export-txt'], '\\ufeff' + hit.join('\
   fs.writeFileSync(path.join(T, 'scopes.json'), JSON.stringify(cfg));
   Object.assign(process.env, { TW_ES_PATH: es, TW_RECENT_DIR: lnk });
   const handlers = {}, events = {};
-  const electron = { shell: { readShortcutLink: (p) => ({ target: fs.readFileSync(p, 'utf8') }) }, globalShortcut: { register: () => true, unregister() {} }, clipboard: {}, Menu: {}, nativeImage: {} };
+  const electron = { app: { on() {} }, shell: { readShortcutLink: (p) => ({ target: fs.readFileSync(p, 'utf8') }) }, globalShortcut: { register: () => true, unregister() {} }, clipboard: {}, Menu: {}, nativeImage: {} };
   const orig = Module._load;
   Module._load = function (id, ...r) { return id === 'electron' ? electron : orig.call(this, id, ...r); };
   let api;

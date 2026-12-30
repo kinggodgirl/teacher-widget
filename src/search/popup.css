@@ -1,0 +1,19 @@
+/* 검색 전용 창 (popup.html). 처음엔 막대만, 글자를 치면 아래로 결과가 늘어남 */
+html, body.search-popup { background: transparent; }
+body.search-popup { border: 0; padding: 16px 24px 32px; }
+body.search-popup main {
+  flex: 0 1 auto; min-height: 0; margin: 0; padding: 8px 12px 12px; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 24px;
+  box-shadow: 0 10px 24px rgba(0,0,0,.28);
+}
+body.search-popup.bare main { padding-bottom: 8px; border-radius: 34px; }
+body.search-popup #search { display: flex; min-height: 0; padding: 0; overflow: hidden; }
+body.search-popup.bare #search > :not(.sr-top) { display: none; }
+
+body.search-popup .sr-top, body.search-popup .sr-top:focus-within { background: none; border: 0; box-shadow: none; min-height: 48px; flex: none; padding: 0 4px 0 10px; gap: 12px; }
+body.search-popup .sr-top > .ui-ico { width: 20px; height: 20px; }
+body.search-popup .sr-q.field { font-size: 17px; height: 46px; color: var(--text); }
+body.search-popup .sr-opts, body.search-popup .sr-scopes, body.search-popup .sr-subs, body.search-popup .sr-meta, body.search-popup .sr-banner { flex: none; margin: 0 8px; }
+body.search-popup .sr-list { flex: 0 1 auto; min-height: 0; overflow-y: auto; border: 0; box-shadow: none; background: none; }
+body.search-popup .sr-hint { font-size: var(--fs-cap); color: var(--muted); white-space: nowrap; }
+body.search-popup:not(.bare) .sr-hint { display: none; }

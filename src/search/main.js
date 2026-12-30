@@ -1,7 +1,7 @@
 // 파일 검색(PC 전체 · 업무 폴더): 메인 프로세스 쪽 (Everything 의 es.exe 를 불러 결과 경로를 받음)
-// main.js 에서 require('./search/main').init({ app, ipcMain, getWin, bringFront }) 한 줄로 붙입니다.
+// main.js 에서 require('./search/main').init({ app, ipcMain, getData }) 한 줄로 붙입니다.
 // 범위 목록은 userData\scopes.json (처음엔 scopes.default.json 을 복사). 고치면 다음 검색부터 바로 반영.
-const { shell, globalShortcut, clipboard, Menu, nativeImage } = require('electron');
+const { shell, globalShortcut, clipboard, Menu, nativeImage, BrowserWindow } = require('electron');
 const { execFile, spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -20,7 +20,8 @@ const fsx = {
   },
 };
 
-function init({ app, ipcMain, getWin, bringFront }) {
+function init({ app, ipcMain, getData }) {
+  const popup = require('./popup-win').init(); // 단축키로 뜨는 검색 전용 창
   const cfgFile = () => path.join(app.getPath('userData'), 'scopes.json');
   const recent = require('./recent').init({ app });
   let cfgCache = null, cfgMtime = 0, cfgError = '';
@@ -264,16 +265,19 @@ function init({ app, ipcMain, getWin, bringFront }) {
   // 다른 창(쿨메신저 첨부, 메일, 탐색기)으로 끌어다 놓기
   ipcMain.on('search:drag', (e, p) => {
     if (typeof p !== 'string' || !fsx.exists(p)) return;
-    e.sender.startDrag({ file: p, icon: nativeImage.createFromPath(path.join(__dirname, '..', 'icon.png')).resize({ width: 32 }) });
+    popup.holding(() => e.sender.startDrag({ file: p, icon: nativeImage.createFromPath(path.join(__dirname, '..', 'icon.png')).resize({ width: 32 }) }));
   });
   // 오른쪽 클릭 메뉴. 고른 일의 이름을 돌려줌
-  ipcMain.handle('search:menu', () => new Promise((resolve) => {
+  ipcMain.handle('search:menu', (e) => popup.holding(() => new Promise((resolve) => {
     let picked = '';
     const item = (label, id, accelerator) => ({ label, accelerator, registerAccelerator: false, click: () => { picked = id; } });
     Menu.buildFromTemplate([
       item('열기', 'open', 'Enter'), item('들어 있는 폴더 열기', 'reveal', 'Ctrl+Enter'), { type: 'separator' }, item('경로 복사', 'copy', 'Ctrl+Shift+C'),
-    ]).popup({ window: getWin(), callback: () => setTimeout(() => resolve(picked), 0) });
-  }));
+    ]).popup({ window: BrowserWindow.fromWebContents(e.sender), callback: () => setTimeout(() => resolve(picked), 0) });
+  })));
+  ipcMain.on('search:hide', () => popup.hide());
+  // 검색 전용 창에 입힐 색 (그림은 빼고)
+  ipcMain.handle('search:skin', () => ({ ...(getData().skin || {}), bgImage: '', charImage: '' }));
   ipcMain.handle('search:openConfig', () => { ensureCfgFile(); return shell.openPath(cfgFile()); });
   ipcMain.handle('search:esHelp', () => shell.openExternal(ES_DOWNLOAD));
 
@@ -286,13 +290,11 @@ function init({ app, ipcMain, getWin, bringFront }) {
     hotkeyOn = want; hotkeyOk = false;
     if (!want || !app.isReady()) return;
     try {
-      hotkeyOk = globalShortcut.register(want, () => {
-        bringFront();
-        getWin()?.webContents.send('search:open');
-      });
+      hotkeyOk = globalShortcut.register(want, () => popup.toggle());
     } catch { hotkeyOk = false; }
   }
   app.whenReady().then(() => { hotkeyOn = ''; getCfg(); registerHotkey(); });
+  setTimeout(() => { if (hotkeyOk) popup.create(); }, 5000).unref(); // 처음 누를 때도 바로 뜨게 미리 만들어 둠
 
   return { search, cancelAll };
 }

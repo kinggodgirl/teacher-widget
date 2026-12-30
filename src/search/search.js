@@ -1,8 +1,10 @@
-// 파일 검색: 화면 쪽. 위 막대의 돋보기(또는 Ctrl+F, 어디서든 Ctrl+Alt+F)로 엽니다.
+// 파일 검색: 화면 쪽. 위젯에서는 위 막대의 돋보기(또는 Ctrl+F)로, 어디서든 Ctrl+Alt+F 로 검색 전용 창(popup.html)을 엽니다.
+// 두 곳이 이 파일을 함께 씁니다. POP = 검색 전용 창
 // 열 때마다 PC 전체에서 찾고(최근에 연 파일 → 업무 폴더 → 그 밖의 PC), '찾는 곳'을 누르면 업무 폴더로 좁힙니다.
 // 업무 폴더 단추는 scopes.json 과 실제 폴더에서 오고, 검색은 Everything(es.exe)이 합니다.
 // 다른 파일은 건드리지 않고, 자기 화면(#search)과 설정 칸을 스스로 붙입니다. ui/ui.js 보다 먼저 불러옵니다.
 (() => {
+  const POP = document.body.classList.contains('search-popup');
   const api = window.api.search;
   const $ = (s, root = document) => root.querySelector(s);
   const { el, pad } = window.TW;
@@ -29,7 +31,7 @@
   btn.id = 'btnSearch';
   btn.title = '파일 검색 (Ctrl+F)';
   btn.style.setProperty('--ico', ICO.search);
-  $('#btnSettings').before(btn);
+  if (!POP) $('#btnSettings').before(btn);
   btn.addEventListener('click', () => (document.body.classList.contains('search-open') ? close() : open()));
 
   // ---------- 화면 ----------
@@ -39,7 +41,7 @@
   q.type = 'search'; q.placeholder = '파일 이름으로 찾기'; q.autocomplete = 'off'; q.spellcheck = false;
   const closeBtn = el('button', 'ui-iconbtn'); closeBtn.title = '닫기 (Esc)'; closeBtn.append(ico('close'));
   closeBtn.addEventListener('click', () => close());
-  top.append(ico('search'), q, closeBtn);
+  top.append(ico('search'), q, ...(POP ? [el('span', 'sr-hint', '↓ 최근 파일')] : [closeBtn]));
   const scopesBox = el('div', 'sr-scopes');
   const subBox = el('div', 'sr-subs');
   const opts = el('div', 'sr-opts');
@@ -118,15 +120,22 @@
   let timer = 0;
   let note = '';
   let waiting = false;
-  q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 90); });
+  let busy = false;      // 친 글자의 결과가 아직 안 나옴
+  let enterWait = null;  // 결과가 나오기 전에 누른 Enter: 나오면 그때 엶 (앞 글자의 결과를 열지 않게)
+  let showRecent = false; // 검색 전용 창에서 빈 칸에 ↓ 를 누름
+  q.addEventListener('input', () => { busy = true; enterWait = null; showRecent = false; clearTimeout(timer); timer = setTimeout(run, 90); });
   async function run() {
     const s = scopeOf();
     if (!s) return;
     const my = ++seq;
+    if (POP) document.body.classList.toggle('bare', !q.value.trim() && !showRecent);
+    if (POP && !q.value.trim() && !showRecent) { busy = false; groups = []; note = ''; showBanner(null); draw(); pane.classList.remove('busy'); return; }
+    busy = true;
     pane.classList.add('busy');
     const r = await api.run({ seq: my, text: q.value, scope: s.id, subPath: st.sub, includeInbox: st.inbox, includeArchive: st.archive, includeSystem: st.system, docsOnly: st.docs });
     if (my !== seq || r.stale) return;
     pane.classList.remove('busy');
+    busy = false;
     note = r.note || '';
     meta.dataset.limited = r.limited ? '1' : '';
     if (r.error) {
@@ -145,6 +154,7 @@
     groups = r.groups || [];
     sel = 0;
     draw();
+    if (enterWait) { const e = enterWait; enterWait = null; if (visible()[0]) act(visible()[0][0].path, e); }
   }
 
   const visible = () => (st.final ? groups.map((g) => g.filter((x) => x.final)).filter((g) => g.length) : groups);
@@ -216,15 +226,13 @@
       li.appendChild(ys);
     }
     const fb = el('button', 'ui-iconbtn sr-reveal'); fb.type = 'button'; fb.title = '들어 있는 폴더 열기 (Ctrl+Enter)'; fb.append(ico('folder'));
-    fb.addEventListener('click', (e) => { e.stopPropagation(); window.api.links.reveal(cur.path); });
+    fb.addEventListener('click', (e) => { e.stopPropagation(); reveal(cur.path); });
     li.appendChild(fb);
     li.addEventListener('click', () => openPath(cur.path));
     li.addEventListener('contextmenu', async (e) => {
       e.preventDefault(); sel = gi; markSel();
-      const act = await api.menu();
-      if (act === 'open') openPath(cur.path);
-      else if (act === 'reveal') window.api.links.reveal(cur.path);
-      else if (act === 'copy') copyPath(cur.path);
+      const pick = await api.menu();
+      if (pick === 'copy') copyPath(cur.path); else if (pick) act(cur.path, pick);
     });
     li.draggable = true;
     li.addEventListener('dragstart', (e) => { e.preventDefault(); api.drag(cur.path); });
@@ -234,10 +242,15 @@
   function markSel() { rowEls.forEach((li, i) => li.classList.toggle('sel', i === sel)); rowEls[sel]?.scrollIntoView({ block: 'nearest' }); }
   async function openPath(p) {
     const r = await window.api.links.open(p);
-    if (r && r.ok) api.opened(p);
+    if (r && r.ok) { api.opened(p); if (POP) api.hide(); }
     if (r && !r.ok) showBanner({ kind: 'error', message: r.error });
   }
 
+  async function reveal(p) {
+    const r = await window.api.links.reveal(p);
+    if (POP && r && r.ok) api.hide();
+  }
+  const act = (p, what) => (what === 'reveal' ? reveal(p) : openPath(p));
   function copyPath(p) {
     api.copyPath(p);
     meta.textContent = '경로를 복사했어요.';
@@ -248,22 +261,29 @@
     const gs = visible();
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
+      if (POP && e.key === 'ArrowDown' && !q.value.trim() && !showRecent) { showRecent = true; run(); return; }
       if (!gs.length) return;
       sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + gs.length) % gs.length; markSel();
-    } else if (e.key === 'Enter' && gs[sel]) {
-      e.preventDefault();
-      if (e.ctrlKey) window.api.links.reveal(gs[sel][0].path); else openPath(gs[sel][0].path);
+    } else if (e.key === 'Enter' && e.target === q && busy) {
+      e.preventDefault(); enterWait = e.ctrlKey ? 'reveal' : 'open';
+    } else if (e.key === 'Enter' && gs[sel] && !e.target.closest('button')) {
+      e.preventDefault(); act(gs[sel][0].path, e.ctrlKey ? 'reveal' : 'open');
     } else if (e.ctrlKey && e.shiftKey && e.code === 'KeyC' && gs[sel]) {
       e.preventDefault(); copyPath(gs[sel][0].path);
     } else if (e.key === 'Escape') {
       e.preventDefault();
-      if (q.value) { q.value = ''; run(); } else close();
+      if (q.value && !POP) { q.value = ''; run(); } else close();
     }
   });
   document.addEventListener('keydown', (e) => {
-    if (e.ctrlKey && !e.altKey && (e.key === 'f' || e.key === 'F')) { e.preventDefault(); open(); }
+    if (e.ctrlKey && !e.altKey && (e.key === 'f' || e.key === 'F')) { e.preventDefault(); if (POP) { q.focus(); q.select(); } else open(); }
   });
-  window.api.search.onOpen(() => open());
+  if (POP) {
+    api.onOpen(() => { api.skin().then((s) => window.Skins.apply(s)); open(); });
+    api.onReset(reset);
+    api.skin().then((s) => window.Skins.apply(s));
+    document.addEventListener('mousedown', (e) => { if (!e.target.closest('main')) api.hide(); }); // 막대 바깥(투명한 곳)
+  }
 
   // ---------- 열고 닫기 ----------
   async function load() {
@@ -271,9 +291,16 @@
     if (!cfg.scopes.some((s) => s.id === st.scope)) st.scope = cfg.scopes[0]?.id;
     drawScopes(); drawOpts(); drawSubs();
     if (!cfg.rootExists && !isPc()) showBanner({ kind: 'missing', message: `업무 폴더를 찾지 못했어요: ${cfg.root}` });
-    btn.title = `파일 검색 (Ctrl+F${cfg.hotkey ? `, 어디서든 ${cfg.hotkey.replace('Control', 'Ctrl')}` : ''})`;
+    btn.title = `파일 검색 (Ctrl+F${cfg.hotkey ? `, 어디서든 검색 창 ${cfg.hotkey.replace('Control', 'Ctrl')}` : ''})`;
+  }
+  function reset() {
+    clearTimeout(timer);
+    Object.assign(st, FRESH, { sub: [] });
+    q.value = ''; enterWait = null; showRecent = false; seq++;
+    document.body.classList.add('bare');
   }
   async function open() {
+    if (POP) { reset(); q.focus(); await load(); run(); return; }
     if (!document.body.classList.contains('search-open')) { prevTab = localStorage.getItem('tab') || 'today'; Object.assign(st, FRESH, { sub: [] }); }
     window.showTab('search');
     localStorage.setItem('tab', prevTab); // 다음에 켤 때·설정에서 돌아갈 때는 원래 탭으로
@@ -283,6 +310,7 @@
     run();
   }
   function close() {
+    if (POP) { api.hide(); return; }
     document.body.classList.remove('search-open');
     window.showTab(prevTab);
   }
@@ -291,6 +319,7 @@
     if (e.target.closest('#tabs button, #btnSettings')) document.body.classList.remove('search-open');
   }, true);
 
+  if (POP) return;
   // ---------- 설정 칸 (위젯 묶음에 들어감) ----------
   const box = el('div', 'sr-settings');
   const status = el('p', 'hint sr-status', 'Everything 상태를 확인하려면 아래 단추를 누르세요.');
