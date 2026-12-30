@@ -27,6 +27,8 @@ body.search-open #btnSearch { background: rgba(255,255,255,.22); opacity: 1; }
 .sr-chip.on { background: var(--main); border-color: var(--main); color: var(--main-text); font-weight: 600; }
 .sr-chip.missing { opacity: .45; border-style: dashed; }
 .sr-chip.sm { height: 22px; padding: 0 8px; font-size: var(--fs-cap, 11px); border-radius: 11px; }
+.sr-scopes[hidden] { display: none; }
+.sr-where-btn { height: 24px; }
 .sr-subs { display: flex; flex-direction: column; gap: 4px; }
 .sr-subs:empty { display: none; }
 .sr-subrow { align-items: center; padding-left: 2px; }
@@ -63,6 +65,9 @@ body.search-open #btnSearch { background: rgba(255,255,255,.22); opacity: 1; }
 .sr-row.sel { background: var(--tint); box-shadow: none; }
 .sr-row.sel + .sr-row { box-shadow: none; }
 .sr-row.old .sr-name { color: var(--muted); }
+/* 묶음 이름: 최근에 연 파일 · 업무 폴더 · 그 밖의 PC */
+.sr-sec { padding: 8px 8px 4px; font-size: var(--fs-cap, 11px); font-weight: 700; color: var(--muted); }
+.sr-sec + .sr-row { box-shadow: none; }
 .sr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .sr-name { font-weight: 600; font-size: var(--fs-body, 13px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sr-name mark { background: color-mix(in srgb, var(--accent) 70%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
