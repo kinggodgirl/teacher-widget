@@ -103,9 +103,17 @@ contextBridge.exposeInMainWorld('api', {
     run: (req) => ipcRenderer.invoke('search:run', req),
     subdirs: (scope, sub) => ipcRenderer.invoke('search:subdirs', scope, sub),
     check: () => ipcRenderer.invoke('search:check'),
+    ready: () => ipcRenderer.invoke('search:ready'), // 켜는 중인 Everything 기다리기
+    opened: (p) => ipcRenderer.send('search:opened', p), // 최근에 연 파일로 기억
+    copyPath: (p) => ipcRenderer.send('search:copyPath', p),
+    drag: (p) => ipcRenderer.send('search:drag', p),
+    menu: () => ipcRenderer.invoke('search:menu'),
     openConfig: () => ipcRenderer.invoke('search:openConfig'),
     esHelp: () => ipcRenderer.invoke('search:esHelp'),
-    onOpen: (fn) => ipcRenderer.on('search:open', () => fn()),
+    skin: () => ipcRenderer.invoke('search:skin'),
+    hide: () => ipcRenderer.send('search:hide'),
+    onOpen: (fn) => ipcRenderer.on('search:open', () => fn()), // 검색 전용 창이 뜰 때
+    onReset: (fn) => ipcRenderer.on('search:reset', () => fn()),
   },
   neis: { // 급식·학사일정 (school.js)
     searchSchool: (name, key) => ipcRenderer.invoke('neis:searchSchool', name, key),

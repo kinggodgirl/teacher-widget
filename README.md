@@ -185,12 +185,15 @@ npm run dist     # Windows용 빌드 (dist 폴더, 설치형+포터블). 설치�
 ## 두 PC 자료 합치기 (OneDrive)
 ⚙ 설정 → "두 PC 자료 합치기"를 두 PC 모두에서 켜고, 같은 OneDrive 계정의 같은 폴더를 고릅니다. 각 PC는 `교사위젯\pc-sync\<PC 번호>.json`에 자기 자료와 항목별 고친 시각을 쓰고, 1분마다 다른 PC 파일을 읽어 할 일·내 일정·메모·진도(반 단위)·시간표 칸·교시 시간을 항목마다 나중에 고친 쪽으로 합칩니다. 지운 항목은 지운 시각을 기억해 다른 PC에서도 지웁니다(90일 보관). 처음 켤 때 원래 있던 자료끼리 다르면 "주 컴퓨터" 쪽이 이깁니다. "이 PC 자료를 주 컴퓨터 자료로 바꾸기"로 한 번에 받아 올 수도 있습니다. 쿨메신저 쪽지 목록·스킨·창 위치는 PC마다 따로입니다. 할 일로 고른 쪽지는 보낸 사람·원문이 할 일과 함께 옮겨 가고, 할 일의 📨로 원문을 봅니다. 위젯에 입력 중이면 잠시 기다렸다 합치고, 합친 뒤 화면을 다시 엽니다.
 
-## 업무 폴더 맞춤 검색 (Everything)
-위 막대의 돋보기, 위젯 안에서 Ctrl+F, 어디서든 Ctrl+Alt+F로 엽니다. 검색은 Windows 파일 검색 프로그램 [Everything](https://www.voidtools.com/)이 하고, 위젯은 업무 폴더 체계에 맞춘 범위 단추와 스위치만 둡니다.
-- 준비: Everything 설치·실행, 명령줄 도구 `es.exe`(voidtools 내려받기 페이지의 "ES")를 `%LOCALAPPDATA%\Microsoft\WindowsApps` 또는 Everything 폴더에 둡니다. ⚙ 설정 → 위젯 → "Everything 확인"으로 점검합니다.
-- 범위: 올해 업무 · 수업 · 담임 · … · 학습지 · 업무 전체. `10_{학년도}학년도`는 3월 기준으로 자동으로 바뀌고, 새 학년도 폴더가 아직 없으면 가장 최근 학년도 폴더를 씁니다. 학습지는 학년 → 단원 단추로 좁히고, `…_25.hwp`·`…_26.hwp` 같은 연도 버전을 한 줄로 묶어 연도 칩으로 엽니다.
-- 스위치: 최종만(`_최종`) · 문서만 · 임시보관함 포함 · 지난 자료(90_보관의 지난 학년도 같은 자리). `80_개인`은 언제나 빠집니다.
-- 결과는 이름 앞 날짜(YYMMDD) 또는 수정일 최신순. Enter·클릭 = 열기, Ctrl+Enter·오른쪽 클릭 = 들어 있는 폴더 열기, Esc = 지우기/닫기.
+## 파일 검색 (Everything 창 대신, 1.64.0)
+어디서든 Ctrl+Alt+F를 누르면 화면 가운데에 검색 전용 창이 뜹니다(다시 누르거나 Esc, 다른 곳을 누르거나 파일을 열면 닫힘). 빈 칸에서 ↓를 누르면 최근 파일이 나옵니다. 위젯 안에서는 위 막대의 돋보기나 Ctrl+F로 엽니다. 검색 엔진은 Windows 파일 검색 프로그램 [Everything](https://www.voidtools.com/)이고, 위젯이 결과를 업무에 맞게 다시 늘어놓습니다.
+- 준비: Everything 설치, 명령줄 도구 `es.exe`(voidtools 내려받기 페이지의 "ES")를 `%LOCALAPPDATA%\Microsoft\WindowsApps` 또는 Everything 폴더에 둡니다. ⚙ 설정 → 위젯 → "Everything 확인"으로 점검합니다. Everything이 꺼져 있으면 위젯이 창 없이 켭니다(보통과 다른 곳에 깔았으면 `scopes.json`의 `everythingPath`에 적음).
+- 열 때마다 **PC 전체**에서 찾습니다. 차례는 최근에 연 파일 → 업무 폴더 → 그 밖의 PC. 검색어가 없으면 최근에 연 파일(Windows 최근 항목 포함)과 업무 폴더에서 최근에 고친 파일이 나옵니다.
+- Windows·Program Files·AppData 같은 시스템 폴더(`noiseFolders`)는 빼고, "시스템 파일까지"를 켜면 넣습니다. 하나도 못 찾으면 폴더 이름과 시스템 폴더까지 스스로 넓혀 다시 찾습니다. `80_개인`은 언제나 빠집니다.
+- "찾는 곳"을 누르면 업무 폴더 하나로 좁힙니다. `10_{학년도}학년도`는 3월 기준으로 자동으로 바뀌고, 그 아래 단추는 실제 있는 번호 폴더(1_수학, 2_담임 …)를 그대로 따릅니다. 학습지는 학년 → 단원 단추로 좁히고, `…_25.hwp`·`…_26.hwp` 같은 연도 버전을 한 줄로 묶어 연도 칩으로 엽니다.
+- 스위치: 최종만(`_최종`) · 문서만. 업무 폴더로 좁혔을 때는 임시보관함 포함 · 지난 자료(90_보관의 지난 학년도 같은 자리). 다음에 열면 모두 처음 상태로 돌아갑니다.
+- "채점 기준"처럼 따옴표로 묶으면 그대로 이어진 글자만, `ext:pdf`·`*.hwp`·`dm:today` 같은 Everything 검색 문법도 됩니다.
+- Enter·클릭 = 열기, Ctrl+Enter = 들어 있는 폴더 열기, Ctrl+Shift+C = 경로 복사, 오른쪽 클릭 = 메뉴, 끌기 = 다른 창에 파일 놓기, Esc = 지우기/닫기.
 - 범위 목록·폴더 이름·단축키는 userData의 `scopes.json`(설정의 "범위 설정 파일 열기")에서 고칩니다. 저장하면 다음 검색부터 반영됩니다. 처음 내용은 `src/search/scopes.default.json`.
 
 ## 자료 저장과 백업
@@ -201,7 +204,7 @@ npm run dist     # Windows용 빌드 (dist 폴더, 설치형+포터블). 설치�
 - 시험: `npm test` (`test/`의 시험을 모두 돌림). PR과 배포 때 GitHub에서도 자동으로 돌고, 통과해야 배포됨
 - 자료 파일 읽기·쓰기·백업: `src/store.js` / 창 위치가 모니터 안인지: `src/window-bounds.js`
 - 화면 파일들이 함께 쓰는 도우미(요소 만들기, 날짜·시각): `src/ui/dom.js` (`window.TW`). 새 화면 파일은 여기 것을 씀
-- 업무 폴더 맞춤 검색: `src/search/` (`core.js` 계산·`main.js` es.exe 실행·`search.js`/`search.css` 화면), 시험 `node test/search.test.js`
+- 업무 폴더 맞춤 검색: `src/search/` (`core.js` 계산·`main.js` es.exe 실행·`recent.js` 최근에 연 파일·`popup-win.js`/`popup.html`/`popup.css` 검색 전용 창·`search.js`/`search.css` 화면), 시험 `test/search.test.js`·`test/search-main.test.js`
 - 화면 정돈·디자인 규칙: `src/ui/ui.css`(간격·글자·색 단계, 모든 탭 카드·단추 모양), `src/ui/ui.js`(아이콘 탭, '일정' 합치기, 시간표 ⋯ 메뉴, 설정 묶음). 다른 파일이 만든 화면을 옮기고 꾸미기만 하므로 맨 뒤에 불러옴
 - '오늘' 화면: `src/ui/today.js` (progress.js의 `Progress.todayRows`, 할 일, 나이스, calEvents를 읽기만 함)
 - 두 PC 합치기: `src/pc-sync.js`(메인, 항목별 시각·합치기), `src/pc-sync-ui.js`(설정 칸), 이 PC 번호·시각은 userData `pc-sync-meta.json`

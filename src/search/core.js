@@ -27,6 +27,8 @@ function yearFolderRegex(cfg) {
 // 설정 파일엔 \ 로 적지만, 시험(리눅스)에서도 돌도록 운영체제 구분자로 이어 붙임
 const joinRel = (base, rel) => (rel ? path.join(base, ...String(rel).split(/[\\/]+/).filter(Boolean)) : base);
 
+const PC = 'pc'; // 범위 'PC 전체' (scopes.json 에는 없음)
+
 // 설정 → 실제 폴더들. fsx: { exists(p), listDirs(p) }
 function resolve(cfg, { env = process.env, now = new Date(), fsx }) {
   let root = expandEnv(cfg.root, env);
@@ -42,7 +44,7 @@ function resolve(cfg, { env = process.env, now = new Date(), fsx }) {
       .filter(([, y]) => y <= year).sort((a, b) => b[1] - a[1]);
     if (found.length) [yearFolder, yearUsed] = found[0];
   }
-  const scopes = (cfg.scopes || []).filter((s) => s && s.id && s.label).map((s) => {
+  let scopes = (cfg.scopes || []).filter((s) => s && s.id && s.label && s.id !== PC).map((s) => {
     const raw = String(s.path || '');
     const inYear = raw.includes('{yearFolder}');
     const rel = raw.replace('{yearFolder}', yearFolder);
@@ -54,6 +56,23 @@ function resolve(cfg, { env = process.env, now = new Date(), fsx }) {
       groupYears: !!s.groupYears || (Array.isArray(s.subLevels) && s.subLevels.length > 0),
     };
   });
+  // 올해 업무 폴더 아래는 해마다 바뀌므로 설정에 적힌 이름보다 실제 폴더를 따름:
+  // 없는 폴더의 단추는 빼고, 설정에 없는 번호 붙은 폴더(1_수학, 3_보직 …)는 단추로 더함
+  const yearPath = path.join(root, yearFolder);
+  if (fsx.exists(yearPath)) {
+    scopes = scopes.filter((s) => !(s.inYear && s.sub) || s.exists);
+    const known = new Set(scopes.map((s) => s.path));
+    const hide = new Set([...(cfg.excludeByDefault || []), ...(cfg.alwaysExclude || [])]);
+    const extra = fsx.listDirs(yearPath)
+      .filter((n) => /^\d+[_.\s-]/.test(n) && !hide.has(n) && !known.has(path.join(yearPath, n)))
+      .sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }))
+      .map((n) => ({
+        id: 'year:' + n, label: n.replace(/^\d+[_.\s-]+/, '') || n, rel: path.join(yearFolder, n), path: path.join(yearPath, n), exists: true,
+        inYear: true, sub: n, subLevels: [], groupYears: false,
+      }));
+    const at = scopes.reduce((k, s, i) => (s.inYear ? i + 1 : k), 0);
+    scopes.splice(at, 0, ...extra);
+  }
   return { root, rootExists: fsx.exists(root), year: yearUsed, yearFolder, scopes };
 }
 
@@ -88,20 +107,59 @@ function exclusions(cfg, { includeInbox = false, includeArchive = false } = {}) 
   return [...ex].filter(Boolean).sort();
 }
 
-// 검색어 → 낱말들. 따옴표는 빼고 띄어쓰기로 나눔 (ES 는 인자를 공백으로 이어 붙여 Everything 에 넘김)
+// 검색어 → 낱말들. "채점 기준"처럼 따옴표로 묶으면 한 낱말 (빈칸 있는 인자는 Node 가 따옴표로 감싸고, ES 는 그대로 Everything 에 넘김)
+// 맨 앞의 - 와 / 는 ES 가 옵션으로 읽어 오류가 나므로 뗌
 function splitWords(text) {
-  return String(text || '').replace(/"/g, ' ').split(/\s+/).filter(Boolean);
+  const out = [];
+  for (const m of String(text || '').matchAll(/"([^"]*)"|([^\s"]+)/g)) {
+    const w = (m[1] ?? m[2]).trim().replace(/^[-/]+/, '');
+    if (w) out.push(w);
+  }
+  return out;
 }
 
-// es.exe 인자. 빼는 폴더의 공백은 ? (아무 한 글자) 로 바꿔 한 낱말로 유지
-function buildArgs({ dir, words = [], exclude = [], exts = [], filesOnly = false, limit = 500, exportFile = '' }) {
-  const a = ['-path', dir, '-n', String(limit), '-sort', 'date-modified-descending'];
+// es.exe 인자. dir 이 없으면 PC 전체. 빼는 폴더의 공백은 ? (아무 한 글자) 로 바꿔 한 낱말로 유지
+function buildArgs({ dir, words = [], exclude = [], exts = [], filesOnly = false, matchPath = false, limit = 500, exportFile = '' }) {
+  const a = dir ? ['-path', dir] : [];
+  a.push('-n', String(limit), '-sort', 'date-modified-descending');
+  if (matchPath) a.push('-p');
   if (filesOnly) a.push('/a-d');
   if (exportFile) a.push('-export-txt', exportFile, '-utf8-bom');
   a.push(...words);
   if (exts.length) a.push('ext:' + exts.join(';'));
   for (const n of exclude) a.push('!\\' + String(n).replace(/\s/g, '?') + '\\');
   return a;
+}
+
+// ---------- PC 전체 검색 ----------
+// 경로 안에 이 이름의 폴더가 있는지 (폴더 자신도 포함, 대소문자 무시)
+function insideAny(p, names) {
+  const parts = String(p).toLowerCase().split(/[\\/]+/);
+  return names.some((n) => parts.includes(String(n).toLowerCase()));
+}
+const under = (p, root) => {
+  const a = String(p).toLowerCase(), b = String(root).toLowerCase().replace(/[\\/]+$/, '');
+  return a === b || (a.startsWith(b) && /[\\/]/.test(a[b.length]));
+};
+
+// 최근에 연 파일은 Everything 을 거치지 않으므로 여기서 이름을 맞춰 봄. *.hwp, ext: 같은 문법이 있으면 맞추지 않음
+function nameMatches(name, words) {
+  if (words.some((w) => /[:\\/!<>|*?]/.test(w))) return false;
+  const low = name.normalize('NFC').toLowerCase();
+  return words.every((w) => low.includes(w.normalize('NFC').toLowerCase()));
+}
+
+// 차례: 최근에 연 파일(recentMax 까지) → 업무 폴더 → 그 밖의 PC. 이름이 검색어와 똑같은 것은 묶음 안에서 맨 위
+function arrangePc(rows, { recent = [], root, words = [], recentMax = 5 }) {
+  const key = (r) => (r.date ? new Date(r.date + 'T12:00:00').getTime() : r.mtime);
+  const want = words.join(' ').toLowerCase();
+  const exact = (r) => (want && [r.name.toLowerCase(), r.name.toLowerCase().replace(/\.[^.]+$/, '')].includes(want) ? 1 : 0);
+  const top = recent.slice(0, recentMax).map((r) => ({ ...r, sec: 'recent' }));
+  const seen = new Set(top.map((r) => r.path.toLowerCase()));
+  const rest = rows.filter((r) => !seen.has(r.path.toLowerCase()))
+    .map((r) => ({ ...r, sec: under(r.path, root) ? 'work' : 'pc' }))
+    .sort((a, b) => (a.sec === b.sec ? 0 : a.sec === 'work' ? -1 : 1) || exact(b) - exact(a) || key(b) - key(a) || b.mtime - a.mtime);
+  return [...top, ...rest];
 }
 
 // 결과 글자 풀기: BOM → UTF-8, 틀리면 CP949 (콘솔 코드페이지 출력일 때)
@@ -145,4 +203,4 @@ function groupYears(rows) {
   return out;
 }
 
-module.exports = { expandEnv, schoolYear, yearFolderName, yearFolderRegex, resolve, targets, exclusions, splitWords, buildArgs, decodeOutput, parseName, groupYears };
+module.exports = { PC, insideAny, under, nameMatches, arrangePc, expandEnv, schoolYear, yearFolderName, yearFolderRegex, resolve, targets, exclusions, splitWords, buildArgs, decodeOutput, parseName, groupYears };

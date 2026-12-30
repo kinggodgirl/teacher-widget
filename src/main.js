@@ -117,7 +117,7 @@ function createTray() {
 
 neis.register(ipcMain, app);
 require('./flow/main').init({ ipcMain, app, dialog, clipboard, getWin: () => win }); // 업무 흐름 글 복사·저장
-require('./search/main').init({ app, ipcMain, getWin: () => win, bringFront: () => bringFront() }); // 업무 폴더 맞춤 검색 (Everything)
+require('./search/main').init({ app, ipcMain, getData: () => data }); // 파일 검색 (Everything)
 updater.register(ipcMain, () => win); // ⚙ 설정의 업데이트 확인 단추
 // 폰으로 보내기: OneDrive 폴더에 JSON 파일 쓰기 (phone-sync.js)
 phone = require('./phone-sync').init({ ipcMain, app, dialog, getData: () => data, getWin: () => win });
