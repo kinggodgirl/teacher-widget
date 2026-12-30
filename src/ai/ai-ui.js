@@ -9,11 +9,14 @@
   // 단추를 누르는 동안 글자를 바꾸고, 안 되면 까닭을 say 칸에
   async function during(btn, doing, say, call) {
     if (btn.disabled) return null;
+    const ico = !!btn.querySelector('.ui-ico'); // 아이콘 단추는 글자를 바꾸지 않고 say 칸에 알림
     const name = btn.textContent;
-    btn.disabled = true; btn.textContent = doing; say.textContent = '';
+    btn.disabled = true; say.textContent = ico ? doing : '';
+    if (!ico) btn.textContent = doing;
     let r = null;
     try { r = await call(); } catch { r = { ok: false, error: `${window.AiWho.name()}에게 묻지 못했어요. 다시 눌러 주세요.` }; }
-    btn.disabled = false; btn.textContent = name;
+    btn.disabled = false;
+    if (ico) say.textContent = ''; else btn.textContent = name;
     if (!r.ok) { say.textContent = r.error; return null; }
     return r;
   }
@@ -25,8 +28,7 @@
     if (!row || !(m.full || m.text)) return;
     const out = el('div', 'ai-tidy');
     const say = el('div', 'ai-say'); say.setAttribute('role', 'status');
-    const btn = el('button', 'small', '정리');
-    btn.title = `${window.AiWho.name()}가 요약하고 할 일과 일정을 찾아요. 이 쪽지의 글을 이름을 가려서 보내요.`;
+    const btn = Ico.button('tidy', '정리', { tip: `${window.AiWho.name()}가 요약하고 할 일과 일정을 찾아요. 이 쪽지의 글을 이름을 가려서 보내요.` });
     const show = (r) => {
       const when = (d) => window.DueQuick.label(d);
       const line = (name, text, kind) => h('div', { class: 'ai-line' }, h('b', null, name), h('span', null, text),
@@ -45,11 +47,12 @@
     });
     out.hidden = true;
     row.prepend(btn);
-    row.before(out, say);
+    box.querySelector('.cd-foot').prepend(out, say);
     if (tidied.has(m.key)) show(tidied.get(m.key));
   }
 
   // ---------- 답 추천과 다듬기 ----------
+  // tools: 답장 칸 안의 아이콘 단추, more: 답장 칸 아래에 펴지는 것 (coolmsg/reply.js 가 놓음)
   function reply(ta, m) {
     const say = el('div', 'ai-say'); say.setAttribute('role', 'status');
     const out = el('div', 'ai-out'); out.hidden = true;
@@ -60,13 +63,13 @@
       say.replaceChildren();
       if (before.trim()) say.append(h('button', { class: 'link', type: 'button', onclick: () => { ta.value = before; ta.dispatchEvent(new Event('input')); say.replaceChildren(); ta.focus(); } }, '쓰던 글로 되돌리기'));
     };
-    const idea = h('button', { class: 'small', type: 'button', title: `${window.AiWho.name()}가 짧은 답을 두세 개 만들어요. 이 쪽지와 전에 보낸 짧은 답장 몇 개를 이름을 가려서 보내요.`, onclick: async () => {
+    const idea = Ico.button('idea', '답 추천', { tip: `${window.AiWho.name()}가 짧은 답을 두세 개 만들어요. 이 쪽지와 전에 보낸 짧은 답장 몇 개를 이름을 가려서 보내요.`, onclick: async () => {
       const r = await during(idea, '생각하는 중…', say, () => api.ai.reply(pick(m)));
       if (!r) return;
       out.replaceChildren(...r.replies.map((t) => h('button', { class: 'ai-pick', type: 'button', onclick: () => put(t) }, t)));
       out.hidden = false;
-    } }, '답 추천');
-    const fix = h('button', { class: 'small', type: 'button', title: `${window.AiWho.name()}가 쓴 글의 맞춤법과 말투를 다듬어요. 쓴 글을 이름을 가려서 보내요.`, onclick: async () => {
+    } });
+    const fix = Ico.button('fix', '다듬기', { tip: `${window.AiWho.name()}가 쓴 글의 맞춤법과 말투를 다듬어요. 쓴 글을 이름을 가려서 보내요.`, onclick: async () => {
       const text = ta.value.trim();
       if (!text) { say.textContent = '답장 칸에 글을 먼저 써 주세요.'; ta.focus(); return; }
       const r = await during(fix, '다듬는 중…', say, () => api.ai.polish(text));
@@ -76,8 +79,8 @@
       out.replaceChildren(h('div', { class: 'ai-text' }, r.text), odd.length ? h('div', { class: 'ai-warn' }, `숫자나 이름이 달라졌어요. ${odd.join('. ')}`) : '',
         h('div', { class: 'ai-row' }, h('button', { class: 'small', type: 'button', onclick: () => { out.hidden = true; ta.focus(); } }, '그대로 두기'), h('button', { class: 'small', type: 'button', onclick: () => put(r.text) }, '바꾸기')));
       out.hidden = false;
-    } }, '다듬기');
-    return h('div', { class: 'ai-tools' }, h('div', { class: 'ai-row' }, idea, fix), out, say);
+    } });
+    return { tools: [idea, fix], more: h('div', { class: 'ai-tools' }, out, say) };
   }
 
   // ---------- 설정 ----------

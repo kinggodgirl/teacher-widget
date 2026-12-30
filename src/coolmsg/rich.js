@@ -91,18 +91,14 @@
       const fail = (r) => showNote(note, d.key, r);
       if (items.length > 1) wrap.append(window.Filing.group({ d, items, note, fail })); // 여러 개면 폴더 하나로 묶음
       else wrap.append(window.Filing.row({ d, ...items[0], note, fail }));
-      if (d.files.some((f) => !f.found)) note.textContent = '흐린 파일은 아직 안 받은 파일이에요. 누르면 쿨메신저로 받아서 열어요.';
       const frag = document.createDocumentFragment();
       frag.append(wrap, note);
       if (old) old.replaceWith(frag);
-      else box.querySelector('.cd-btns')?.before(frag);
+      else box.querySelector('.cd-foot')?.before(frag);
     }
     const row = box.querySelector('.cd-btns');
     if (row && api.coolViewer) {
-      const big = el('button', 'small', '크게 보기');
-      big.title = '쿨메신저 쪽지 창처럼 큰 창으로 열기';
-      big.addEventListener('click', () => api.coolViewer(d.key));
-      row.prepend(big);
+      row.querySelector('.cd-copy').after(Ico.button('big', '크게 보기', { tip: '쿨메신저 쪽지 창처럼 큰 창으로 열기', onclick: () => api.coolViewer(d.key) }));
     }
   }
 

@@ -220,51 +220,43 @@
     const next = view === 'inbox' && !searchMode ? nextOf(m) : null;
     const goNext = () => { if (next) setTimeout(() => C().showDetail(next), 0); };
     const row = el('div', 'cs-detail');
-    row.append(el('span', 'cs-label', '분류'));
-    const b1 = el('button', `small${k === 'todo' ? ' on' : ''}`, '1 할 일');
-    b1.title = '할 일로 보내기 (마감일과 함께)';
+    // 아이콘과 숫자 키만 보이고, 이름은 마우스를 올리면 뜸
+    const pickBtn = (n, ico, label, tip, on, onclick) => {
+      const b = Ico.button(ico, `${n} ${label}`, { tip, cls: `cs-pick${on ? ' on' : ''}`, onclick });
+      b.prepend(el('small', '', String(n)));
+      row.append(b);
+      return b;
+    };
     const toTodo = (opts) => { close(); waiting = next ? { key: m.key, next } : null; C().quick(m, opts); };
-    b1.addEventListener('click', () => toTodo());
-    const b2 = el('button', `small${k === 'ref' ? ' on' : ''}`, '2 참고');
-    b2.title = '나중에 찾을 수 있게 ★ 참고로 두기';
-    b2.addEventListener('click', () => { dropDone(m.key); if (!C().isFav(m)) C().toggleFav(m); else C().rerender(); close(); goNext(); });
-    const b3 = el('button', `small${k === 'skip' ? ' on' : ''}`, k === 'skip' ? '3 넘김 풀기' : '3 넘김');
-    b3.title = '읽기만 하면 끝';
-    b3.addEventListener('click', () => { close(); if (k === 'skip') unskip(m); else { skip(m); goNext(); } });
-    row.append(b1, b2, b3);
+    const b1 = pickBtn(1, 'todo', '할 일', '할 일로 보내기 (마감일과 함께)', k === 'todo', () => toTodo());
+    const b2 = pickBtn(2, 'ref', '참고', '나중에 찾을 수 있게 ★ 참고로 두기', k === 'ref', () => { dropDone(m.key); if (!C().isFav(m)) C().toggleFav(m); else C().rerender(); close(); goNext(); });
+    const b3 = pickBtn(3, 'skip', k === 'skip' ? '넘김 풀기' : '넘김', '읽기만 하면 끝', k === 'skip', () => { close(); if (k === 'skip') unskip(m); else { skip(m); goNext(); } });
     // 할 일로 보낸 쪽지는 할 일 목록에서 끝내므로 완료 단추를 두지 않음
     let b4 = null, b5 = null;
     if (k !== 'todo') {
-      b4 = el('button', `small${k === 'done' ? ' on' : ''}`, k === 'done' ? '4 완료 풀기' : '4 완료');
-      b4.title = '바로 끝낸 일. 나중에 찾을 수 있게 완료에 보관';
-      b4.addEventListener('click', () => { close(); if (k === 'done') undone(m); else { done(m); goNext(); } });
-      b5 = el('button', 'small', '5 담임');
-      b5.title = '조종례 때 전할 일로 보내기 (마감일과 함께)';
-      b5.addEventListener('click', () => toTodo({ hr: true }));
-      row.append(b4, b5);
+      b4 = pickBtn(4, 'done', k === 'done' ? '완료 풀기' : '완료', '바로 끝낸 일. 나중에 찾을 수 있게 완료에 보관', k === 'done', () => { close(); if (k === 'done') undone(m); else { done(m); goNext(); } });
+      b5 = pickBtn(5, 'hr', '담임', '조종례 때 전할 일로 보내기 (마감일과 함께)', false, () => toTodo({ hr: true }));
     }
-    const b6 = el('button', `small${isEvent(m) ? ' on' : ''}`, '6 일정');
-    b6.title = '회의·행사: 날짜·시간·장소를 확인하고 달력에 넣기';
-    b6.addEventListener('click', () => toTodo({ kind: 'event' }));
-    row.append(b6);
-    const rr = el('div', 'cs-detail');
+    const b6 = pickBtn(6, 'event', '일정', '회의·행사: 날짜·시간·장소를 확인하고 달력에 넣기', isEvent(m), () => toTodo({ kind: 'event' }));
+    box.querySelector('.cd-foot').append(row);
+
+    // ⋯ 안: 보낸 사람 규칙. 정해 둔 규칙은 이름 옆에 보임
     const r = rule(m);
-    rr.append(el('span', 'cs-label', `${m.sender || '이 사람'} 쪽지는`));
+    if (r) box.querySelector('.cd-who').append(el('span', `cs-tag${r === 'top' ? ' top' : ''}`, r === 'top' ? '늘 위로' : '늘 넘김'));
+    const menu = el('div', 'ui-menu cs-menu'); menu.hidden = true;
+    menu.append(el('small', '', `${m.sender || '이 사람'} 쪽지는`));
     for (const [a, label] of [['top', '늘 위로'], ['skip', '늘 넘김'], [null, '규칙 없음']]) {
-      const b = el('button', `small${r === a ? ' on' : ''}`, label);
+      const b = el('button', 'ui-menu-item', `${r === a ? '✓ ' : ''}${label}`);
       b.addEventListener('click', () => { setRule(m, a); close(); C().showDetail(m); });
-      rr.append(b);
+      menu.append(b);
     }
-    const btns = box.querySelector('.cd-btns');
-    btns.before(row, rr);
-    // 아래 줄의 ☆ · + 할 일 은 위 분류 단추와 같아서 숨김
-    for (const b of btns.children) if (b.classList.contains('cd-fav') || /할 일/.test(b.textContent)) b.classList.add('cs-dup');
-    if (next) {
-      const n = el('button', 'small', '다음 ›');
-      n.title = '받은 쪽지의 다음 쪽지';
-      n.addEventListener('click', () => { close(); goNext(); });
-      btns.append(n);
-    }
+    const more = Ico.button('more', '보낸 사람 규칙', { onclick: () => { menu.hidden = !menu.hidden; more.setAttribute('aria-expanded', String(!menu.hidden)); } });
+    more.setAttribute('aria-expanded', 'false');
+    box.addEventListener('click', (e) => { if (!menu.contains(e.target) && !more.contains(e.target)) { menu.hidden = true; more.setAttribute('aria-expanded', 'false'); } });
+    const shut = box.querySelector('.cd-close');
+    shut.before(more);
+    if (next) shut.before(Ico.button('next', '다음 쪽지', { onclick: () => { close(); goNext(); } }));
+    box.querySelector('.cd-head').append(menu);
     const onKey = (e) => {
       if (!document.body.contains(box)) { document.removeEventListener('keydown', onKey); return; }
       if (e.target.closest?.('input, textarea, [contenteditable="true"]')) return;
