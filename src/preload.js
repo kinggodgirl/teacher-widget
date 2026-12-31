@@ -28,6 +28,9 @@ contextBridge.exposeInMainWorld('api', {
   coolPickFiles: () => ipcRenderer.invoke('coolmsg:pickFiles'), // 새 쪽지 (coolmsg/outgoing.js, remote.js)
   coolCheckFiles: (paths) => ipcRenderer.invoke('coolmsg:checkFiles', paths),
   coolCompose: (msg, opts) => ipcRenderer.invoke('coolmsg:compose', msg, opts),
+  coolHandoffCount: () => ipcRenderer.invoke('coolmsg:handoffCount'), // 클로드가 써 준 쪽지 (coolmsg/handoff.js)
+  coolHandoffTake: () => ipcRenderer.invoke('coolmsg:handoffTake'),
+  onCoolHandoff: (fn) => ipcRenderer.on('coolmsg:handoff', (_e, n) => fn(n)),
   coolSent: () => ipcRenderer.invoke('coolmsg:sent'), // 보낸 쪽지 (coolmsg/sent.js)
   coolSentFiles: (key) => ipcRenderer.invoke('coolmsg:sentFiles', key), // 보낸 내 파일 정리 (filing/sent-main.js)
   coolSentTidy: (key, i, role, parts) => ipcRenderer.invoke('coolmsg:sentTidy', key, i, role, parts),

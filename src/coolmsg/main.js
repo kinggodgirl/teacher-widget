@@ -99,6 +99,13 @@ function init({ getWin, getData, saveData }) {
   const people = () => require('./people').read({ customDir: customDir(), docs: [app.getPath('documents'), path.join(app.getPath('home'), 'Documents')] });
   ipcMain.handle('coolmsg:people', people);
   require('./outgoing').init({ getWin }); // 새 쪽지에 붙일 파일
+  // 클로드가 써 준 쪽지 (handoff.js)
+  const handoff = require('./handoff').create({
+    getData, saveData, people, roots: require('../phone-sync').oneDriveRoots, hasDb: () => !!reader.findDb(customDir()),
+    send: (n) => { const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send('coolmsg:handoff', n); },
+  });
+  ipcMain.handle('coolmsg:handoffCount', () => handoff.count());
+  ipcMain.handle('coolmsg:handoffTake', () => handoff.take());
   // 지난 쪽지까지 검색 (받은 쪽지 전체)
   ipcMain.handle('coolmsg:search', (_e, q, offset) => {
     const r = reader.search(String(q || '').slice(0, 200), { customDir: customDir(), offset: Math.max(0, Number(offset) || 0) });
@@ -174,6 +181,7 @@ function init({ getWin, getData, saveData }) {
       dbCopy.cleanOldCopies();
       setTimeout(poll, 5000);
       setInterval(poll, POLL_MS);
+      setInterval(handoff.tick, 5000);
       if (process.platform === 'win32') setInterval(() => getter.tick(), POLL_MS);
       attach.keepMonth(); // 저장 폴더를 이번 달로. 켜 둔 채 달이 바뀔 수 있어 10분마다 다시 봄
       setInterval(() => attach.keepMonth(), 10 * 60 * 1000);
