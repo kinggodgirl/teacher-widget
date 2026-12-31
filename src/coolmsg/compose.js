@@ -18,8 +18,8 @@
   const whoText = (to) => `${to[0].name} 선생님${to.length > 1 ? ` 외 ${to.length - 1}명` : ''}`;
   const close = () => $('#coolNew')?.remove();
 
-  // more: 사람 목록에서 고른 사람들
-  async function open(more = []) {
+  // more: 사람 목록에서 고른 사람들, say: 처음에 보일 안내
+  async function open(more = [], say = '') {
     close();
     let sending = !!window.CoolSend?.busyWith(KEY);
     if (more.length && !sending) keep({ to: add(draft().to, more) });
@@ -31,7 +31,7 @@
     const hits = h('div', { class: 'cn-hits', hidden: true });
     const title = h('input', { class: 'field', placeholder: '제목 (비워 두어도 돼요)', 'aria-label': '제목', value: d.title, maxLength: 200, oninput: () => keep({ title: title.value }) });
     const text = h('textarea', { class: 'field cn-text', placeholder: '내용', 'aria-label': '내용', value: d.text, maxLength: 9000, oninput: () => keep({ text: text.value }) });
-    const note = h('div', { class: 'cr-note', role: 'status' });
+    const note = h('div', { class: 'cr-note', role: 'status' }, say);
     const go = h('button', { class: 'small cn-go', title: 'Ctrl+Enter', onclick: submit }, direct ? '보내기' : '쿨메신저 창에 넣기');
     const box = h('div', { class: 'cd-box', role: 'dialog', 'aria-label': '새 쪽지' });
     const files = window.CoolFiles.create({ zone: box, files: d.files, onChange: (v) => keep({ files: v }) });
@@ -114,5 +114,31 @@
   }
 
   foot.prepend(h('button', { class: 'small', type: 'button', onclick: () => open(window.CoolPeople?.take()) }, '새 쪽지 쓰기'));
+
+  // 클로드가 대화에서 써 준 쪽지: 어느 탭에 있든 아래에 한 줄로 알리고, 누르면 새 쪽지에 채움. 이름과 내용은 열어야 보임
+  function offer(n) {
+    $('#cnOffer')?.remove();
+    if (!n) return;
+    const label = h('span', null, n > 1 ? `클로드가 쓴 쪽지가 ${n}개 있어요.` : '클로드가 쓴 쪽지가 있어요.');
+    const take = async (over) => {
+      if (window.CoolSend?.busyWith(KEY)) { label.textContent = '앞의 쪽지를 보내는 중이에요. 끝난 뒤 열어 주세요.'; return; }
+      const d = draft();
+      if (!over && (d.to.length || d.title || d.text.trim() || d.files.length)) {
+        label.textContent = '쓰던 새 쪽지가 있어요. 지우고 클로드가 쓴 쪽지를 열까요?';
+        go.replaceWith(h('button', { class: 'small', type: 'button', onclick: () => take(true) }, '지우고 열기'), h('button', { class: 'small', type: 'button', onclick: () => { offer(n); open(); } }, '쓰던 쪽지 보기'));
+        return;
+      }
+      const r = await api.coolHandoffTake();
+      if (!r.ok) { label.textContent = r.error; return; }
+      state.coolmsgDraft = { ...empty(), ...r.draft }; save('coolmsgDraft');
+      offer(r.left);
+      open([], r.note || '클로드가 쓴 쪽지예요. 받는 사람과 내용을 확인해 주세요.');
+    };
+    const go = h('button', { class: 'small', type: 'button', onclick: () => take(false) }, '열기');
+    document.body.append(h('div', { id: 'cnOffer', role: 'status' }, label, go));
+  }
+  api.onCoolHandoff?.(offer);
+  api.coolHandoffCount?.().then((n) => offer(Number(n) || 0));
+
   window.CoolCompose = { open, close };
 })();
